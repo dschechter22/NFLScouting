@@ -382,7 +382,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function qbConfig() {
   return {
-    population: "drafted", minStartsForMax: 1, breakoutQbr: 50,
+    population: "all", minStartsForMax: 1, breakoutQbr: 50,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
@@ -418,7 +418,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:4, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:5, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -430,6 +430,7 @@ function v1to2(s) {
 }
 function v2to3(s) {
   const out = defaultState();
+  out.version = 3;
   if (s.tiers) out.tiers = s.tiers;
   for (const p of POSITIONS) {
     const old = s.config?.[p]; if (!old) continue;
@@ -461,10 +462,13 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v5: QBs are graded against every QB in the model, not only drafted ones
+function v4to5(s) { if (s.config?.QB) s.config.QB.population = "all"; s.version = 5; return s; }
 function migrate(s) {
   if (!s.version) s = v1to2(s);
   if (s.version === 2) s = v2to3(s);
   if (s.version === 3) s = v3to4(s);
+  if (s.version === 4) s = v4to5(s);
   return s;
 }
 function load() {
