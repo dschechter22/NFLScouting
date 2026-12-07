@@ -12,34 +12,48 @@
     document.documentElement.setAttribute("data-theme", t);
   })();
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
+  /* ---------- fonts: change these two lines to swap typefaces ---------- */
+  :root { --font:"Barlow", "Segoe UI", Arial, sans-serif; --font-cond:"Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+
   /* ---------- themes ---------- */
   :root, [data-theme="dark"] {
-    --bg:#0e121a; --surface:#161c27; --surface2:#1c2330; --surface3:#252e3e; --head:#121822;
-    --line:#242d3c; --line2:#323d50; --text:#eef1f6; --muted:#8f99ad; --dim:#5d6880;
-    --accent:#00c7ab; --accent-ink:#04211c; --link:#3fb6ff;
-    --good-txt:#6ee7a8; --bad-txt:#ff8a8a; --warn:#f0b44c;
-    --b0:#b42323; --b0t:#fff; --b1:#6e2b2b; --b1t:#ffc9c9; --b2:#3b2b31; --b2t:#e8c1c1;
-    --b3:#262f3f; --b3t:#dfe4ec; --b4:#1f3d33; --b4t:#b5ecd0; --b5:#1c5c3a; --b5t:#d3f8e2; --b6:#1a8a4c; --b6t:#fff;
-    --f0:#e5484d; --f1:#ef7a7d; --f2:#d9a3a5; --f3:#7b869b; --f4:#8fd6b0; --f5:#3fbf7f; --f6:#1fa463;
-    --shadow:0 10px 30px rgba(0,0,0,.45);
+    --bg:#06110c; --bg2:#0a1a12; --surface:#0d1f16; --surface2:#12291d; --surface3:#1a3727; --head:#0f3322; --head2:#0a2418; --head-t:#ffffff;
+    --line:#173324; --line2:#22462f; --text:#f1f7f3; --muted:#8fae9c; --dim:#567563; --label:#3ddc84;
+    --accent:#1fbf6a; --accent-ink:#03140a; --stripe:rgba(255,255,255,.022);
+    --bar-bg:#0a2418; --bar-text:#ffffff; --bar-muted:#93b7a2; --bar-label:#3ddc84; --bar-line:rgba(255,255,255,.14); --bar-active:#3ddc84;
+    --bar-btn:rgba(255,255,255,.06); --bar-btn-h:rgba(255,255,255,.13); --panel-bg:rgba(0,0,0,.25); --tile-bg:rgba(255,255,255,.05); --group-t:#7fe0aa;
+    --good-txt:#5fe3a1; --bad-txt:#ff7b7b; --warn:#ffc24b;
+    --b0:#a8272c; --b0t:#fff; --b1:#6a2a30; --b1t:#ffd0d0; --b2:#3a2c2f; --b2t:#e9cfcf;
+    --b3:#1a3326; --b3t:#dcebe2; --b4:#17463a; --b4t:#c2f2dc; --b5:#126a45; --b5t:#dcfff0; --b6:#109a5a; --b6t:#fff;
+    --f0:#ef4b55; --f1:#f07d86; --f2:#c9a3a8; --f3:#6f8a7b; --f4:#6fd3a5; --f5:#2fbf7f; --f6:#17b26a;
+    --vbar1:#34d27f; --vbar2:#128a4a; --ring-bg:#1a3727;
+    --shadow:0 18px 40px rgba(0,0,0,.5);
   }
   [data-theme="light"] {
-    --bg:#eceef1; --surface:#ffffff; --surface2:#f6f7f9; --surface3:#e8ebef; --head:#f1f2f4;
-    --line:#dfe2e7; --line2:#c9ced6; --text:#121417; --muted:#5b6270; --dim:#9aa0ab;
-    --accent:#0b62c4; --accent-ink:#ffffff; --link:#0b62c4;
-    --good-txt:#13793f; --bad-txt:#c21d1d; --warn:#a35f00;
-    --b0:#d42020; --b0t:#fff; --b1:#f6a5a5; --b1t:#5c0f0f; --b2:#fbe0e0; --b2t:#6b1a1a;
-    --b3:#eef0f3; --b3t:#121417; --b4:#dcf5e6; --b4t:#0f4d2a; --b5:#8fdcae; --b5t:#0b3b20; --b6:#16924d; --b6t:#fff;
-    --f0:#d42020; --f1:#e86b6b; --f2:#e8aaaa; --f3:#9aa0ab; --f4:#86cfa4; --f5:#2fa864; --f6:#16924d;
-    --shadow:0 10px 30px rgba(15,23,42,.18);
+    --bg:#f2f6f3; --bg2:#e7efea; --surface:#ffffff; --surface2:#f6faf7; --surface3:#e2ebe5; --head:#0f3d2a; --head2:#0b2e20; --head-t:#ffffff;
+    --line:#dde7e0; --line2:#c6d5cb; --text:#0c1c13; --muted:#56695d; --dim:#9aaba0; --label:#13804a;
+    --accent:#13864b; --accent-ink:#ffffff; --stripe:rgba(15,61,42,.03);
+    --bar-bg:#ffffff; --bar-text:#0c1c13; --bar-muted:#56695d; --bar-label:#13804a; --bar-line:#dde7e0; --bar-active:#13864b;
+    --bar-btn:#ffffff; --bar-btn-h:#f2f7f3; --panel-bg:#f4f8f5; --tile-bg:#eaf3ed; --group-t:#9fe5bd;
+    --good-txt:#0f7a45; --bad-txt:#c2272d; --warn:#9a5b00;
+    --b0:#d42d33; --b0t:#fff; --b1:#f4a9ac; --b1t:#5c0f12; --b2:#fbe1e2; --b2t:#6b1a1d;
+    --b3:#eef3ef; --b3t:#0c1c13; --b4:#dcf4e8; --b4t:#0f4d2e; --b5:#8bdab3; --b5t:#0b3b22; --b6:#14935a; --b6t:#fff;
+    --f0:#d42d33; --f1:#e8767b; --f2:#e6aab0; --f3:#9aaba0; --f4:#7fd0aa; --f5:#2aa86b; --f6:#14935a;
+    --vbar1:#2fbf72; --vbar2:#13864b; --ring-bg:#e2ebe5;
+    --shadow:0 18px 40px rgba(12,40,25,.16);
   }
   * { box-sizing:border-box; }
-  html, body { margin:0; background:var(--bg); color:var(--text); }
-  body, button, select, input, textarea { font-family:Georgia, "Times New Roman", serif; }
-  body { font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased; }
+  html, body { margin:0; color:var(--text); background:var(--bg); }
+  body { background:linear-gradient(180deg, var(--bg2) 0, var(--bg) 340px) no-repeat, var(--bg); min-height:100vh; }
+  body, button, select, input, textarea { font-family:var(--font); }
+  body { font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums; }
   button, select, input, textarea { font-size:inherit; color:inherit; }
   svg { display:block; }
+  .cond { font-family:var(--font-cond); }
   .s0 { background:var(--b0); color:var(--b0t); } .s1 { background:var(--b1); color:var(--b1t); }
   .s2 { background:var(--b2); color:var(--b2t); } .s3 { background:var(--b3); color:var(--b3t); }
   .s4 { background:var(--b4); color:var(--b4t); } .s5 { background:var(--b5); color:var(--b5t); }
@@ -49,158 +63,225 @@
   .good { color:var(--good-txt); } .bad { color:var(--bad-txt); } .muted { color:var(--muted); } .dimt { color:var(--dim); }
 
   /* ---------- top bar ---------- */
-  .topbar { background:var(--surface); border-bottom:1px solid var(--line); }
+  .topbar { background:var(--bar-bg); border-bottom:3px solid var(--accent); color:var(--bar-text); }
   .topbar-in { display:flex; align-items:center; gap:10px; padding:12px 24px; }
-  .brand { font-size:21px; font-weight:700; letter-spacing:-.2px; }
-  .brand small { font-size:13px; font-weight:400; color:var(--muted); margin-left:10px; }
+  .brand { font-family:var(--font-cond); font-size:26px; font-weight:600; letter-spacing:.2px; color:var(--bar-label); }
+  .brand b { color:var(--bar-text); font-weight:700; }
   .spacer { flex:1; }
-  .btn { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 14px; border-radius:6px; border:1px solid var(--line2); background:var(--surface); cursor:pointer; font-weight:700; font-size:13px; }
-  .btn:hover { background:var(--surface2); }
-  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
-  .btn.primary:hover { filter:brightness(1.07); }
+  .btn { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 14px; border-radius:4px; border:1px solid var(--line2); background:var(--surface); cursor:pointer; font-family:var(--font-cond); font-weight:700; font-size:14px; letter-spacing:.04em; text-transform:uppercase; }
+  .btn:hover { border-color:var(--accent); }
+  .topbar .btn { background:var(--bar-btn); border-color:var(--bar-line); color:var(--bar-text); }
+  .topbar .btn:hover { background:var(--bar-btn-h); }
+  .btn.primary, .topbar .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .btn.primary:hover { filter:brightness(1.1); }
   .btn.ghost { background:transparent; border-color:transparent; color:var(--muted); }
   .btn.ghost:hover { color:var(--text); }
   .btn.danger { color:var(--bad-txt); }
   .btn.icon { width:34px; padding:0; justify-content:center; }
   .menu-wrap { position:relative; }
-  .menu { position:absolute; right:0; top:40px; min-width:210px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; padding:4px; box-shadow:var(--shadow); display:none; z-index:30; }
+  .menu { position:absolute; right:0; top:40px; min-width:220px; background:var(--surface); border:1px solid var(--line2); border-radius:4px; padding:4px; box-shadow:var(--shadow); display:none; z-index:30; color:var(--text); }
   .menu.open { display:block; }
-  .menu button { display:block; width:100%; text-align:left; background:none; border:none; padding:9px 12px; border-radius:4px; cursor:pointer; }
+  .menu button { display:block; width:100%; text-align:left; background:none; border:none; padding:9px 12px; border-radius:3px; cursor:pointer; font-weight:500; }
   .menu button:hover { background:var(--surface2); }
 
-  /* position tabs (underline, ESPN-style) */
-  .posnav { display:flex; gap:2px; padding:0 18px; overflow-x:auto; scrollbar-width:none; }
-  .posnav button { flex:none; display:flex; align-items:center; gap:7px; padding:10px 12px 9px; background:none; border:none; border-bottom:3px solid transparent; color:var(--muted); font-weight:700; cursor:pointer; }
-  .posnav button:hover { color:var(--text); }
-  .posnav button.active { color:var(--text); border-bottom-color:var(--accent); }
-  .posnav .n { font-size:11px; font-weight:400; color:var(--dim); }
+  .posnav { display:flex; gap:2px; padding:0 16px; overflow-x:auto; scrollbar-width:none; }
+  .posnav button { flex:none; display:flex; align-items:baseline; gap:6px; padding:10px 12px 9px; background:none; border:none; border-bottom:3px solid transparent; margin-bottom:-3px; color:var(--bar-muted); font-family:var(--font-cond); font-weight:700; font-size:15px; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
+  .posnav button:hover { color:var(--bar-text); }
+  .posnav button.active { color:var(--bar-text); border-bottom-color:var(--bar-active); }
+  .posnav .n { font-size:12px; font-weight:500; color:var(--bar-muted); opacity:.75; }
 
-  /* position pill (Sleeper-style) */
-  .pp { display:inline-block; min-width:32px; text-align:center; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:700; color:#0b0e14; line-height:16px; }
+  .pp { display:inline-block; font-family:var(--font-cond); font-size:13px; font-weight:700; letter-spacing:.04em; color:var(--label); }
 
   /* ---------- toolbar ---------- */
-  .toolbar { display:flex; align-items:center; gap:8px; padding:14px 24px; flex-wrap:wrap; }
-  .seg { display:inline-flex; border:1px solid var(--line2); border-radius:6px; overflow:hidden; background:var(--surface); }
-  .seg button { border:none; background:none; height:32px; padding:0 14px; color:var(--muted); font-weight:700; cursor:pointer; }
+  .toolbar { display:flex; align-items:center; gap:8px; padding:16px 24px; flex-wrap:wrap; }
+  .seg { display:inline-flex; border:1px solid var(--line2); border-radius:4px; overflow:hidden; background:var(--surface); }
+  .seg button { border:none; background:none; height:32px; padding:0 16px; color:var(--muted); font-family:var(--font-cond); font-weight:700; font-size:14px; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
   .seg button + button { border-left:1px solid var(--line2); }
-  .seg button.on { background:var(--text); color:var(--bg); }
-  .ctrl { display:inline-flex; align-items:center; gap:4px; height:34px; padding:0 2px 0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; }
-  .ctrl > span { color:var(--muted); font-size:12px; }
-  .ctrl select, .ctrl input { border:none; background:transparent; height:30px; padding:0 6px; font-weight:700; outline:none; cursor:pointer; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  .ctrl { display:inline-flex; align-items:center; gap:4px; height:34px; padding:0 2px 0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:4px; }
+  .ctrl > span { color:var(--label); font-family:var(--font-cond); font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+  .ctrl select, .ctrl input { border:none; background:transparent; height:30px; padding:0 6px; font-weight:600; outline:none; cursor:pointer; }
   .ctrl select option { background:var(--surface); color:var(--text); }
-  .search { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; color:var(--muted); }
+  .search { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:4px; color:var(--muted); }
   .search input { border:none; background:transparent; outline:none; width:190px; color:var(--text); }
-  .check { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; cursor:pointer; font-size:13px; user-select:none; }
+  .check { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:4px; cursor:pointer; font-weight:600; user-select:none; }
   .check input { accent-color:var(--accent); width:15px; height:15px; margin:0; }
-  .pop { font-size:12px; color:var(--muted); }
+  .pop { font-size:13px; color:var(--muted); }
   .pop.warn { color:var(--warn); }
 
   /* ---------- board table ---------- */
   main { padding:0 24px 60px; }
-  .card { background:var(--surface); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:4px; overflow:hidden; box-shadow:0 2px 0 rgba(0,0,0,.08); }
   .scroll { overflow-x:auto; }
   table.board { border-collapse:separate; border-spacing:0; width:100%; }
-  .board thead tr.groups th { background:var(--head); color:var(--text); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:7px 8px; border-bottom:1px solid var(--line); border-left:1px solid var(--line); cursor:default; text-align:center; }
-  .board thead tr.groups th.blank { border-left:none; }
-  .board th { background:var(--head); color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; text-align:center; padding:8px 8px; border-bottom:1px solid var(--line2); cursor:pointer; user-select:none; white-space:nowrap; }
-  .board th:hover { color:var(--text); }
+  .board th { background:var(--head); color:var(--head-t); font-family:var(--font-cond); font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; text-align:center; padding:9px 8px; cursor:pointer; user-select:none; white-space:nowrap; }
+  .board thead tr.groups th { background:var(--head2); color:var(--group-t); font-size:12px; letter-spacing:.1em; padding:6px 8px; cursor:default; border-bottom:1px solid rgba(255,255,255,.08); }
+  .board th:hover { color:var(--group-t); }
   .board th.left { text-align:left; }
-  .board th.gs, .board td.gs { border-left:1px solid var(--line); }
-  .board th.sorted { color:var(--text); }
+  .board th.gs { border-left:1px solid rgba(255,255,255,.12); }
+  .board td.gs { border-left:1px solid var(--line); }
+  .board th.sorted { color:var(--group-t); }
   .board th.sorted::after { content:""; display:inline-block; margin-left:5px; vertical-align:2px; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid currentColor; }
   .board th.sorted.asc::after { border-top:none; border-bottom:5px solid currentColor; }
-  .board td { padding:9px 8px; border-bottom:1px solid var(--line); text-align:center; white-space:nowrap; }
+  .board td { padding:8px 8px; border-bottom:1px solid var(--line); text-align:center; white-space:nowrap; }
+  .board tbody tr:nth-child(even) td { background-image:linear-gradient(var(--stripe), var(--stripe)); }
   .board tbody tr { cursor:pointer; }
   .board tbody tr:hover td { background:var(--surface2); }
-  .board tbody tr:hover td.sticky, .board tbody tr:hover td.rank { background:var(--surface2); }
   .board tbody tr:last-child td { border-bottom:none; }
   .board .sticky { position:sticky; left:44px; background:var(--surface); z-index:1; text-align:left; }
   .board .rank { position:sticky; left:0; background:var(--surface); z-index:1; }
-  .board thead .rank { background:var(--head); z-index:2; }
-  .board thead .sticky { background:var(--head); z-index:2; }
+  .board thead .sticky, .board thead .rank { background:var(--head); z-index:2; }
+  .board tbody tr:hover td.sticky, .board tbody tr:hover td.rank { background:var(--surface2); }
   .board .off { opacity:.4; }
-  .rank { color:var(--muted); width:44px; min-width:44px; max-width:44px; padding-left:16px !important; text-align:left !important; }
-  .pcell { display:flex; align-items:center; gap:11px; min-width:230px; }
-  .pname { font-weight:700; font-size:15px; }
-  .psub { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; margin-top:1px; }
+  .rank { color:var(--muted); width:44px; min-width:44px; max-width:44px; padding-left:16px !important; text-align:left !important; font-family:var(--font-cond); font-weight:700; font-size:15px; }
+  .pcell { display:flex; align-items:center; gap:11px; min-width:220px; }
+  .pname { font-family:var(--font-cond); font-weight:700; font-size:18px; line-height:1.15; }
+  .psub { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:7px; margin-top:1px; }
   .sep { display:inline-block; width:1px; height:10px; background:var(--line2); }
-  .tag { font-size:11px; font-style:italic; color:var(--muted); font-weight:400; margin-left:6px; }
-  .gnum { font-size:18px; font-weight:700; }
-  .partial { color:var(--warn); font-size:12px; }
-  .chip { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; color:#fff; white-space:nowrap; }
-  .sc { display:inline-block; min-width:40px; padding:4px 0; border-radius:4px; font-weight:700; font-size:13px; }
+  .gnum { font-family:var(--font-cond); font-size:22px; font-weight:700; }
+  .partial { color:var(--warn); font-size:13px; }
+  .chip { display:inline-block; font-family:var(--font-cond); font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:2px 8px; border-radius:3px; color:#fff; white-space:nowrap; }
+  .sc { display:inline-block; min-width:42px; padding:4px 0; border-radius:3px; font-family:var(--font-cond); font-weight:700; font-size:16px; }
   .empty { padding:70px 20px; text-align:center; color:var(--muted); }
-  .empty h3 { color:var(--text); margin:0 0 6px; font-size:18px; }
+  .empty h3 { color:var(--text); margin:0 0 6px; font-size:20px; font-family:var(--font-cond); text-transform:uppercase; }
+  .samplebar { display:flex; align-items:center; gap:14px; justify-content:space-between; background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:4px; padding:10px 14px; margin-bottom:12px; font-size:13px; }
+
+  /* ---------- section headings (PlayerProfiler style) ---------- */
+  .section-title { display:flex; align-items:center; gap:10px; font-family:var(--font-cond); font-size:20px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:28px 0 12px; }
+  .section-title::before { content:""; width:4px; height:20px; background:var(--accent); border-radius:2px; }
+
+  /* ---------- glossary ---------- */
+  .gl-head { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin:8px 0 4px; }
+  .gl-head h2 { margin:0; font-family:var(--font-cond); font-size:32px; text-transform:uppercase; letter-spacing:.03em; }
+  .gl-table { width:100%; border-collapse:separate; border-spacing:0; background:var(--surface); border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .gl-table th { background:var(--head); color:var(--head-t); text-align:left; font-family:var(--font-cond); font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:9px 12px; }
+  .gl-table td { padding:12px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; line-height:1.55; }
+  .gl-table tbody tr:nth-child(even) td { background-image:linear-gradient(var(--stripe), var(--stripe)); }
+  .gl-table tr:last-child td { border-bottom:none; }
+  .gl-table td.name { font-family:var(--font-cond); font-weight:700; font-size:17px; white-space:nowrap; }
+  .gl-table td .use { font-family:var(--font); color:var(--muted); font-size:12px; margin-top:3px; font-weight:400; white-space:normal; }
+  .gl-table textarea { width:100%; min-height:70px; background:var(--bg); border:1px solid var(--line2); border-radius:4px; padding:6px 8px; font-size:13px; }
+  .method { background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:16px 18px; }
+  .method p { margin:0 0 10px; max-width:900px; }
+  .method p:last-child { margin-bottom:0; }
 
   /* ---------- drawer ---------- */
-  .scrim { position:fixed; inset:0; background:rgba(5,8,13,.55); z-index:20; display:flex; justify-content:flex-end; }
-  .drawer { width:100%; max-width:920px; height:100%; background:var(--bg); border-left:1px solid var(--line); display:flex; flex-direction:column; box-shadow:var(--shadow); }
-  .dhead { padding:20px 28px 0; background:var(--surface); border-bottom:1px solid var(--line); }
+  .scrim { position:fixed; inset:0; background:rgba(3,10,22,.6); z-index:20; display:flex; justify-content:flex-end; }
+  .drawer { width:100%; max-width:1080px; height:100%; background:var(--bg); border-left:1px solid var(--line); display:flex; flex-direction:column; box-shadow:var(--shadow); }
+  .dhead { padding:20px 28px 0; background:var(--bar-bg); color:var(--bar-text); border-bottom:3px solid var(--accent); }
   .dtop { display:flex; align-items:center; gap:16px; }
-  .dtitle { font-size:26px; font-weight:700; line-height:1.1; }
-  .dmeta { color:var(--muted); font-size:13px; margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .hgrade { text-align:right; }
-  .hgrade .n { font-size:40px; font-weight:700; line-height:1; }
-  .hgrade .l { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
-  .close { width:32px; height:32px; border-radius:6px; border:none; background:none; color:var(--muted); cursor:pointer; display:grid; place-items:center; align-self:flex-start; }
-  .close:hover { background:var(--surface2); color:var(--text); }
+  .dtitle { font-family:var(--font-cond); font-size:34px; font-weight:700; line-height:1.05; }
+  .dmeta { color:var(--bar-muted); font-size:14px; margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .close { width:34px; height:34px; border-radius:4px; border:none; background:var(--bar-btn); color:var(--bar-muted); cursor:pointer; display:grid; place-items:center; align-self:flex-start; }
+  .close:hover { background:var(--bar-btn-h); color:var(--bar-text); }
   .dtabs { display:flex; gap:4px; margin-top:16px; }
-  .dtabs button { background:none; border:none; padding:9px 12px 10px; color:var(--muted); font-weight:700; cursor:pointer; border-bottom:3px solid transparent; }
-  .dtabs button.active { color:var(--text); border-color:var(--accent); }
-  .dbody { flex:1; overflow-y:auto; padding:22px 28px; }
+  .dtabs button { background:none; border:none; padding:9px 12px 9px; margin-bottom:-3px; color:var(--bar-muted); font-family:var(--font-cond); font-weight:700; font-size:15px; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; border-bottom:3px solid transparent; }
+  .dtabs button:hover { color:var(--bar-text); }
+  .dtabs button.active { color:var(--bar-text); border-color:var(--bar-active); }
+  .dbody { flex:1; overflow-y:auto; padding:6px 28px 28px; }
   .dfoot { display:flex; gap:8px; padding:12px 28px; border-top:1px solid var(--line); background:var(--surface); }
 
-  /* stat strip (ESPN player-page style) */
-  .kpis { display:flex; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:6px; margin:14px 0 20px; }
-  .kpi { flex:1 1 140px; padding:12px 16px; }
-  .kpi + .kpi { border-left:1px solid var(--line); }
-  .kpi .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
-  .kpi .v { font-size:24px; font-weight:700; margin-top:2px; }
-  .kpi .s { font-size:12px; color:var(--muted); }
-  .section-title { font-size:16px; font-weight:700; margin:24px 0 10px; padding-bottom:6px; border-bottom:2px solid var(--text); }
-  .bars { background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:4px 18px; }
+  /* player hero */
+  .hero { display:grid; grid-template-columns:minmax(280px, 1fr) minmax(360px, 1.25fr) auto; gap:26px; align-items:stretch; }
+  .hname { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .hname .dtitle { font-size:40px; }
+  .hpos { font-family:var(--font-cond); font-size:22px; font-weight:700; color:var(--bar-text); padding-left:12px; border-left:1px solid var(--bar-line); }
+  .hpos small { display:block; font-size:12px; color:var(--bar-label); font-weight:600; letter-spacing:.05em; }
+  .facts { display:grid; grid-template-columns:1fr 1fr; gap:0 26px; margin-top:16px; }
+  .fact { padding:8px 0 9px; border-bottom:1px dashed var(--bar-line); }
+  .fact .k { color:var(--bar-label); font-size:12px; font-weight:600; }
+  .fact .v { font-family:var(--font-cond); font-size:19px; font-weight:600; color:var(--bar-text); line-height:1.2; }
+  .fact .v small { font-size:12px; color:var(--bar-muted); font-family:var(--font); font-weight:500; margin-left:4px; }
+  .hpanel { background:var(--panel-bg); border:1px solid var(--bar-line); border-radius:4px; padding:10px 12px 8px; display:flex; flex-direction:column; }
+  .hpanel-t { display:flex; justify-content:space-between; align-items:center; font-family:var(--font-cond); font-weight:700; font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--bar-text); margin-bottom:4px; }
+  .vbars { display:flex; align-items:flex-end; gap:6px; height:150px; padding-top:30px; }
+  .vbar { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0; }
+  .vbar .col { width:100%; max-width:44px; border-radius:2px 2px 0 0; background:linear-gradient(180deg, var(--vbar1), var(--vbar2)); position:relative; min-height:3px; }
+  .vbar .col.na { background:var(--bar-line); }
+  .vbar .val { position:absolute; top:-24px; left:50%; transform:translateX(-50%); font-family:var(--font-cond); font-weight:700; font-size:16px; color:var(--bar-text); }
+  .vbar .col.off { opacity:.35; }
+  .vlabels { display:flex; gap:6px; border-top:1px solid var(--bar-line); padding-top:5px; }
+  .vlabels div { flex:1; text-align:center; font-family:var(--font-cond); font-size:11px; font-weight:700; letter-spacing:.03em; color:var(--bar-muted); text-transform:uppercase; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .htiles { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+  .htile { background:var(--tile-bg); border-radius:3px; padding:6px 9px; }
+  .htile .v { font-family:var(--font-cond); font-size:17px; font-weight:700; color:var(--bar-text); }
+  .htile .v small { font-size:12px; color:var(--bar-muted); font-weight:500; margin-left:3px; }
+  .htile .k { font-size:11px; color:var(--bar-label); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .hgrade { text-align:center; min-width:120px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; }
+  .hgrade .n { font-family:var(--font-cond); font-size:54px; font-weight:700; line-height:1; color:var(--bar-text); }
+  .hgrade .l { font-size:11px; color:var(--bar-muted); text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
 
-  /* percentile sliders (Savant / NGS style) */
-  .bar-row { display:grid; grid-template-columns:200px 1fr; gap:22px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  /* grade block with rank donuts */
+  .gradeblock { display:flex; align-items:stretch; gap:0; background:var(--surface); border:1px solid var(--line); border-radius:4px; flex-wrap:wrap; }
+  .scorebox { padding:20px 28px; text-align:center; min-width:190px; display:flex; flex-direction:column; justify-content:center; background:var(--surface2); }
+  .scorebox .n { font-family:var(--font-cond); font-size:48px; font-weight:600; line-height:1; }
+  .scorebox .bar { height:3px; background:var(--accent); margin:10px auto 8px; width:70%; }
+  .scorebox .l { font-family:var(--font-cond); font-weight:700; font-size:14px; letter-spacing:.06em; text-transform:uppercase; }
+  .rk { flex:1 1 150px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px 10px; border-left:1px dashed var(--line2); }
+  .rk .ring { position:relative; width:78px; height:78px; }
+  .rk .ring b { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:var(--font-cond); font-size:20px; font-weight:700; line-height:1; }
+  .rk .ring b small { font-size:11px; color:var(--muted); font-weight:500; margin-top:2px; }
+  .rk .t1 { margin-top:8px; font-size:11px; font-weight:700; color:var(--label); text-transform:uppercase; letter-spacing:.04em; }
+  .rk .t2 { font-family:var(--font-cond); font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; }
+
+  /* season stats table */
+  table.stable { width:100%; border-collapse:separate; border-spacing:0; background:var(--surface); border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .stable th { background:var(--head); color:var(--head-t); font-family:var(--font-cond); font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:8px 8px; text-align:center; white-space:nowrap; }
+  .stable td { padding:8px; text-align:center; border-bottom:1px solid var(--line); font-weight:600; white-space:nowrap; }
+  .stable tbody tr:nth-child(even) td { background-image:linear-gradient(var(--stripe), var(--stripe)); }
+  .stable td:first-child { font-family:var(--font-cond); font-weight:700; font-size:16px; }
+  .stable tr:last-child td { border-bottom:none; }
+
+  /* percentile sliders */
+  .bars { background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:4px 18px; }
+  .bar-row { display:grid; grid-template-columns:210px 1fr; gap:22px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
   .bar-row:last-child { border-bottom:none; }
   .bar-row.off { opacity:.4; }
-  .bar-row .bl b { font-weight:700; display:block; }
+  .bar-row .bl b { font-family:var(--font-cond); font-weight:700; font-size:16px; display:block; }
   .bar-row .bl span { font-size:12px; color:var(--muted); }
   .track { position:relative; height:4px; border-radius:2px; background:var(--surface3); margin-right:16px; }
   .track .fill { position:absolute; left:0; top:0; bottom:0; border-radius:2px; }
   .track .mid { position:absolute; left:50%; top:-5px; bottom:-5px; width:1px; background:var(--line2); }
-  .track .knob { position:absolute; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:700; font-size:13px; border:2px solid var(--surface); }
+  .track .knob { position:absolute; top:50%; width:32px; height:32px; margin:-16px 0 0 -16px; border-radius:50%; display:grid; place-items:center; color:#fff; font-family:var(--font-cond); font-weight:700; font-size:15px; border:2px solid var(--surface); }
   .track .none { position:absolute; right:-14px; top:-9px; color:var(--dim); font-size:13px; }
   .viewsel { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .note { color:var(--muted); font-size:13px; margin-top:12px; }
   .warn { color:var(--warn); }
 
+  .kpis { display:flex; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:4px; margin:14px 0 20px; }
+  .kpi { flex:1 1 140px; padding:12px 16px; }
+  .kpi + .kpi { border-left:1px dashed var(--line2); }
+  .kpi .k { font-size:12px; color:var(--label); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .kpi .v { font-family:var(--font-cond); font-size:28px; font-weight:700; margin-top:2px; }
+  .kpi .s { font-size:12px; color:var(--muted); }
+
   /* forms */
   .fgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
-  .f label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
-  .f input, .f select, .f textarea, .in { width:100%; background:var(--surface); border:1px solid var(--line2); border-radius:5px; padding:8px 10px; outline:none; }
+  .f label { display:block; font-size:12px; color:var(--label); font-weight:600; margin-bottom:4px; }
+  .f input, .f select, .f textarea, .in { width:100%; background:var(--surface); border:1px solid var(--line2); border-radius:4px; padding:8px 10px; outline:none; }
   .f input:focus, .f select:focus, .f textarea:focus, .in:focus { border-color:var(--accent); }
   .f.full { grid-column:1/-1; }
   table.etable { border-collapse:separate; border-spacing:0; width:100%; }
-  .etable th { font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.04em; text-align:left; padding:0 4px 6px; white-space:nowrap; }
+  .etable th { font-family:var(--font-cond); font-size:12px; color:var(--label); font-weight:700; text-transform:uppercase; letter-spacing:.05em; text-align:left; padding:0 4px 6px; white-space:nowrap; }
   .etable td { padding:3px 4px; }
   .etable .in { padding:7px 8px; min-width:74px; }
   .etable .in.wide { min-width:130px; }
-  .frow { display:grid; grid-template-columns:200px 1fr 70px 32px; gap:14px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
+  .frow { display:grid; grid-template-columns:210px 1fr 70px 32px; gap:14px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
   .frow:last-child { border-bottom:none; }
   .frow .pts { font-size:12px; color:var(--muted); }
   input[type=range] { width:100%; accent-color:var(--accent); }
   input[type=range].unset { accent-color:var(--dim); opacity:.6; }
-  .x { width:30px; height:30px; border-radius:5px; border:none; background:none; color:var(--dim); cursor:pointer; display:grid; place-items:center; }
+  .x { width:30px; height:30px; border-radius:4px; border:none; background:none; color:var(--dim); cursor:pointer; display:grid; place-items:center; }
   .x:hover { background:var(--surface3); color:var(--text); }
   .srow { display:grid; grid-template-columns:1fr 80px 110px 140px 140px 70px 32px; gap:8px; align-items:center; margin-bottom:6px; }
   .crow { display:grid; grid-template-columns:1fr 90px 32px; gap:8px; margin-bottom:6px; }
-  .srow-h { font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+  .srow-h { font-family:var(--font-cond); font-size:12px; color:var(--label); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
   .srow .fixed { font-size:12px; color:var(--muted); padding:0 4px; }
   .lab { display:grid; grid-template-columns:330px 1fr; gap:24px; align-items:start; }
   .wrow { display:grid; grid-template-columns:1fr 110px 36px; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
   .wrow:last-child { border-bottom:none; }
-  .wrow .wv { font-weight:700; text-align:right; }
+  .wrow .wv { font-family:var(--font-cond); font-weight:700; font-size:16px; text-align:right; }
+  @media (max-width: 1000px) { .hero { grid-template-columns:1fr; } .hgrade { align-items:flex-start; } }
   @media (max-width: 900px) { .lab { grid-template-columns:1fr; } }
   @media (max-width: 700px) {
     .topbar-in, .toolbar, main { padding-left:12px; padding-right:12px; }
@@ -214,7 +295,7 @@
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <div class="brand">Scouting Board<small>Internal grades</small></div>
+    <div class="brand">Scouting<b>Board</b></div>
     <span class="spacer"></span>
     <button class="btn" id="btnTheme" title="Switch light / dark"></button>
     <button class="btn" id="btnCfg">Settings</button>
@@ -222,6 +303,7 @@
       <button class="btn icon" id="btnMore" title="More">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       <div class="menu" id="menu">
+        <button id="btnSample">Load sample QB data</button>
         <button id="btnCsv">Export CSV</button>
         <button id="btnExport">Back up data (JSON)</button>
         <button id="btnImport">Restore from backup</button>
@@ -238,7 +320,8 @@
   <div class="ctrl" id="basisWrap"><span>Season</span>
     <select id="fBasis"><option value="final">Final season</option><option value="max">Best season</option></select></div>
   <label class="check" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
-  <div class="ctrl"><span>Class</span><select id="fClass"></select></div>
+  <div class="ctrl"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
+  <div class="ctrl"><span>Status</span><select id="fStatus"><option value="all">All</option><option value="drafted">Drafted</option><option value="prospect">Prospects</option></select></div>
   <div class="search">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="fSearch" placeholder="Search players or schools"></div>
@@ -246,7 +329,14 @@
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
-<main><div class="card"><div class="scroll" id="board"></div></div></main>
+<main>
+  <div class="samplebar" id="sampleBar" style="display:none">
+    <span><b>Sample data.</b> These are fictional QBs with made-up stats, loaded so you can see how the board works. They are not real players.</span>
+    <button class="btn" id="btnRemoveSample">Remove sample data</button>
+  </div>
+  <div class="card" id="boardCard"><div class="scroll" id="board"></div></div>
+  <div id="glossary" style="display:none"></div>
+</main>
 <div id="layer"></div>
 
 <script>
@@ -271,10 +361,7 @@ const DEFAULT_TIERS = [
   {label:"Elite", min:85}, {label:"Round 1", min:75}, {label:"Day 2", min:65},
   {label:"Day 3", min:55}, {label:"UDFA/Camp", min:45}, {label:"Pass", min:0}
 ];
-const TIER_COLORS = ["#c08a00","#16924d","#0b72c4","#6b5bd6","#6b7280","#c2272d"];
-// position pill colors, in the spirit of Sleeper's color-coded positions
-const POS_COLORS = { QB:"#f4587e", RB:"#22c9a8", WR:"#5aaef5", TE:"#f5a24b", OT:"#9c95f0", IOL:"#b896f7",
-  EDGE:"#f2766b", DT:"#f3a531", LB:"#d38be8", CB:"#43cde6", S:"#9ccf4a" };
+const TIER_COLORS = ["#c99700","#139a55","#1d8a8a","#4f7a5c","#6b7a72","#c2272d"];
 const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts", breakout:"Auto: breakout age" };
 
 const uid = () => Math.random().toString(36).slice(2,10);
@@ -384,7 +471,7 @@ function load() {
 }
 let state = load();
 const save = () => localStorage.setItem(STORE, JSON.stringify(state));
-let ui = { pos:"QB", view:"stats", basis:"final", year:"all", search:"", sort:{key:"grade", dir:-1} };
+let ui = { pos:"QB", view:"stats", basis:"final", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1} };
 
 // ---------- grading engine ----------
 function meanSd(values) {
@@ -431,9 +518,10 @@ function rowFor(p, cfg, sel) {
     starts = sel === "final" ? sumStarts(ss) : season ? sumStarts(ss.filter(s => (num(s.year)??0) <= (num(season.year)??0))) : null;
   }
   for (const inp of inputsByScope(cfg, "starts")) v[inp.id] = starts;
-  const bko = breakoutOf(p, cfg);
+  const bko = breakoutOf(p, cfg), force = {};
   for (const inp of inputsByScope(cfg, "breakout")) v[inp.id] = bko.age;
-  return { v, film: filmOf(p, cfg).raw, season };
+  if (bko.neverBrokeOut) for (const m of cfg.metrics) if (m.scope === "breakout") force[m.id] = -3;  // curve(-3) = 0
+  return { v, film: filmOf(p, cfg).raw, season, force };
 }
 
 // Score rows against a population of rows: z-score each stat, weight, then re-curve the composite.
@@ -447,7 +535,7 @@ function scoreRows(cfg, popRows, rows) {
     for (const m of cfg.metrics) {
       const zs = [];
       for (const i of m.inputs) { const x = r.v[i.id]; if (x !== null && x !== undefined && st[i.id]) zs.push((x - st[i.id].mean) / st[i.id].sd); }
-      const z = zs.length ? m.dir * zs.reduce((a,b) => a+b, 0) / zs.length : null;
+      const z = r.force && r.force[m.id] !== undefined ? r.force[m.id] : zs.length ? m.dir * zs.reduce((a,b) => a+b, 0) / zs.length : null;
       mz[m.id] = z;
       if (m.weight > 0) { total++; if (z !== null) { s += m.weight * z; w += m.weight; used++; } }
     }
@@ -456,7 +544,7 @@ function scoreRows(cfg, popRows, rows) {
     return { mz, fz, wz: w ? s / w : null, used, total };
   };
   const comp = meanSd(popRows.map(r => one(r).wz));
-  return rows.map(r => { const o = one(r); o.grade = (o.wz !== null && comp) ? curve((o.wz - comp.mean) / comp.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; return o; });
+  return rows.map(r => { const o = one(r); o.grade = (o.wz !== null && comp) ? curve((o.wz - comp.mean) / comp.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
 }
 // Age on Sept 1 of the season year (roughly season start)
 function ageInSeason(dob, year) {
@@ -464,14 +552,14 @@ function ageInSeason(dob, year) {
   return (new Date(num(year), 8, 1) - d) / (365.2425 * 864e5);
 }
 // Breakout age: age in the first season with QBR above the threshold. Falls back to a manually entered value.
+// A QB with QBR entered but no season above the threshold "never broke out" and scores 0 on this component.
 function breakoutOf(p, cfg) {
-  const thr = cfg.breakoutQbr ?? 50;
-  if (p.dob) for (const s of seasonsOf(p)) {
-    const q = num(s.stats?.qbr);
-    if (q !== null && q > thr) { const age = ageInSeason(p.dob, s.year); if (age !== null) return { age, auto:true, year:s.year, qbr:q }; }
-  }
-  const manual = num(p.career?.bko);
-  return { age: manual, auto:false, neverBrokeOut: !!p.dob && seasonsOf(p).some(s => num(s.stats?.qbr) !== null) && manual === null };
+  const thr = cfg.breakoutQbr ?? 50, manual = num(p.career?.bko);
+  const ss = seasonsOf(p), first = ss.find(s => { const q = num(s.stats?.qbr); return q !== null && q > thr; });
+  if (first && p.dob) { const age = ageInSeason(p.dob, first.year); if (age !== null) return { age, auto:true, year:first.year, qbr:num(first.stats.qbr) }; }
+  if (manual !== null) return { age: manual, auto:false };
+  const hasQbr = ss.some(s => num(s.stats?.qbr) !== null);
+  return { age: null, auto:false, neverBrokeOut: hasQbr && !first, needsDob: !!first && !p.dob };
 }
 function computePos(pos, players, basis, cfgOverride) {
   const cfg = cfgOverride || state.config[pos], inPop = inPopFn(cfg);
@@ -502,7 +590,7 @@ function bucket(s) { return s === null || s === undefined ? null : s < 20 ? 0 : 
 function scoreCls(s) { const b = bucket(s); return b === null ? "sn" : "s" + b; }
 function knobCls(s) { const b = bucket(s); return b === null ? "" : "k" + b; }
 function chipHtml(g) { const t = tierInfo(g); return t ? `<span class="chip" style="background:${t.color}">${esc(t.label)}</span>` : ""; }
-function ppHtml(pos) { return `<span class="pp" style="background:${POS_COLORS[pos] || "#9aa0ab"}">${esc(pos)}</span>`; }
+function ppHtml(pos) { return `<span class="pp">${esc(pos)}</span>`; }
 const SEP = `<span class="sep"></span>`;
 const CLOSE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 function subline(p) {
@@ -514,7 +602,8 @@ function subline(p) {
 function renderNav() {
   const counts = {}; for (const p of state.players) counts[p.pos] = (counts[p.pos]||0) + 1;
   document.getElementById("posnav").innerHTML = ["ALL", ...POSITIONS].map(p =>
-    `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}<span class="n">${p==="ALL"?state.players.length:(counts[p]||0)}</span></button>`).join("");
+    `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}<span class="n">${p==="ALL"?state.players.length:(counts[p]||0)}</span></button>`).join("") +
+    `<button data-pos="GLOSSARY" class="${ui.pos==="GLOSSARY"?"active":""}" style="margin-left:auto">Glossary</button>`;
   document.querySelectorAll("#posnav button").forEach(b => b.onclick = () => { ui.pos = b.dataset.pos; ui.sort = {key:"grade", dir:-1}; if (ui.pos === "ALL") ui.view = "stats"; renderAll(); });
 }
 function renderToolbar(results) {
@@ -526,10 +615,14 @@ function renderToolbar(results) {
   document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === ui.view));
   document.getElementById("fBasis").value = ui.basis;
   if (!all) document.getElementById("fFilm").checked = state.config[ui.pos].film.include;
-  const years = [...new Set(state.players.map(p => p.year).filter(Boolean))].sort((a,b) => b - a);
-  const sel = document.getElementById("fClass");
-  sel.innerHTML = `<option value="all">All</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
-  sel.value = years.map(String).includes(String(ui.year)) ? ui.year : "all"; ui.year = sel.value;
+  const years = [...new Set(state.players.map(p => num(p.year)).filter(y => y !== null))].sort((a,b) => a - b);
+  for (const [id, key, any] of [["fFrom","yearFrom","Any"],["fTo","yearTo","Any"]]) {
+    const sel = document.getElementById(id);
+    sel.innerHTML = `<option value="">${any}</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
+    if (!years.map(String).includes(String(ui[key]))) ui[key] = "";
+    sel.value = ui[key];
+  }
+  document.getElementById("fStatus").value = ui.status;
   const note = document.getElementById("popNote");
   if (all) { note.innerHTML = `<span class="pop">Grades are relative to each position's own curve</span>`; return; }
   const n = results[ui.pos].popN, who = state.config[ui.pos].population === "all" ? `${ui.pos}s` : `drafted ${ui.pos}s`;
@@ -540,7 +633,11 @@ function visiblePlayers() {
   const q = ui.search.trim().toLowerCase();
   return state.players.filter(p => {
     if (ui.pos !== "ALL" && p.pos !== ui.pos) return false;
-    if (ui.year !== "all" && String(p.year) !== String(ui.year)) return false;
+    const y = num(p.year);
+    if (ui.yearFrom !== "" && (y === null || y < Number(ui.yearFrom))) return false;
+    if (ui.yearTo !== "" && (y === null || y > Number(ui.yearTo))) return false;
+    if (ui.status === "drafted" && !isDrafted(p)) return false;
+    if (ui.status === "prospect" && isDrafted(p)) return false;
     if (q && !(p.name.toLowerCase().includes(q) || (p.school||"").toLowerCase().includes(q))) return false;
     return true;
   });
@@ -565,7 +662,7 @@ function renderBoard(results) {
 
   const el = document.getElementById("board");
   if (!rows.length) {
-    el.innerHTML = `<div class="empty"><h3>No players yet</h3>Add a player to start building your ${all ? "" : ui.pos + " "}board.</div>`;
+    el.innerHTML = `<div class="empty"><h3>No players yet</h3>Add a player to start building your ${all ? "" : ui.pos + " "}board.${ui.pos === "QB" || all ? `<div style="margin-top:14px"><button class="btn" onclick="loadSample()">Load sample QBs</button></div>` : ""}</div>`;
     return;
   }
   const th = (k, label, cls = "", title = "") => `<th data-k="${esc(k)}" title="${esc(title)}" class="${cls} ${key===k ? "sorted" + (dir===1 ? " asc" : "") : ""}">${esc(label)}</th>`;
@@ -590,7 +687,7 @@ function renderBoard(results) {
     if (!all) {
       for (const m of cfg.metrics) col(groupOf(m), c => th("m:" + m.id, m.short || m.name, (m.weight > 0 ? "" : "off ") + c, `${m.name}: ${m.dir > 0 ? "higher" : "lower"} is better, weight ${m.weight}`), (p, r, c) => {
         const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
-        return sc((m.weight > 0 ? "" : "off ") + c, s, s === null ? "-" : Math.round(s), m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", "));
+        return sc((m.weight > 0 ? "" : "off ") + c, s, s === null ? "-" : Math.round(s), r.force?.[m.id] !== undefined ? "Never broke out (scores 0)" : m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", "));
       });
       col("Film", c => th("film", "Film", (cfg.film.include ? "" : "off ") + c, cfg.film.include ? "Raw film grade; colored by its place on the curve" : "Excluded from overall grade"),
         (p, r, c) => sc((cfg.film.include ? "" : "off ") + c, r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), `Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}`));
@@ -618,7 +715,16 @@ function renderBoard(results) {
   });
   el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id, film ? "film" : "overview"));
 }
-function renderAll() { const r = computeAll(); renderNav(); renderToolbar(r); renderBoard(r); }
+function renderAll() {
+  renderNav();
+  const gloss = ui.pos === "GLOSSARY";
+  document.querySelector(".toolbar").style.display = gloss ? "none" : "";
+  document.getElementById("boardCard").style.display = gloss ? "none" : "";
+  document.getElementById("glossary").style.display = gloss ? "" : "none";
+  document.getElementById("sampleBar").style.display = !gloss && state.players.some(p => p.sample) ? "" : "none";
+  if (gloss) { renderGlossary(); return; }
+  const r = computeAll(); renderToolbar(r); renderBoard(r);
+}
 
 // ---------- drawer shell ----------
 let drawerGuard = null;
@@ -635,11 +741,27 @@ function openDrawer(html, guard) {
 }
 
 // ---------- player profile ----------
+// rank of one player within a list, by a result field (higher = better)
+function rankIn(o, list, id, pick) {
+  const vals = list.map(p => ({ id:p.id, v: pick(o.res.get(p.id) || {}) })).filter(x => x.v !== null && x.v !== undefined);
+  vals.sort((a, b) => b.v - a.v);
+  const i = vals.findIndex(x => x.id === id);
+  return { k: i < 0 ? null : i + 1, n: vals.length };
+}
+// PlayerProfiler-style rank donut
+function donut(rk, t1, t2) {
+  const r = 33, c = 2 * Math.PI * r;
+  const pct = rk.k === null || rk.n < 2 ? null : 1 - (rk.k - 1) / (rk.n - 1);
+  const col = pct === null ? "var(--dim)" : pct >= 0.67 ? "var(--f6)" : pct >= 0.33 ? "#d9a600" : "var(--f0)";
+  return `<div class="rk"><div class="ring"><svg width="78" height="78" viewBox="0 0 78 78"><circle cx="39" cy="39" r="${r}" fill="none" stroke="var(--ring-bg)" stroke-width="7"/>
+    <circle cx="39" cy="39" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-dasharray="${c * (pct ?? 0)} ${c}" transform="rotate(-90 39 39)"/></svg>
+    <b>${rk.k === null ? "-" : "#" + rk.k}<small>of ${rk.n}</small></b></div><div class="t1">${t1}</div><div class="t2">${t2}</div></div>`;
+}
 function openPlayer(id, tab = "overview") {
   const existing = state.players.find(p => p.id === id);
   const draft = existing ? structuredClone(existing) : {
     id: uid(), name:"", pos: ui.pos === "ALL" ? "QB" : ui.pos, school:"",
-    year: ui.year !== "all" ? Number(ui.year) : new Date().getFullYear(),
+    year: ui.yearTo !== "" ? Number(ui.yearTo) : new Date().getFullYear(),
     evalDate: today(), pick:"", outcome:"", notes:"", career:{}, seasons:[], film:{}
   };
   draft.career ||= {}; draft.seasons ||= []; draft.film ||= {};
@@ -649,10 +771,14 @@ function openPlayer(id, tab = "overview") {
 
   const root = openDrawer(`
     <div class="dhead">
-      <div class="dtop">
-        <div style="flex:1;min-width:0"><div class="dtitle" id="hName"></div><div class="dmeta" id="hMeta"></div></div>
-        <div id="hGrade" class="hgrade"></div>
-        <button class="close" id="dClose" title="Close">${CLOSE_SVG}</button>
+      <div class="hero">
+        <div>
+          <div class="hname"><span class="dtitle" id="hName"></span><span class="hpos" id="hPos"></span></div>
+          <div class="dmeta" id="hMeta"></div>
+          <div class="facts" id="hFacts"></div>
+        </div>
+        <div class="hpanel" id="hChart"></div>
+        <div style="display:flex;gap:10px;align-items:flex-start"><div id="hGrade" class="hgrade"></div><button class="close" id="dClose" title="Close">${CLOSE_SVG}</button></div>
       </div>
       <div class="dtabs">
         <button data-t="overview">Overview</button><button data-t="stats">Stats</button>
@@ -678,12 +804,33 @@ function openPlayer(id, tab = "overview") {
   root.querySelectorAll(".dtabs button").forEach(b => b.onclick = () => { if (b.dataset.t === "overview") drawOverview(); showTab(b.dataset.t); });
 
   function header() {
-    const r = computePos(draft.pos, others(), ui.basis).res.get(draft.id);
+    const cfg = state.config[draft.pos], o = computePos(draft.pos, others(), ui.basis), r = o.res.get(draft.id);
+    const cls = rankIn(o, others().filter(p => p.pos === draft.pos && String(p.year) === String(draft.year)), draft.id, x => x.grade);
     $("#hName").textContent = draft.name || "New player";
-    $("#hMeta").innerHTML = ppHtml(draft.pos) + " " + [esc(draft.school), draft.year ? `${esc(draft.year)} class` : "",
-      isDrafted(draft) ? `Pick ${esc(draft.pick)}` : "<i>Prospect</i>"].filter(Boolean).join(SEP);
-    $("#hGrade").innerHTML = `<div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div>
-      <div class="l">Grade, ${ui.basis === "max" ? "best season" : "final season"}</div><div style="margin-top:6px">${chipHtml(r.grade)}</div>`;
+    $("#hPos").innerHTML = `${esc(draft.pos)}${cls.k ?? ""}<small>${draft.year ? esc(draft.year) + " class" : ""}</small>`;
+    $("#hMeta").innerHTML = [esc(draft.school), esc(draft.outcome)].filter(Boolean).join(SEP) || "&nbsp;";
+    const ht = num(draft.career?.ht), wt = num(draft.career?.wt), b = breakoutOf(draft, cfg);
+    const draftAge = draft.dob && num(draft.year) ? (new Date(num(draft.year), 3, 25) - new Date(draft.dob + "T00:00:00")) / (365.2425 * 864e5) : null;
+    const fact = (k, v, sm = "") => `<div class="fact"><div class="k">${k}</div><div class="v">${v}${sm ? `<small>${sm}</small>` : ""}</div></div>`;
+    $("#hFacts").innerHTML =
+      fact("Height", ht === null ? "-" : `${Math.floor(ht / 12)}' ${Math.round(ht % 12)}"`) +
+      fact("Draft pick", isDrafted(draft) ? esc(draft.pick) : "Prospect", draft.year ? `(${esc(draft.year)})` : "") +
+      fact("Weight", wt === null ? "-" : `${wt} lbs`) +
+      fact("College", esc(draft.school) || "-") +
+      fact("Draft age", draftAge === null ? "-" : draftAge.toFixed(1)) +
+      fact("Breakout age", b.neverBrokeOut ? "Never" : b.age === null ? "-" : Number(b.age).toFixed(1));
+    const comps = cfg.metrics.map(m => ({ label: m.short || m.name, title: m.name, z: r.mz[m.id], off: m.weight <= 0 }))
+      .concat([{ label: "Film", title: "Film grade", z: r.fz, off: !cfg.film.include }]);
+    $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "max" ? "Best season" : "Final season"}</span></div>
+      <div class="vbars">${comps.map(c => { const s = c.z === null || c.z === undefined ? null : curve(c.z);
+        return `<div class="vbar" title="${esc(c.title)}: ${s === null ? "no data" : Math.round(s)}"><div class="col ${s === null ? "na" : ""} ${c.off ? "off" : ""}" style="height:${s === null ? 3 : Math.max(3, s)}%">${s === null ? "" : `<span class="val">${Math.round(s)}</span>`}</div></div>`; }).join("")}</div>
+      <div class="vlabels">${comps.map(c => `<div title="${esc(c.title)}">${esc(c.label)}</div>`).join("")}</div>
+      <div class="htiles">
+        <div class="htile"><div class="v">${r.film === null ? "-" : r.film.toFixed(1)}</div><div class="k">Film grade</div></div>
+        <div class="htile"><div class="v">${sumStarts(seasonsOf(draft)) ?? "-"}</div><div class="k">Career starts</div></div>
+        <div class="htile"><div class="v">${o.popN}</div><div class="k">Curve size</div></div>
+      </div>`;
+    $("#hGrade").innerHTML = `<div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="l">Overall grade</div>${chipHtml(r.grade)}`;
   }
 
   function drawOverview() {
@@ -708,23 +855,38 @@ function openPlayer(id, tab = "overview") {
       </div>`;
     const mBar = m => {
       const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
-      const sub = m.inputs.length === 1 ? esc(fmt(r.v[m.inputs[0].id]))
+      const sub = r.force?.[m.id] !== undefined ? `<span class="bad">Never broke out</span>` : m.inputs.length === 1 ? esc(fmt(r.v[m.inputs[0].id]))
         : m.inputs.map(i => `<span class="dimt">${esc(i.short || i.name)}</span> ${esc(fmt(r.v[i.id]))}`).join(" &nbsp;");
       return bar(m.name, sub, s, m.weight <= 0, `${m.dir > 0 ? "Higher" : "Lower"} is better, weight ${m.weight}. Inputs: ${m.inputs.map(i => i.name).join(", ")}`);
     };
     const groups = [...new Set(cfg.metrics.map(groupOf))];
-    const t = tierInfo(r.grade), totalStarts = sumStarts(ss);
+    const t = tierInfo(r.grade);
+    // rank donuts (class, all-time, film) on the final/best basis
+    const ob = computePos(draft.pos, others(), view === "max" ? "max" : "final"), posPlayers = others().filter(p => p.pos === draft.pos);
+    const cr = rankIn(ob, posPlayers.filter(p => String(p.year) === String(draft.year)), draft.id, x => x.grade);
+    const ar = rankIn(ob, posPlayers, draft.id, x => x.grade);
+    const fr = rankIn(ob, posPlayers, draft.id, x => x.film);
+    const rings = donut(cr, `${esc(draft.pos)} position`, `${esc(draft.year || "")} class rank`) + donut(ar, `${esc(draft.pos)} position`, "All-time rank") + donut(fr, "Film grade", "All-time rank");
+    function seasonTable() {
+      if (!ss.length) return "";
+      const cols = (cfg.seasonFields || []).map(f => ({ id:f.id, label:f.short || f.name, title:f.name }))
+        .concat(cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({ id:i.id, label:i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), title:`${m.name}: ${i.name}` }))));
+      return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th>${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
+        ${ss.slice().reverse().map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td>${cols.map(c => `<td>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>`;
+    }
     $("#tOverview").innerHTML = `
-      <div class="viewsel"><div class="ctrl"><span>View</span><select id="ovView">${opts.join("")}</select></div>
-        <span class="pop ${popN < 20 ? "warn" : ""}">Compared against ${esc(popLabel)}</span></div>
-      <div class="kpis">
-        <div class="kpi"><div class="k">Overall</div><div class="v" style="color:${t ? t.color : "inherit"}">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="s">${t ? esc(t.label) : "Not enough data"}${r.grade !== null && r.used < r.total ? `, ${r.used} of ${r.total} parts` : ""}</div></div>
-        <div class="kpi"><div class="k">Career starts</div><div class="v">${totalStarts ?? "-"}</div><div class="s">${ss.length} season${ss.length === 1 ? "" : "s"} entered</div></div>
-        <div class="kpi"><div class="k">Film grade</div><div class="v">${r.film === null ? "-" : r.film.toFixed(1)}</div><div class="s">${cfg.film.include ? "In overall grade" : "Excluded from grade"}</div></div>
-        <div class="kpi"><div class="k">Draft</div><div class="v">${isDrafted(draft) ? "#" + esc(draft.pick) : "-"}</div><div class="s">${esc(draft.outcome) || (isDrafted(draft) ? "In curve population" : "Prospect")}</div></div>
+      <div class="section-title">${esc(draft.name || "Player")} grade</div>
+      <div class="gradeblock">
+        <div class="scorebox"><div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="bar"></div><div class="l">${t ? esc(t.label) : "Overall grade"}</div></div>
+        ${rings}
       </div>
-      ${groups.map(g => `<div class="section-title">${esc(g)}</div><div class="bars">${cfg.metrics.filter(m => groupOf(m) === g).map(mBar).join("")}</div>`).join("")}
-      <div class="section-title">Film</div><div class="bars">${bar("Film grade", r.film === null ? "Not scored" : `${r.film.toFixed(1)} raw`, r.fz === null ? null : curve(r.fz), !cfg.film.include)}</div>
+      ${seasonTable()}
+      <div class="section-title">Percentile profile</div>
+      <div class="viewsel"><div class="ctrl"><span>View</span><select id="ovView">${opts.join("")}</select></div>
+        <span class="pop ${popN < 20 ? "warn" : ""}">Compared against ${esc(popLabel)}${r.grade !== null && r.used < r.total ? `. Graded on ${r.used} of ${r.total} components.` : ""}</span></div>
+      ${groups.map(g => `<div class="section-title" style="font-size:16px;margin-top:18px">${esc(g)}</div><div class="bars">${cfg.metrics.filter(m => groupOf(m) === g).map(mBar).join("")}</div>`).join("")}
+      <div class="section-title" style="font-size:16px;margin-top:18px">Film</div><div class="bars">${bar("Film grade", r.film === null ? "Not scored" : `${r.film.toFixed(1)} raw`, r.fz === null ? null : curve(r.fz), !cfg.film.include)}</div>
       <p class="note">Each score is 0 to 100 on the curve. The center line marks 50, an average player in the population. ${view !== "final" && view !== "max" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "max" ? `Best season takes each stat's best value from seasons with at least ${cfg.minStartsForMax ?? 1} start(s).` : ""}</p>`;
     $("#ovView").value = view;
     $("#ovView").onchange = e => { view = e.target.value; drawOverview(); };
@@ -787,7 +949,8 @@ function openPlayer(id, tab = "overview") {
     const el = $("#bkoAuto"); if (!el) return;
     const cfg = state.config[draft.pos], b = breakoutOf(draft, cfg), thr = cfg.breakoutQbr ?? 50;
     el.innerHTML = b.auto ? `Breakout age: <b style="color:var(--text)">${b.age.toFixed(1)}</b> (auto: ${esc(b.year)} season, QBR ${fmt(Math.round(b.qbr * 10) / 10)}, age on Sept 1).`
-      : b.neverBrokeOut ? `<span class="warn">No season with QBR above ${thr} yet, so breakout age is blank and this component is skipped.</span>`
+      : b.neverBrokeOut ? `<span class="bad">No season with QBR above ${thr}: never broke out, so this component scores 0.</span>`
+      : b.needsDob ? `<span class="warn">Breakout season found; enter a date of birth to calculate the age.</span>`
       : b.age !== null ? `Breakout age: <b style="color:var(--text)">${b.age}</b> (manual).`
       : `Breakout age is calculated automatically: age on Sept 1 of the first season with QBR above ${thr}. Enter a date of birth and QBR by season.`;
   }
@@ -1101,6 +1264,139 @@ function openLab() {
   sliders(); results();
 }
 
+// ---------- glossary ----------
+// Coverage notes reflect what could be verified; anything unconfirmed says so.
+const PFF_COV = "PFF college charting starts with the 2014 season (draft class 2015 onward).";
+const BOX_SRC = "Box scores: Sports Reference (College Football) or CollegeFootballData.com.";
+const BOX_COV = "Box score stats go back decades. Exact Sports Reference start years not verified (their coverage page blocked automated access).";
+const DEFAULT_GLOSSARY = {
+  common: {
+    dob:     { desc:"Date of birth. Used only to calculate breakout age.", source:"Pro Football Reference player pages (drafted players); school roster bios.", coverage:"Available for essentially every drafted player; not separately verified." },
+    pick:    { desc:"Overall NFL draft pick. Any player with a pick entered forms the curve population that every grade is measured against. Blank = prospect.", source:"Pro Football Reference draft pages; NFL.com.", coverage:"Every NFL draft." },
+    outcome: { desc:"Your measure of NFL career success (higher = better). Used only by the Weight Lab to test how well the grade predicts careers.", source:"Your choice. Options: an internal 0 to 5 career tier (bust, backup, spot starter, starter, Pro Bowl, elite) or Approximate Value per season from Pro Football Reference. Use one measure for everyone.", coverage:"Leave the most recent draft classes blank until careers play out." },
+    film:    { desc:"Your film grade. Each category is scored 0 to 10 and weighted by its points into a 0 to 100 grade, then placed on the curve like any other stat when included.", source:"Internal film evaluation.", coverage:"Any player you have tape on." }
+  },
+  QB: {
+    epa:  { desc:"Expected points added per play on the QB's plays: how much each pass, sack and run changed the offense's expected points, given down, distance and field position.", source:"Play-by-play models: CollegeFootballData.com (published as PPA, predicted points added) or the cfbfastR package built on it. PFF also publishes EPA. Use one provider for every player; their models differ.", coverage:"CollegeFootballData lists PPA from 2001 to present (per its data availability page)." },
+    p2s:  { desc:"Share of pressured dropbacks that end in a sack. Lower is better.", source:"Charted data: PFF college premium stats. Not available from box scores.", coverage:PFF_COV },
+    ypa:  { desc:"Passing yards divided by pass attempts.", source:BOX_SRC, coverage:BOX_COV },
+    aypa: { desc:"Adjusted yards per attempt: (passing yards + 20 x TD - 45 x INT) / attempts. Credits touchdowns and penalizes interceptions.", source:"Sports Reference (College Football) lists it; it can also be computed from box score totals.", coverage:BOX_COV },
+    adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
+    offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one.", source:"Charted data: PFF or Sports Info Solutions (SIS). Confirm which you use.", coverage:PFF_COV + " SIS college start year not found." },
+    rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
+    comp: { desc:"Average strength of the opponents in the games he started. Higher = tougher schedule. Strength of record (SOR) is not used because it rates a team's own results, not its opponents.", source:"Not chosen yet. Options: FEI (Brian Fremeau), ESPN FPI, or SP+. Average the opponent ratings across his starts and use one system for every season.", coverage:"FEI season pages appear to run from 2007 (seen on an archive copy, not the official site). ESPN FPI from about 2013 to 2014. SP+ not checked. FEI covers FBS vs FBS games only." },
+    exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Team game logs, school stats archives and media guides. Starts are not in standard box scores.", coverage:"Varies by school; not verified." },
+    bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
+    size: { desc:"Height and weight, each placed on the curve and averaged, so taller and heavier both score higher.", source:"NFL Scouting Combine or pro day measurements (NFL.com, Pro Football Reference combine pages). School listings are less reliable.", coverage:"Combine data history not verified here." },
+    qbr:  { desc:"ESPN Total QBR, 0 to 100, where 50 is roughly average. Adjusted for the strength of opposing defenses. Used only to find the breakout season; not graded directly.", source:"ESPN college football QBR pages.", coverage:"ESPN's all-time college QBR leaderboard includes seasons from 2004; earlier seasons not confirmed." }
+  }
+};
+function glossEntry(pos, key) {
+  const saved = state.glossary?.[pos]?.[key];
+  const def = DEFAULT_GLOSSARY[pos]?.[key] || DEFAULT_GLOSSARY.common[key] || { desc:"", source:"", coverage:"" };
+  return { ...def, ...(saved || {}) };
+}
+let glossPos = "QB", glossEdit = false;
+function renderGlossary() {
+  if (!POSITIONS.includes(glossPos)) glossPos = "QB";
+  const pos = glossPos, cfg = state.config[pos];
+  const cell = (key, field) => {
+    const v = glossEntry(pos, key)[field];
+    return glossEdit ? `<textarea data-key="${esc(key)}" data-field="${field}">${esc(v)}</textarea>` : (v ? esc(v) : `<span class="dimt">Not set</span>`);
+  };
+  const row = (key, name, use) => `<tr><td class="name">${esc(name)}${use ? `<div class="use">${use}</div>` : ""}</td>
+    <td>${cell(key, "desc")}</td><td>${cell(key, "source")}</td><td>${cell(key, "coverage")}</td></tr>`;
+  const table = rows => `<table class="gl-table"><thead><tr><th style="width:190px">Stat</th><th>What it measures</th><th>Data source</th><th style="width:22%">How far back</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const useOf = m => [groupOf(m), m.dir > 0 ? "higher is better" : "lower is better", `weight ${m.weight}`,
+    m.scope === "season" ? "per season" : m.scope === "career" ? "career" : "calculated"].join(", ") +
+    (m.inputs.length > 1 ? `<br>Inputs: ${m.inputs.map(i => esc(i.name)).join(", ")}` : "");
+  const ts = [...state.tiers].sort((a,b) => b.min - a.min).map(t => `${esc(t.label)} ${t.min}+`).join(", ");
+  const totalPts = cfg.film.categories.reduce((a,c) => a + c.pts, 0);
+  const el = document.getElementById("glossary");
+  el.innerHTML = `
+    <div class="gl-head"><h2>Glossary</h2>
+      <div class="ctrl"><span>Position</span><select id="gPos">${POSITIONS.map(p => `<option ${p === pos ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+      <span class="spacer"></span>
+      ${glossEdit ? `<button class="btn ghost" id="gCancel">Cancel</button><button class="btn primary" id="gSave">Save glossary</button>` : `<button class="btn" id="gEdit">Edit definitions and sources</button>`}
+    </div>
+    ${pos === "QB" ? `<div class="section-title">Data coverage at a glance</div>
+      <div class="method"><p>The charted stats (pressure-to-sack, aDOT, off-target rate, broken tackles, yards after contact) come from PFF, whose college data starts in <b>2014</b>. That makes the <b>2015 draft class</b> the first one with every input. Earlier QBs can still be graded on the stats that exist (EPA from 2001, QBR from 2004, box score stats further back), and the grade is marked with an asterisk when components are missing.</p></div>` : ""}
+    <div class="section-title">${cfg.metrics.length ? "Graded stats" : "Graded stats (none set up yet for " + pos + ")"}</div>
+    ${cfg.metrics.length ? table(cfg.metrics.map(m => row(m.id, m.name, useOf(m))).join("")) : ""}
+    <div class="section-title">Supporting inputs</div>
+    ${table((cfg.seasonFields || []).map(f => row(f.id, f.name, "Per season, not graded directly")).join("") + row("dob", "Date of birth", ""))}
+    <div class="section-title">Film</div>
+    ${table(row("film", "Film grade", `${cfg.film.include ? `Included, weight ${cfg.film.weight}` : "Excluded from overall grade"}<br>${cfg.film.categories.map(c => `${esc(c.name)} ${c.pts}`).join(", ")} (of ${totalPts} pts)`))}
+    <div class="section-title">Draft and outcome</div>
+    ${table(row("pick", "Draft pick", "") + row("outcome", "NFL outcome score", "Weight Lab only"))}
+    <div class="section-title">How grades are calculated</div>
+    <div class="method">
+      <p><b>The curve.</b> Each stat is converted to a z-score against the population (drafted ${pos}s unless changed in Settings): how many standard deviations above or below the population average it is. The score is 50 + 16.7 x z, capped at 0 and 100. So 50 is average, 66.7 is one standard deviation above, and 83.3 is two above.</p>
+      <p><b>Overall grade.</b> The weighted average of the stat z-scores (and film, when included), placed back on the same curve. A stat with no data is skipped and the grade shows an asterisk.</p>
+      <p><b>Seasons.</b> Final season uses his last starting season. Best season takes each stat's best value across seasons with at least ${cfg.minStartsForMax ?? 1} start(s). A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
+      <p><b>Tiers.</b> ${ts}.</p>
+      <p><b>Weight Lab.</b> Fit is a Spearman rank correlation between the grade and the NFL outcome score (or draft pick), from -1 to +1. +1 means the grade orders players exactly the same way. The test-year split checks whether weights tuned on older classes still hold up on newer ones.</p>
+    </div>`;
+  const $ = s => el.querySelector(s);
+  $("#gPos").onchange = e => { glossPos = e.target.value; renderGlossary(); };
+  if ($("#gEdit")) $("#gEdit").onclick = () => { glossEdit = true; renderGlossary(); };
+  if ($("#gCancel")) $("#gCancel").onclick = () => { glossEdit = false; renderGlossary(); };
+  if ($("#gSave")) $("#gSave").onclick = () => {
+    state.glossary ||= {}; state.glossary[pos] ||= {};
+    el.querySelectorAll("textarea[data-key]").forEach(t => {
+      const k = t.dataset.key; state.glossary[pos][k] ||= {}; state.glossary[pos][k][t.dataset.field] = t.value.trim();
+    });
+    save(); glossEdit = false; renderGlossary();
+  };
+}
+
+// ---------- sample data (fictional players) ----------
+function sampleQBs() {
+  let seed = 20261207;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+  const mix = (q, rho) => rho * q + Math.sqrt(1 - rho * rho) * gauss();   // correlated noise
+  const r = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
+  const FIRST = ["Ashton","Brody","Cade","Dallas","Easton","Finn","Grady","Hayes","Jace","Kellen","Landon","Mason","Nolan","Owen","Parker","Reid","Sawyer","Tanner","Wade","Weston","Beau","Colt","Gage","Holt","Knox","Rhett","Tate","Emmett"];
+  const LAST = ["Ashford","Bramlett","Calder","Dunmore","Everly","Fairbanks","Galloway","Harlan","Isley","Jessup","Kincaid","Lockhart","Merriweather","Northcutt","Oakes","Pruitt","Quarles","Redford","Stanwick","Thorne","Underhill","Vance","Whitlock","Yardley","Brannock","Castellan","Delacroix","Penhallow"];
+  const SCHOOLS = ["Alabama","Georgia","Ohio State","Oregon","LSU","Michigan","Clemson","Texas","USC","Washington","Oklahoma","Utah","Florida State","Wisconsin","Penn State","Boise State","Cincinnati","Iowa State","Kentucky","Wake Forest","Fresno State","Toledo","North Carolina","Miami","TCU","Kansas State","Purdue","Houston"];
+  const TIERS = ["Bust","Backup","Spot starter","Starter","Pro Bowl","Elite"];
+  const cats = qbConfig().film.categories;
+  const out = []; let n = 0;
+  for (let cls = 2015; cls <= 2026; cls++) {
+    const count = cls === 2026 ? 6 : 4;
+    for (let k = 0; k < count; k++, n++) {
+      const q = gauss(), mob = gauss(), drafted = cls < 2026;
+      const nS = 2 + Math.floor(rnd() * 2), finalYear = cls - 1, seasons = [];
+      for (let i = 0; i < nS; i++) {
+        const year = finalYear - (nS - 1 - i), qs = q - 0.55 * (nS - 1 - i) + 0.35 * gauss();
+        const ypa = r(8.2 + 1.0 * mix(qs, .8));
+        seasons.push({ id: uid(), year, school: SCHOOLS[n % SCHOOLS.length], starts: i === nS - 1 ? 12 + Math.floor(rnd() * 3) : 3 + Math.floor(rnd() * 11),
+          stats: {
+            qbr: clamp(r(60 + 13 * mix(qs, .85)), 5, 98),
+            epa: r(0.20 + 0.09 * mix(qs, .8), 3), p2s: r(19 - 4 * mix(qs, .5)), ypa, aypa: r(ypa + 0.6 + 0.5 * mix(qs, .6)),
+            adot: r(9 + 1.2 * gauss()), offt: r(15.5 - 2.5 * mix(qs, .6)),
+            rYds: Math.max(0, Math.round(280 + 220 * mix(mob, .85))), rYpa: r(3.2 + 1.3 * mix(mob, .8)),
+            rBtk: r(16 + 5 * mix(mob, .6)), rYac: r(2.6 + 0.6 * mix(mob, .6), 2), rTd: Math.max(0, Math.round(4 + 3 * mix(mob, .7))),
+            comp: r(4 + 5 * gauss())
+          } });
+      }
+      const age = 21.5 + 0.8 * gauss(), dob = new Date(new Date(finalYear, 8, 1) - age * 365.2425 * 864e5).toISOString().slice(0, 10);
+      const film = {}; for (const c of cats) film[c.id] = clamp(Math.round((6 + 1.5 * mix(q, .6)) * 2) / 2, 1, 10);
+      const tier = clamp(Math.round(1.8 + 1.4 * mix(q, .55)), 0, 5), settled = cls <= 2022;
+      out.push({ id: uid(), sample: true, name: `${FIRST[n % FIRST.length]} ${LAST[(n * 11 + Math.floor(n / FIRST.length) * 5) % LAST.length]}`, pos: "QB",
+        school: SCHOOLS[n % SCHOOLS.length], year: cls, pick: drafted ? String(clamp(Math.round(75 - 55 * mix(q, .6)), 1, 257)) : "",
+        evalDate: today(), dob, career: { ht: Math.round(75 + 1.6 * gauss()), wt: Math.round(218 + 10 * gauss()) }, seasons, film,
+        outcomeScore: drafted && settled ? tier : "", outcome: drafted && settled ? TIERS[tier] : "", notes: "" });
+    }
+  }
+  return out;
+}
+function loadSample() {
+  state.players = state.players.filter(p => !p.sample).concat(sampleQBs());
+  state.sampleVersion = SAMPLE_VERSION; save(); ui.pos = "QB"; renderAll();
+}
+
 // ---------- import / export ----------
 function download(name, text, type) {
   const a = document.createElement("a");
@@ -1155,10 +1451,26 @@ document.getElementById("fileImport").onchange = async e => {
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
 document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
-document.getElementById("fClass").onchange = e => { ui.year = e.target.value; renderBoard(computeAll()); };
+document.getElementById("fFrom").onchange = e => { ui.yearFrom = e.target.value; renderBoard(computeAll()); };
+document.getElementById("fTo").onchange = e => { ui.yearTo = e.target.value; renderBoard(computeAll()); };
+document.getElementById("fStatus").onchange = e => { ui.status = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(computeAll()); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+document.getElementById("btnSample").onclick = () => {
+  if (state.players.some(p => p.sample) && !confirm("Reload the sample QBs? Your own players are not affected.")) return;
+  loadSample();
+};
+document.getElementById("btnRemoveSample").onclick = () => {
+  if (!confirm("Remove all sample players? Your own players are not affected.")) return;
+  state.players = state.players.filter(p => !p.sample); state.sampleDismissed = true; save(); renderAll();
+};
 
+// empty board and sample never removed: show sample QBs so the board is not empty
+const SAMPLE_VERSION = 2;
+if (!state.players.length && !state.sampleDismissed) { state.players = sampleQBs(); state.sampleVersion = SAMPLE_VERSION; save(); }
+else if (state.players.some(p => p.sample) && state.sampleVersion !== SAMPLE_VERSION) {
+  state.players = state.players.filter(p => !p.sample).concat(sampleQBs()); state.sampleVersion = SAMPLE_VERSION; save();
+}
 renderAll();
 </script>
 </body>
