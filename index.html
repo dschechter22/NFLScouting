@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scouting Board</title>
+<style>
+  :root {
+    --bg:#0f1318; --panel:#171d25; --panel2:#1e2630; --line:#2b3542; --text:#e6ebf1; --muted:#8b98a8;
+    --accent:#4da3ff; --good:#3fb97a; --mid:#d9a23b; --bad:#d9534f;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.3px; }
+  header .spacer { flex:1; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { background:var(--panel2); border:1px solid var(--line); padding:6px 12px; border-radius:6px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
+  button.danger { color:var(--bad); }
+  input, select, textarea { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  input:focus, select:focus, textarea:focus { outline:1px solid var(--accent); }
+  nav.tabs { display:flex; gap:4px; padding:10px 20px 0; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  nav.tabs button { border-radius:6px 6px 0 0; border-bottom:none; color:var(--muted); }
+  nav.tabs button.active { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
+  .toolbar { display:flex; gap:10px; padding:12px 20px; align-items:center; flex-wrap:wrap; }
+  .toolbar label { color:var(--muted); font-size:12px; }
+  main { padding:0 20px 40px; }
+  table { border-collapse:collapse; width:100%; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { padding:7px 10px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { background:var(--panel2); font-size:12px; color:var(--muted); cursor:pointer; user-select:none; position:sticky; top:0; }
+  th.sorted::after { content:" \25BE"; color:var(--accent); }
+  th.sorted.asc::after { content:" \25B4"; }
+  tbody tr { cursor:pointer; }
+  tbody tr:hover { background:var(--panel2); }
+  td.num, th.num { text-align:center; }
+  .grade { font-weight:700; font-size:15px; }
+  .pill { padding:2px 8px; border-radius:10px; font-size:11px; background:var(--panel2); border:1px solid var(--line); }
+  .cell { display:inline-block; min-width:30px; padding:1px 6px; border-radius:4px; text-align:center; }
+  .empty { padding:40px; text-align:center; color:var(--muted); }
+  .scroll { overflow-x:auto; }
+  .hint { color:var(--muted); font-size:12px; }
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:flex-start; justify-content:center; padding:30px 12px; overflow:auto; z-index:10; }
+  .modal { background:var(--panel); border:1px solid var(--line); border-radius:10px; width:100%; max-width:760px; padding:20px; }
+  .modal h2 { margin:0 0 14px; font-size:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .field label { display:block; font-size:11px; color:var(--muted); margin-bottom:3px; text-transform:uppercase; letter-spacing:.5px; }
+  .field input, .field select, .field textarea { width:100%; }
+  .crit-row { display:grid; grid-template-columns:170px 1fr 56px 40px; gap:10px; align-items:center; padding:5px 0; border-bottom:1px solid var(--line); }
+  .crit-row input[type=range] { width:100%; }
+  .crit-row .w { color:var(--muted); font-size:11px; }
+  .live { display:flex; align-items:baseline; gap:12px; padding:10px 0; }
+  .live .big { font-size:30px; font-weight:800; }
+  .actions { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
+  .actions .left { margin-right:auto; }
+  .ce-row { display:grid; grid-template-columns:1fr 90px 36px; gap:8px; margin-bottom:6px; }
+  .tiers { display:flex; gap:10px; flex-wrap:wrap; }
+  .tiers .field { width:120px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scouting Board</h1>
+  <span class="hint" id="count"></span>
+  <span class="spacer"></span>
+  <button id="btnAdd" class="primary">+ Add player</button>
+  <button id="btnCrit">Criteria and tiers</button>
+  <button id="btnCsv">Export CSV</button>
+  <button id="btnExport">Backup (JSON)</button>
+  <button id="btnImport">Restore</button>
+  <input type="file" id="fileImport" accept="application/json" hidden>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div class="toolbar">
+  <label>Class <select id="fClass"></select></label>
+  <label>Search <input id="fSearch" placeholder="Name or school"></label>
+  <label><input type="checkbox" id="fIncomplete"> Only incomplete grades</label>
+  <span class="hint">Data is saved in this browser. Use Backup (JSON) regularly.</span>
+</div>
+<main><div class="scroll" id="board"></div></main>
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+const POSITIONS = ["QB","RB","WR","TE","OT","IOL","EDGE","DT","LB","CB","S"];
+const STORE = "nflScoutingV1";
+
+const DEFAULT_CRITERIA = {
+  QB:  ["Arm Talent","Accuracy","Processing","Pocket Presence","Mobility","Decision Making","Leadership/Toughness"],
+  RB:  ["Vision","Burst","Contact Balance","Receiving","Pass Protection","Ball Security","Long Speed"],
+  WR:  ["Release","Route Running","Hands","Contested Catch","YAC","Speed","Blocking"],
+  TE:  ["Receiving","Route Running","In-line Blocking","Athleticism","YAC","Hands"],
+  OT:  ["Pass Set","Anchor","Footwork","Hand Usage","Run Blocking","Length/Athleticism"],
+  IOL: ["Anchor","Hand Usage","Pass Pro","Run Blocking","Power","Awareness"],
+  EDGE:["First Step","Bend","Hand Usage","Power","Pass Rush Plan","Run Defense","Motor"],
+  DT:  ["Get-off","Power","Hand Usage","Run Defense","Pass Rush","Motor"],
+  LB:  ["Instincts","Run Defense","Coverage","Tackling","Blitz","Range"],
+  CB:  ["Man Coverage","Zone Coverage","Ball Skills","Speed","Press","Tackling","Hips/Fluidity"],
+  S:   ["Range","Coverage","Run Support","Ball Skills","Tackling","Instincts"]
+};
+const DEFAULT_TIERS = [
+  {label:"Elite", min:85}, {label:"Round 1", min:75}, {label:"Day 2", min:65},
+  {label:"Day 3", min:55}, {label:"UDFA/Camp", min:45}, {label:"Pass", min:0}
+];
+
+const uid = () => Math.random().toString(36).slice(2,10);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => new Date().toISOString().slice(0,10);
+
+function defaultState() {
+  const criteria = {};
+  for (const p of POSITIONS) criteria[p] = DEFAULT_CRITERIA[p].map(n => ({id:uid(), name:n, weight:1}));
+  return { criteria, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+}
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.criteria && s.players) return s; } catch(e) {}
+  return defaultState();
+}
+let state = load();
+const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+
+let ui = { pos:"QB", year:"all", search:"", incomplete:false, sort:{key:"grade", dir:-1} };
+
+// ---------- grading ----------
+function gradeOf(player) {
+  const crits = state.criteria[player.pos] || [];
+  let sum = 0, wsum = 0, scored = 0;
+  for (const c of crits) {
+    const v = player.scores?.[c.id];
+    if (v === null || v === undefined || v === "") continue;
+    sum += Number(v) * c.weight; wsum += c.weight; scored++;
+  }
+  return { grade: wsum ? (sum / wsum) * 10 : null, scored, total: crits.length };
+}
+function tierOf(g) {
+  if (g === null) return "";
+  const t = [...state.tiers].sort((a,b) => b.min - a.min).find(t => g >= t.min);
+  return t ? t.label : "";
+}
+function scoreColor(v) {
+  if (v === null || v === undefined || v === "") return "transparent";
+  const h = Math.round((Number(v) / 10) * 120); // 0 red to 120 green
+  return `hsla(${h},60%,38%,.75)`;
+}
+
+// ---------- rendering ----------
+function renderTabs() {
+  const tabs = ["ALL", ...POSITIONS];
+  document.getElementById("tabs").innerHTML = tabs.map(p =>
+    `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}</button>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { ui.pos = b.dataset.pos; renderAll(); });
+}
+function renderFilters() {
+  const years = [...new Set(state.players.map(p => p.year).filter(Boolean))].sort((a,b) => b - a);
+  const sel = document.getElementById("fClass");
+  sel.innerHTML = `<option value="all">All years</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
+  sel.value = years.includes(Number(ui.year)) ? ui.year : "all";
+  ui.year = sel.value;
+}
+function visiblePlayers() {
+  const q = ui.search.trim().toLowerCase();
+  return state.players.filter(p => {
+    if (ui.pos !== "ALL" && p.pos !== ui.pos) return false;
+    if (ui.year !== "all" && String(p.year) !== String(ui.year)) return false;
+    if (q && !(p.name.toLowerCase().includes(q) || (p.school||"").toLowerCase().includes(q))) return false;
+    if (ui.incomplete) { const g = gradeOf(p); if (g.scored === g.total && g.total > 0) return false; }
+    return true;
+  });
+}
+function renderBoard() {
+  const list = visiblePlayers().map(p => ({p, g:gradeOf(p)}));
+  const crits = ui.pos === "ALL" ? [] : state.criteria[ui.pos];
+  const keyVal = (row, key) => {
+    if (key === "grade") return row.g.grade ?? -1;
+    if (key === "name") return row.p.name.toLowerCase();
+    if (key === "pos") return row.p.pos;
+    if (key === "school") return (row.p.school||"").toLowerCase();
+    if (key === "year") return row.p.year || 0;
+    if (key === "pick") return row.p.pick ? Number(row.p.pick) : 9999;
+    if (key.startsWith("c:")) return row.p.scores?.[key.slice(2)] ?? -1;
+    return 0;
+  };
+  const {key, dir} = ui.sort;
+  list.sort((a,b) => { const x = keyVal(a,key), y = keyVal(b,key); return (x>y?1:x<y?-1:0) * dir; });
+
+  const el = document.getElementById("board");
+  document.getElementById("count").textContent = `${state.players.length} players total, ${list.length} shown`;
+  if (!list.length) { el.innerHTML = `<div class="empty">No players here yet. Click "+ Add player" to start.</div>`; return; }
+
+  const th = (k, label, cls="") => `<th data-k="${esc(k)}" class="${cls} ${ui.sort.key===k?"sorted "+(ui.sort.dir===1?"asc":""):""}">${esc(label)}</th>`;
+  let html = `<table><thead><tr><th>#</th>${th("name","Player")}${ui.pos==="ALL"?th("pos","Pos"):""}${th("school","School")}${th("year","Class","num")}${th("grade","Grade","num")}<th>Tier</th>`;
+  for (const c of crits) html += th("c:"+c.id, c.name, "num");
+  html += `${th("pick","Draft pick","num")}<th>Result</th></tr></thead><tbody>`;
+  list.forEach((r, i) => {
+    const {p, g} = r;
+    html += `<tr data-id="${p.id}"><td class="hint">${i+1}</td><td><b>${esc(p.name)}</b></td>${ui.pos==="ALL"?`<td>${esc(p.pos)}</td>`:""}<td>${esc(p.school)}</td><td class="num">${esc(p.year)}</td>`;
+    html += `<td class="num grade">${g.grade===null?"-":g.grade.toFixed(1)}${g.scored<g.total&&g.scored>0?`<span class="hint" title="Only ${g.scored} of ${g.total} criteria scored"> *</span>`:""}</td>`;
+    html += `<td><span class="pill">${esc(tierOf(g.grade))}</span></td>`;
+    for (const c of crits) {
+      const v = p.scores?.[c.id];
+      html += `<td class="num"><span class="cell" style="background:${scoreColor(v)}">${v===null||v===undefined||v===""?"":Number(v)}</span></td>`;
+    }
+    html += `<td class="num">${esc(p.pick)}</td><td>${esc(p.outcome)}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  el.innerHTML = html;
+  el.querySelectorAll("th[data-k]").forEach(h => h.onclick = () => {
+    const k = h.dataset.k;
+    ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:(k==="name"||k==="school"||k==="pick")?1:-1};
+    renderBoard();
+  });
+  el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id));
+}
+function renderAll() { renderTabs(); renderFilters(); renderBoard(); }
+
+// ---------- player modal ----------
+function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
+function openModal(html) {
+  const root = document.getElementById("modalRoot");
+  root.innerHTML = `<div class="modal-bg"><div class="modal">${html}</div></div>`;
+  root.querySelector(".modal-bg").addEventListener("mousedown", e => { if (e.target.classList.contains("modal-bg")) closeModal(); });
+  return root;
+}
+
+function openPlayer(id) {
+  const existing = state.players.find(p => p.id === id);
+  const draft = existing ? structuredClone(existing) : {
+    id: uid(), name:"", pos: ui.pos==="ALL" ? "QB" : ui.pos, school:"",
+    year: ui.year!=="all" ? Number(ui.year) : new Date().getFullYear(),
+    evalDate: today(), scores:{}, notes:"", pick:"", outcome:""
+  };
+  const root = openModal(`
+    <h2>${existing ? "Edit player" : "Add player"}</h2>
+    <div class="grid">
+      <div class="field"><label>Name</label><input id="pName" value="${esc(draft.name)}"></div>
+      <div class="field"><label>Position</label><select id="pPos">${POSITIONS.map(p=>`<option ${p===draft.pos?"selected":""}>${p}</option>`).join("")}</select></div>
+      <div class="field"><label>School</label><input id="pSchool" value="${esc(draft.school)}"></div>
+      <div class="field"><label>Draft class (year)</label><input id="pYear" type="number" min="1936" max="2100" value="${esc(draft.year)}"></div>
+      <div class="field"><label>Evaluated on</label><input id="pEval" type="date" value="${esc(draft.evalDate)}"></div>
+      <div class="field"><label>Actual draft pick (optional)</label><input id="pPick" type="number" min="1" value="${esc(draft.pick)}" placeholder="overall #"></div>
+    </div>
+    <div class="live"><span class="big" id="liveGrade">-</span><span class="pill" id="liveTier"></span><span class="hint" id="liveNote"></span></div>
+    <div id="critBox"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="field" style="grid-column:1/-1"><label>Result / career outcome (optional, useful for backdated players)</label><input id="pOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, bust, starter"></div>
+      <div class="field" style="grid-column:1/-1"><label>Notes</label><textarea id="pNotes" rows="4">${esc(draft.notes)}</textarea></div>
+    </div>
+    <div class="actions">
+      ${existing ? `<button class="danger left" id="pDelete">Delete</button>` : ""}
+      <button id="pCancel">Cancel</button><button class="primary" id="pSave">Save</button>
+    </div>`);
+
+  const $ = s => root.querySelector(s);
+  function drawCrit() {
+    const crits = state.criteria[draft.pos];
+    $("#critBox").innerHTML = crits.map(c => {
+      const v = draft.scores[c.id];
+      const has = v !== null && v !== undefined && v !== "";
+      return `<div class="crit-row" data-c="${c.id}">
+        <div>${esc(c.name)} <span class="w">x${c.weight}</span></div>
+        <input type="range" min="0" max="10" step="0.5" value="${has?v:5}">
+        <input type="number" min="0" max="10" step="0.5" value="${has?v:""}" placeholder="-">
+        <button title="Clear score">x</button></div>`;
+    }).join("") || `<div class="hint">No criteria for this position. Add some under "Criteria and tiers".</div>`;
+    $("#critBox").querySelectorAll(".crit-row").forEach(row => {
+      const [rng, num] = row.querySelectorAll("input"), clr = row.querySelector("button"), cid = row.dataset.c;
+      const set = v => { if (v === "" || isNaN(v)) delete draft.scores[cid]; else draft.scores[cid] = Math.max(0, Math.min(10, Number(v))); live(); };
+      rng.oninput = () => { num.value = rng.value; set(rng.value); };
+      num.oninput = () => { if (num.value !== "") rng.value = num.value; set(num.value); };
+      clr.onclick = () => { num.value = ""; set(""); };
+    });
+    live();
+  }
+  function live() {
+    const g = gradeOf(draft);
+    $("#liveGrade").textContent = g.grade === null ? "-" : g.grade.toFixed(1);
+    $("#liveTier").textContent = tierOf(g.grade);
+    $("#liveNote").textContent = g.total ? `${g.scored} of ${g.total} criteria scored` : "";
+  }
+  $("#pPos").onchange = e => { draft.pos = e.target.value; drawCrit(); };
+  drawCrit();
+  $("#pCancel").onclick = closeModal;
+  if (existing) $("#pDelete").onclick = () => {
+    if (confirm(`Delete ${existing.name}?`)) { state.players = state.players.filter(p => p.id !== id); save(); closeModal(); renderAll(); }
+  };
+  $("#pSave").onclick = () => {
+    draft.name = $("#pName").value.trim();
+    if (!draft.name) { alert("Name is required."); return; }
+    draft.school = $("#pSchool").value.trim();
+    draft.year = Number($("#pYear").value) || "";
+    draft.evalDate = $("#pEval").value;
+    draft.pick = $("#pPick").value;
+    draft.outcome = $("#pOutcome").value.trim();
+    draft.notes = $("#pNotes").value;
+    const i = state.players.findIndex(p => p.id === id);
+    if (i >= 0) state.players[i] = draft; else state.players.push(draft);
+    save(); closeModal();
+    if (ui.pos !== "ALL") ui.pos = draft.pos;
+    renderAll();
+  };
+}
+
+// ---------- criteria and tiers editor ----------
+function openCriteria() {
+  const work = { criteria: structuredClone(state.criteria), tiers: structuredClone(state.tiers) };
+  let pos = ui.pos === "ALL" ? "QB" : ui.pos;
+  const root = openModal(`
+    <h2>Criteria and tiers</h2>
+    <p class="hint">Each criterion is scored 0 to 10. Weight sets how much it counts toward the 0 to 100 grade (a weight of 2 counts double). Editing a criterion changes the grade of every player at that position, including past ones. Removing a criterion deletes its scores.</p>
+    <div class="field" style="max-width:200px;margin-bottom:10px"><label>Position</label><select id="cPos">${POSITIONS.map(p=>`<option>${p}</option>`).join("")}</select></div>
+    <div id="cList"></div>
+    <button id="cAdd">+ Add criterion</button>
+    <h2 style="margin-top:22px">Tier cutoffs (minimum grade)</h2>
+    <div class="tiers" id="tierList"></div>
+    <div class="actions"><button id="cCancel">Cancel</button><button class="primary" id="cSave">Save</button></div>`);
+  const $ = s => root.querySelector(s);
+  $("#cPos").value = pos;
+  function draw() {
+    $("#cList").innerHTML = work.criteria[pos].map((c, i) => `
+      <div class="ce-row" data-i="${i}">
+        <input class="n" value="${esc(c.name)}"><input class="w" type="number" min="0" step="0.5" value="${c.weight}" title="Weight"><button title="Remove">x</button>
+      </div>`).join("");
+    $("#cList").querySelectorAll(".ce-row").forEach(row => {
+      const i = Number(row.dataset.i);
+      row.querySelector(".n").oninput = e => work.criteria[pos][i].name = e.target.value;
+      row.querySelector(".w").oninput = e => work.criteria[pos][i].weight = Math.max(0, Number(e.target.value) || 0);
+      row.querySelector("button").onclick = () => { work.criteria[pos].splice(i, 1); draw(); };
+    });
+  }
+  function drawTiers() {
+    $("#tierList").innerHTML = work.tiers.map((t, i) => `
+      <div class="field"><label>${esc(t.label)}</label><input type="number" min="0" max="100" data-i="${i}" value="${t.min}"></div>`).join("");
+    $("#tierList").querySelectorAll("input").forEach(inp => inp.oninput = () => work.tiers[inp.dataset.i].min = Number(inp.value) || 0);
+  }
+  $("#cPos").onchange = e => { pos = e.target.value; draw(); };
+  $("#cAdd").onclick = () => { work.criteria[pos].push({id:uid(), name:"New criterion", weight:1}); draw(); };
+  $("#cCancel").onclick = closeModal;
+  $("#cSave").onclick = () => {
+    for (const p of POSITIONS) work.criteria[p] = work.criteria[p].filter(c => c.name.trim());
+    state.criteria = work.criteria; state.tiers = work.tiers;
+    // drop scores for removed criteria
+    for (const pl of state.players) {
+      const ids = new Set(state.criteria[pl.pos].map(c => c.id));
+      for (const k of Object.keys(pl.scores || {})) if (!ids.has(k)) delete pl.scores[k];
+    }
+    save(); closeModal(); renderAll();
+  };
+  draw(); drawTiers();
+}
+
+// ---------- import / export ----------
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+function exportCsv() {
+  const rows = [["Name","Position","School","Class","Evaluated","Grade","Tier","Scored","Pick","Outcome","Notes","Criteria scores"]];
+  for (const p of state.players) {
+    const g = gradeOf(p);
+    const detail = (state.criteria[p.pos]||[]).map(c => `${c.name}=${p.scores?.[c.id] ?? ""}`).join("; ");
+    rows.push([p.name,p.pos,p.school,p.year,p.evalDate,g.grade===null?"":g.grade.toFixed(1),tierOf(g.grade),`${g.scored}/${g.total}`,p.pick,p.outcome,p.notes,detail]);
+  }
+  const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
+  download("scouting-grades.csv", csv, "text/csv");
+}
+
+document.getElementById("btnAdd").onclick = () => openPlayer(null);
+document.getElementById("btnCrit").onclick = openCriteria;
+document.getElementById("btnCsv").onclick = exportCsv;
+document.getElementById("btnExport").onclick = () => download(`scouting-backup-${today()}.json`, JSON.stringify(state, null, 2), "application/json");
+document.getElementById("btnImport").onclick = () => document.getElementById("fileImport").click();
+document.getElementById("fileImport").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (!s.criteria || !Array.isArray(s.players)) throw new Error("bad shape");
+    if (!confirm("Replace all current data with this backup?")) return;
+    state = s; save(); renderAll();
+  } catch (err) { alert("Could not read that file as a scouting backup."); }
+  e.target.value = "";
+};
+document.getElementById("fClass").onchange = e => { ui.year = e.target.value; renderBoard(); };
+document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(); };
+document.getElementById("fIncomplete").onchange = e => { ui.incomplete = e.target.checked; renderBoard(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+renderAll();
+</script>
+</body>
+</html>
