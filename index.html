@@ -304,6 +304,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       <div class="menu" id="menu">
         <button id="btnSample">Load sample QB data</button>
+        <button id="btnPff">Import PFF CSV</button>
         <button id="btnCsv">Export CSV</button>
         <button id="btnExport">Back up data (JSON)</button>
         <button id="btnImport">Restore from backup</button>
@@ -311,6 +312,7 @@
     </div>
     <button class="btn primary" id="btnAdd">Add player</button>
     <input type="file" id="fileImport" accept="application/json" hidden>
+    <input type="file" id="filePff" accept=".csv,text/csv" multiple hidden>
   </div>
   <nav class="posnav" id="posnav"></nav>
 </header>
@@ -872,8 +874,8 @@ function openPlayer(id, tab = "overview") {
       const cols = (cfg.seasonFields || []).map(f => ({ id:f.id, label:f.short || f.name, title:f.name }))
         .concat(cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({ id:i.id, label:i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), title:`${m.name}: ${i.name}` }))));
       return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th>${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
-        ${ss.slice().reverse().map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td>${cols.map(c => `<td>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`).join("")}
-      </tbody></table></div>`;
+        ${ss.slice().reverse().map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td>${cols.map(c => `<td${se.src?.[c.id] ? ` title="${esc(se.src[c.id])}"` : ""}>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>${ss.some(se => se.src && Object.keys(se.src).length) ? `<p class="note">Hover a value to see where it came from.</p>` : ""}`;
     }
     $("#tOverview").innerHTML = `
       <div class="section-title">${esc(draft.name || "Player")} grade</div>
@@ -1282,7 +1284,7 @@ const DEFAULT_GLOSSARY = {
     ypa:  { desc:"Passing yards divided by pass attempts.", source:BOX_SRC, coverage:BOX_COV },
     aypa: { desc:"Adjusted yards per attempt: (passing yards + 20 x TD - 45 x INT) / attempts. Credits touchdowns and penalizes interceptions.", source:"Sports Reference (College Football) lists it; it can also be computed from box score totals.", coverage:BOX_COV },
     adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
-    offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one.", source:"Charted data: PFF or Sports Info Solutions (SIS). Confirm which you use.", coverage:PFF_COV + " SIS college start year not found." },
+    offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one.", source:"Charted data: PFF or Sports Info Solutions (SIS). Confirm which you use. The PFF passing summary export does not include it; its accuracy % counts completions plus drops over aimed passes, a different measure.", coverage:PFF_COV + " SIS college start year not found." },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
     comp: { desc:"Average strength of the opponents in the games he started. Higher = tougher schedule. Strength of record (SOR) is not used because it rates a team's own results, not its opponents.", source:"Not chosen yet. Options: FEI (Brian Fremeau), ESPN FPI, or SP+. Average the opponent ratings across his starts and use one system for every season.", coverage:"FEI season pages appear to run from 2007 (seen on an archive copy, not the official site). ESPN FPI from about 2013 to 2014. SP+ not checked. FEI covers FBS vs FBS games only." },
     exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Team game logs, school stats archives and media guides. Starts are not in standard box scores.", coverage:"Varies by school; not verified." },
@@ -1417,6 +1419,168 @@ function exportCsv() {
   download("scouting-grades.csv", rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n"), "text/csv");
 }
 
+// ---------- PFF CSV import ----------
+// PFF exports have no season column: the season comes from a 4-digit year in the file name, or is picked on the import screen.
+// Each table type is recognized by its column headers and maps PFF columns onto the model's season stats.
+const PFF_TABLES = {
+  passing_summary: {
+    label: "Passing summary",
+    detect: h => h.includes("pressure_to_sack_rate") && h.includes("avg_depth_of_target") && h.includes("player_id"),
+    map: r => {
+      const n = k => num(r[k]), r2 = (x, d) => x === null ? null : Math.round(x * 10 ** d) / 10 ** d;
+      const att = n("attempts"), yds = n("yards"), td = n("touchdowns"), int = n("interceptions");
+      return {
+        epa: n("epa"), p2s: n("pressure_to_sack_rate"), ypa: n("ypa"),
+        aypa: att && yds !== null && td !== null && int !== null ? r2((yds + 20 * td - 45 * int) / att, 2) : null,
+        adot: n("avg_depth_of_target")
+        // off-target % is not filled: 100 minus PFF accuracy % runs 20-35%, far above charted off-target rates,
+        // because PFF counts defended and intercepted passes as inaccurate too. accuracy_percent is kept on the season.
+      };
+    },
+    keep: ["player_game_count","dropbacks","attempts","grades_offense","grades_pass","btt_rate","twp_rate","accuracy_percent"]
+  }
+};
+function parseCsv(text) {
+  const rows = []; let row = [], f = "", q = false;
+  text = text.replace(/^﻿/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); f = ""; if (row.some(x => x !== "")) rows.push(row); row = []; }
+    else f += c;
+  }
+  row.push(f); if (row.some(x => x !== "")) rows.push(row);
+  if (!rows.length) return { head: [], recs: [] };
+  const head = rows[0].map(h => h.trim());
+  return { head, recs: rows.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()]))) };
+}
+const normName = s => String(s || "").toLowerCase().replace(/[.'’`-]/g, " ").replace(/\b(jr|sr|ii|iii|iv|v)\b/g, " ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+
+async function openPffImport(fileList) {
+  const files = [];
+  for (const file of fileList) {
+    const { head, recs } = parseCsv(await file.text());
+    const key = Object.keys(PFF_TABLES).find(k => PFF_TABLES[k].detect(head)) || null;
+    const ym = file.name.match(/(?:^|[^0-9])((?:19|20)\d\d)(?![0-9])/);
+    files.push({ name: file.name, key, recs, year: ym ? ym[1] : "" });
+  }
+  const opts = { minDb: 100, mode: "board", names: "", overwrite: true, dropSample: state.players.some(p => p.sample) };
+  const thisYear = new Date().getFullYear(), yearOpts = ["<option value=''>Choose season</option>"];
+  for (let y = thisYear; y >= 2014; y--) yearOpts.push(`<option>${y}</option>`);
+  const root = openDrawer(`
+    <div class="dhead" style="padding-bottom:16px"><div class="dtop"><div style="flex:1"><div class="dtitle">Import PFF data</div>
+      <div class="dmeta">Nothing is saved until you press Import</div></div><button class="close" id="pClose">${CLOSE_SVG}</button></div></div>
+    <div class="dbody">
+      <div class="section-title" style="margin-top:0">Files</div>
+      <p class="note" style="margin-top:0">Recognized so far: passing summary (fills EPA, pressure-to-sack, Y/A, AY/A computed from totals, and aDOT). PFF exports do not include the season. Pick it for each file, or put the year in the file name (for example pff_passing_2021.csv) and it fills in on its own.</p>
+      <table class="etable"><thead><tr><th>File</th><th>Table</th><th style="text-align:right">Rows</th><th>Season</th></tr></thead><tbody>
+        ${files.map((f, i) => `<tr><td>${esc(f.name)}</td><td>${f.key ? esc(PFF_TABLES[f.key].label) : `<span style="color:var(--f0)">Not recognized, skipped</span>`}</td>
+          <td style="text-align:right">${f.recs.length}</td><td>${f.key ? `<select class="in pYear" data-i="${i}" style="width:150px">${yearOpts.join("")}</select>` : ""}</td></tr>`).join("")}
+      </tbody></table>
+      <div class="section-title">Options</div>
+      <div class="fgrid">
+        <div class="f"><label>Minimum dropbacks for a season to count</label><input id="pMin" type="number" min="0" value="${opts.minDb}"></div>
+        <div class="f"><label>Players to fill</label><select id="pMode">
+          <option value="board">Only QBs already on the board</option>
+          <option value="list">Board QBs plus the names I list</option>
+          <option value="all">Every QB in the files who meets the dropback minimum</option></select></div>
+      </div>
+      <div class="f" id="pNamesWrap" style="display:none;margin-top:12px"><label>Names to add (one per line or comma separated)</label><textarea id="pNames" rows="4"></textarea></div>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="pOver" checked>Replace values already entered for the same season</label>
+      ${opts.dropSample ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="pDrop" checked>Remove the sample QBs (they would otherwise stay in the curve)</label>` : ""}
+      <div class="section-title">Preview</div>
+      <div id="pPrev"></div>
+    </div>
+    <div class="dfoot"><span class="spacer"></span><button class="btn ghost" id="pCancel">Cancel</button><button class="btn primary" id="pGo">Import</button></div>`);
+  const $ = s => root.querySelector(s);
+  root.querySelectorAll(".pYear").forEach(sel => { sel.value = files[sel.dataset.i].year; sel.onchange = () => { files[sel.dataset.i].year = sel.value; draw(); }; });
+  $("#pMin").oninput = e => { opts.minDb = num(e.target.value) ?? 0; draw(); };
+  $("#pMode").onchange = e => { opts.mode = e.target.value; $("#pNamesWrap").style.display = opts.mode === "list" ? "" : "none"; draw(); };
+  $("#pNames").oninput = e => { opts.names = e.target.value; draw(); };
+  $("#pOver").onchange = e => { opts.overwrite = e.target.checked; };
+  if ($("#pDrop")) $("#pDrop").onchange = e => { opts.dropSample = e.target.checked; draw(); };
+  $("#pClose").onclick = $("#pCancel").onclick = () => closeDrawer(true);
+
+  function plan() {
+    const usable = files.filter(f => f.key && f.year);
+    const rows = usable.flatMap(f => f.recs.filter(r => r.player_id && r.player).map(r => ({ f, r, year: num(f.year), db: num(r.dropbacks) ?? 0 })));
+    const byId = new Map(); for (const x of rows) { const k = String(x.r.player_id); if (!byId.has(k)) byId.set(k, []); byId.get(k).push(x); }
+    const nameIds = new Map(); for (const [id, xs] of byId) { const n = normName(xs[0].r.player); if (!nameIds.has(n)) nameIds.set(n, new Set()); nameIds.get(n).add(id); }
+    const board = state.players.filter(p => p.pos === "QB" && !(opts.dropSample && p.sample));
+    const byPf = new Map(board.filter(p => p.pff?.id).map(p => [String(p.pff.id), p]));
+    const byName = new Map(); for (const p of board) { const n = normName(p.name); if (!byName.has(n)) byName.set(n, []); byName.get(n).push(p); }
+    const listed = new Set(opts.mode === "list" ? opts.names.split(/[\n,]/).map(normName).filter(Boolean) : []);
+    const out = { updates: [], ambiguous: [], notFound: [...listed].filter(n => !nameIds.has(n)), low: 0, usable: usable.length,
+      dupes: usable.filter((f, i) => usable.findIndex(g => g.key === f.key && g.year === f.year) !== i).map(f => `${f.name} (${f.year})`) };
+    for (const [id, xs] of byId) {
+      const n = normName(xs[0].r.player), sameName = nameIds.get(n).size > 1;
+      let target = byPf.get(id) || null;
+      if (!target) {
+        const c = (byName.get(n) || []).filter(p => !p.pff?.id);
+        if (c.length === 1 && !sameName) target = c[0];
+        else if (c.length || (listed.has(n) && sameName)) { if (!out.ambiguous.includes(xs[0].r.player)) out.ambiguous.push(xs[0].r.player); continue; }
+      }
+      const isNew = !target && (opts.mode === "all" || (opts.mode === "list" && listed.has(n)));
+      if (!target && !isNew) continue;
+      const good = xs.filter(x => x.db >= opts.minDb).sort((a, b) => a.year - b.year);
+      out.low += xs.length - good.length;
+      if (!good.length) continue;
+      out.updates.push({ target, isNew, id, name: xs[0].r.player, seasons: good });
+    }
+    out.updates.sort((a, b) => (a.isNew - b.isNew) || a.name.localeCompare(b.name));
+    return out;
+  }
+  function draw() {
+    const pl = plan(), upd = pl.updates.filter(u => !u.isNew).length, nw = pl.updates.filter(u => u.isNew).length;
+    const seasons = pl.updates.reduce((a, u) => a + u.seasons.length, 0);
+    const v = (x, k) => { const m = PFF_TABLES[x.f.key].map(x.r)[k]; return m === null || m === undefined ? "-" : fmt(m); };
+    const shown = pl.updates.slice(0, 80);
+    $("#pPrev").innerHTML = !pl.usable ? `<p class="note" style="margin-top:0">Choose a season for at least one file to see what will change.</p>` : `
+      <p class="note" style="margin-top:0"><b>${upd}</b> QBs on the board updated, <b>${nw}</b> new QBs added, <b>${seasons}</b> seasons written.
+        ${pl.low ? `${pl.low} season rows skipped for having fewer than ${opts.minDb} dropbacks.` : ""}</p>
+      ${pl.dupes.length ? `<p class="note" style="color:var(--f0)">Same table and season chosen twice: ${esc(pl.dupes.join(", "))}. The later file wins.</p>` : ""}
+      ${pl.ambiguous.length ? `<p class="note" style="color:var(--f0)">Skipped, name matches more than one player: ${esc(pl.ambiguous.join(", "))}. Add these by hand or rename to match.</p>` : ""}
+      ${pl.notFound.length ? `<p class="note" style="color:var(--f0)">Listed but not in these files: ${esc(pl.notFound.join(", "))}. Check spelling, or they may be under the dropback minimum or in a season you did not upload.</p>` : ""}
+      ${shown.length ? `<div class="scroll"><table class="etable"><thead><tr><th>Player</th><th></th><th>Season</th><th>Team</th><th style="text-align:right">Dropbacks</th><th style="text-align:right">EPA</th><th style="text-align:right">P2S%</th><th style="text-align:right">aDOT</th><th style="text-align:right">Y/A</th><th style="text-align:right">AY/A</th></tr></thead><tbody>
+        ${shown.map(u => u.seasons.slice().reverse().map((x, i) => `<tr><td style="font-weight:600">${i ? "" : esc(u.name)}</td><td>${i ? "" : u.isNew ? "New" : "Update"}</td><td>${x.year}</td><td>${esc(x.r.team_name)}</td><td style="text-align:right">${x.db}</td>
+          ${["epa","p2s","adot","ypa","aypa"].map(k => `<td style="text-align:right">${v(x, k)}</td>`).join("")}</tr>`).join("")).join("")}
+      </tbody></table></div>${pl.updates.length > shown.length ? `<p class="note">And ${pl.updates.length - shown.length} more players.</p>` : ""}` : ""}`;
+    $("#pGo").disabled = !pl.updates.length;
+    return pl;
+  }
+  draw();
+  $("#pGo").onclick = () => {
+    const pl = plan(); if (!pl.updates.length) return;
+    if (opts.dropSample) { state.players = state.players.filter(p => !p.sample); state.sampleDismissed = true; }
+    const stamp = today();
+    for (const u of pl.updates) {
+      let p = u.target;
+      if (u.isNew) {
+        p = { id: uid(), name: u.name, pos: "QB", school: u.seasons[u.seasons.length - 1].r.team_name, year: "", pick: "", evalDate: today(), dob: "",
+          career: {}, seasons: [], film: {}, outcomeScore: "", outcome: "", notes: "" };
+        state.players.push(p);
+      }
+      p.pff = { ...(p.pff || {}), id: u.id };
+      p.seasons ||= [];
+      for (const x of u.seasons) {
+        const t = PFF_TABLES[x.f.key];
+        let se = p.seasons.find(s => num(s.year) === x.year);
+        if (!se) { se = { id: uid(), year: x.year, school: x.r.team_name, starts: "", stats: {} }; p.seasons.push(se); }
+        se.school ||= x.r.team_name; se.stats ||= {}; se.src ||= {};
+        for (const [k, val] of Object.entries(t.map(x.r))) {
+          if (val === null) continue;
+          if (!opts.overwrite && num(se.stats[k]) !== null) continue;
+          se.stats[k] = val; se.src[k] = `PFF ${t.label.toLowerCase()} ${x.year}, imported ${stamp}`;
+        }
+        se.pff = { ...(se.pff || {}), ...Object.fromEntries(t.keep.map(k => [k, num(x.r[k])])) };
+      }
+    }
+    save(); closeDrawer(true); ui.pos = "QB"; renderAll();
+  };
+}
+
 // ---------- wiring ----------
 const menu = document.getElementById("menu");
 document.getElementById("btnMore").onclick = e => { e.stopPropagation(); menu.classList.toggle("open"); };
@@ -1436,6 +1600,8 @@ document.getElementById("btnTheme").onclick = () => {
 };
 paintThemeBtn();
 document.getElementById("btnCsv").onclick = exportCsv;
+document.getElementById("btnPff").onclick = () => document.getElementById("filePff").click();
+document.getElementById("filePff").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) await openPffImport(fs); };
 document.getElementById("btnExport").onclick = () => download(`scouting-backup-${today()}.json`, JSON.stringify(state, null, 2), "application/json");
 document.getElementById("btnImport").onclick = () => document.getElementById("fileImport").click();
 document.getElementById("fileImport").onchange = async e => {
