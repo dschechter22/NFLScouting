@@ -163,6 +163,11 @@
 
   .srow { display:grid; grid-template-columns:1fr 90px 150px 150px 80px 30px; gap:8px; align-items:center; margin-bottom:6px; }
   .crow { display:grid; grid-template-columns:1fr 90px 30px; gap:8px; margin-bottom:6px; }
+  .lab { display:grid; grid-template-columns:320px 1fr; gap:24px; align-items:start; }
+  .wrow { display:grid; grid-template-columns:1fr 110px 34px; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .wrow:last-child { border-bottom:none; }
+  .wrow .wv { font-weight:800; text-align:right; }
+  @media (max-width: 900px) { .lab { grid-template-columns:1fr; } }
   .srow-h { font-size:10px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.6px; }
   .srow .fixed { font-size:12px; color:var(--muted); padding:0 4px; }
   @media (max-width: 700px) {
@@ -199,6 +204,8 @@
 
 <div class="toolbar">
   <div class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></div>
+  <button class="btn" id="btnLab" style="height:36px">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3h6M10 3v6L4 20a1 1 0 0 0 .9 1.5h14.2A1 1 0 0 0 20 20L14 9V3"/><path d="M7 15h10"/></svg>Weight Lab</button>
   <div class="ctrl" id="basisWrap"><span>Season</span>
     <select id="fBasis"><option value="final">Final season</option><option value="max">Best season (max)</option></select></div>
   <label class="switch" id="filmWrap"><input type="checkbox" id="fFilm"><span class="sw"></span><span class="lbl">Film in grade</span></label>
@@ -235,7 +242,7 @@ const DEFAULT_TIERS = [
   {label:"Day 3", min:55}, {label:"UDFA/Camp", min:45}, {label:"Pass", min:0}
 ];
 const TIER_COLORS = ["#f5c542","#22c55e","#19c3f5","#818cf8","#94a3b8","#ef4444"];
-const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts" };
+const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts", breakout:"Auto: breakout age" };
 
 const uid = () => Math.random().toString(36).slice(2,10);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -251,7 +258,9 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function qbConfig() {
   return {
-    population: "drafted", minStartsForMax: 1,
+    population: "drafted", minStartsForMax: 1, breakoutQbr: 50,
+    // per-season inputs that feed calculations but are not graded directly
+    seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
       metric("epa",  "EPA/play", "EPA", 1, "season"),
       metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"),
@@ -267,7 +276,7 @@ function qbConfig() {
         {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]),
       metric("comp", "Competition", "COMP", 1, "season", [{id:"comp", name:"Avg opp. FPI (starts)"}]),
       metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
-      metric("bko",  "Breakout age", "BKO", -1, "career", [{id:"bko", name:"Breakout age"}]),
+      metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age"}]),
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
       metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}])
     ],
@@ -279,13 +288,13 @@ function qbConfig() {
   };
 }
 function placeholderConfig(pos) {
-  return { population:"drafted", minStartsForMax:1, metrics:[], film:{ include:true, weight:1,
+  return { population:"drafted", minStartsForMax:1, breakoutQbr:50, seasonFields:[], metrics:[], film:{ include:true, weight:1,
     categories: PLACEHOLDER_FILM[pos].map(n => cat(uid(), n, 10)) } };
 }
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:3, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:4, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -317,9 +326,21 @@ function v2to3(s) {
   });
   return out;
 }
+// v4: breakout age becomes automatic (first season over a QBR threshold), QBR season field added
+function v3to4(s) {
+  for (const p of POSITIONS) {
+    const cfg = s.config[p]; if (!cfg) continue;
+    cfg.breakoutQbr ??= 50;
+    cfg.seasonFields ||= p === "QB" ? [{id:"qbr", name:"QBR", short:"QBR"}] : [];
+    const b = cfg.metrics.find(m => m.id === "bko"); if (b) b.scope = "breakout";
+  }
+  s.version = 4;
+  return s;
+}
 function migrate(s) {
   if (!s.version) s = v1to2(s);
   if (s.version === 2) s = v2to3(s);
+  if (s.version === 3) s = v3to4(s);
   return s;
 }
 function load() {
@@ -375,6 +396,8 @@ function rowFor(p, cfg, sel) {
     starts = sel === "final" ? sumStarts(ss) : season ? sumStarts(ss.filter(s => (num(s.year)??0) <= (num(season.year)??0))) : null;
   }
   for (const inp of inputsByScope(cfg, "starts")) v[inp.id] = starts;
+  const bko = breakoutOf(p, cfg);
+  for (const inp of inputsByScope(cfg, "breakout")) v[inp.id] = bko.age;
   return { v, film: filmOf(p, cfg).raw, season };
 }
 
@@ -400,8 +423,23 @@ function scoreRows(cfg, popRows, rows) {
   const comp = meanSd(popRows.map(r => one(r).wz));
   return rows.map(r => { const o = one(r); o.grade = (o.wz !== null && comp) ? curve((o.wz - comp.mean) / comp.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; return o; });
 }
-function computePos(pos, players, basis) {
-  const cfg = state.config[pos], inPop = inPopFn(cfg);
+// Age on Sept 1 of the season year (roughly season start)
+function ageInSeason(dob, year) {
+  const d = new Date(dob + "T00:00:00"); if (isNaN(d) || num(year) === null) return null;
+  return (new Date(num(year), 8, 1) - d) / (365.2425 * 864e5);
+}
+// Breakout age: age in the first season with QBR above the threshold. Falls back to a manually entered value.
+function breakoutOf(p, cfg) {
+  const thr = cfg.breakoutQbr ?? 50;
+  if (p.dob) for (const s of seasonsOf(p)) {
+    const q = num(s.stats?.qbr);
+    if (q !== null && q > thr) { const age = ageInSeason(p.dob, s.year); if (age !== null) return { age, auto:true, year:s.year, qbr:q }; }
+  }
+  const manual = num(p.career?.bko);
+  return { age: manual, auto:false, neverBrokeOut: !!p.dob && seasonsOf(p).some(s => num(s.stats?.qbr) !== null) && manual === null };
+}
+function computePos(pos, players, basis, cfgOverride) {
+  const cfg = cfgOverride || state.config[pos], inPop = inPopFn(cfg);
   const list = players.filter(p => p.pos === pos), pop = list.filter(inPop);
   const out = scoreRows(cfg, pop.map(p => rowFor(p, cfg, basis)), list.map(p => rowFor(p, cfg, basis)));
   const res = new Map();
@@ -456,6 +494,7 @@ function renderToolbar(results) {
   const all = ui.pos === "ALL";
   document.getElementById("viewSeg").style.display = all ? "none" : "";
   document.getElementById("filmWrap").style.display = all ? "none" : "";
+  document.getElementById("btnLab").style.display = all ? "none" : "";
   document.getElementById("basisWrap").style.display = ui.view === "film" && !all ? "none" : "";
   document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === ui.view));
   document.getElementById("fBasis").value = ui.basis;
@@ -664,11 +703,18 @@ function openPlayer(id, tab = "overview") {
 
   function drawStats() {
     const cfg = state.config[draft.pos];
-    const careerIn = inputsByScope(cfg, "career"), seasonIn = cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({...i, label: i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), full: `${m.name}: ${i.name}`})));
+    const careerIn = inputsByScope(cfg, "career"), hasBko = inputsByScope(cfg, "breakout").length > 0;
+    const seasonIn = (cfg.seasonFields || []).map(f => ({...f, label: f.short || f.name, full: `${f.name} (used for breakout age, not graded directly)`}))
+      .concat(cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({...i, label: i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), full: `${m.name}: ${i.name}`}))));
     const ss = seasonsOf(draft);
     $("#tStats").innerHTML = `
-      ${careerIn.length ? `<div class="section-title" style="margin-top:0">Profile measurements</div>
-      <div class="fgrid">${careerIn.map(i => `<div class="f"><label>${esc(i.name)}</label><input type="number" step="any" data-career="${i.id}" value="${esc(draft.career[i.id] ?? "")}"></div>`).join("")}</div>` : ""}
+      <div class="section-title" style="margin-top:0">Profile measurements</div>
+      <div class="fgrid">
+        <div class="f"><label>Date of birth</label><input type="date" id="sDob" value="${esc(draft.dob || "")}"></div>
+        ${careerIn.map(i => `<div class="f"><label>${esc(i.name)}</label><input type="number" step="any" data-career="${i.id}" value="${esc(draft.career[i.id] ?? "")}"></div>`).join("")}
+        ${hasBko ? `<div class="f"><label>Breakout age (manual fallback)</label><input type="number" step="0.1" data-career="bko" value="${esc(draft.career.bko ?? "")}" placeholder="Only if no DOB/QBR"></div>` : ""}
+      </div>
+      ${hasBko ? `<p class="note" id="bkoAuto"></p>` : ""}
       <div class="section-title">Starting seasons</div>
       ${ss.length ? `<div class="scroll"><table class="etable"><thead><tr><th>Year</th><th>School</th><th>Starts</th>${seasonIn.map(i => `<th title="${esc(i.full)}">${esc(i.label)}</th>`).join("")}<th></th></tr></thead><tbody>
         ${ss.map(s => `<tr data-sid="${s.id}">
@@ -681,19 +727,22 @@ function openPlayer(id, tab = "overview") {
       <button class="btn" id="addSeason" style="margin-top:12px">+ Add season</button>
       <p class="note">Enter only seasons where he started. Career starts (experience) is the sum of the Starts column.
         Hover a column header for the full stat name.</p>`;
+    const upd = () => { touch(); header(); bkoNote(); };
+    $("#sDob").oninput = e => { draft.dob = e.target.value; upd(); };
     $("#tStats").querySelectorAll("[data-career]").forEach(inp => inp.oninput = () => {
       if (inp.value === "") delete draft.career[inp.dataset.career]; else draft.career[inp.dataset.career] = Number(inp.value);
-      touch(); header();
+      upd();
     });
     $("#tStats").querySelectorAll("tr[data-sid]").forEach(tr => {
       const s = draft.seasons.find(x => x.id === tr.dataset.sid);
-      tr.querySelectorAll("[data-f]").forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.dataset.f === "school" ? inp.value : num(inp.value) ?? ""; touch(); header(); });
+      tr.querySelectorAll("[data-f]").forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.dataset.f === "school" ? inp.value : num(inp.value) ?? ""; upd(); });
       tr.querySelectorAll("[data-s]").forEach(inp => inp.oninput = () => {
         s.stats ||= {};
         if (inp.value === "") delete s.stats[inp.dataset.s]; else s.stats[inp.dataset.s] = Number(inp.value);
-        touch(); header();
+        upd();
       });
     });
+    bkoNote();
     $("#tStats").querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
       draft.seasons = draft.seasons.filter(s => s.id !== b.dataset.del); touch(); drawStats(); header();
     });
@@ -703,6 +752,15 @@ function openPlayer(id, tab = "overview") {
       draft.seasons.push({id:uid(), year, school: draft.seasons.length ? seasonsOf(draft).slice(-1)[0].school : draft.school, starts:"", stats:{}});
       touch(); drawStats(); header();
     };
+  }
+
+  function bkoNote() {
+    const el = $("#bkoAuto"); if (!el) return;
+    const cfg = state.config[draft.pos], b = breakoutOf(draft, cfg), thr = cfg.breakoutQbr ?? 50;
+    el.innerHTML = b.auto ? `Breakout age: <b style="color:var(--text)">${b.age.toFixed(1)}</b> (auto: ${esc(b.year)} season, QBR ${fmt(Math.round(b.qbr * 10) / 10)}, age on Sept 1).`
+      : b.neverBrokeOut ? `<span class="warn">No season with QBR above ${thr} yet, so breakout age is blank and this component is skipped.</span>`
+      : b.age !== null ? `Breakout age: <b style="color:var(--text)">${b.age}</b> (manual).`
+      : `Breakout age is calculated automatically: age on Sept 1 of the first season with QBR above ${thr}. Enter a date of birth and QBR by season.`;
   }
 
   function drawFilm() {
@@ -746,13 +804,15 @@ function openPlayer(id, tab = "overview") {
         <div class="f"><label>Draft class</label><input id="iYear" type="number" min="1936" max="2100" value="${esc(draft.year)}"></div>
         <div class="f"><label>Draft pick (overall)</label><input id="iPick" type="number" min="1" value="${esc(draft.pick)}" placeholder="Blank = prospect"></div>
         <div class="f"><label>Evaluated on</label><input id="iEval" type="date" value="${esc(draft.evalDate)}"></div>
-        <div class="f full"><label>Result / career outcome</label><input id="iOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, multi-year starter, bust"></div>
+        <div class="f"><label>NFL outcome score</label><input id="iOScore" type="number" step="any" value="${esc(draft.outcomeScore ?? "")}" placeholder="Higher = better career"></div>
+        <div class="f full"><label>Result / career outcome (notes)</label><input id="iOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, multi-year starter, bust"></div>
         <div class="f full"><label>Notes</label><textarea id="iNotes" rows="6">${esc(draft.notes)}</textarea></div>
       </div>
       <p class="note">Players with a draft pick form the curve every grade is measured against. Leave pick blank for prospects.</p>`;
     const bind = (sel, key, cast = v => v) => $(sel).oninput = e => { draft[key] = cast(e.target.value); touch(); header(); };
     bind("#iName", "name"); bind("#iSchool", "school"); bind("#iYear", "year", v => num(v) ?? "");
     bind("#iPick", "pick"); bind("#iEval", "evalDate"); bind("#iOutcome", "outcome"); bind("#iNotes", "notes");
+    bind("#iOScore", "outcomeScore", v => num(v) ?? "");
     $("#iPos").onchange = e => { draft.pos = e.target.value; touch(); drawStats(); drawFilm(); header(); };
   }
 
@@ -803,6 +863,7 @@ function openSettings() {
       <div class="fgrid">
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
+        ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
       </div>
       <div class="section-title">Stats</div>
       <p class="note" style="margin-top:0">Each stat is z-scored against the population. Weight sets its share of the overall grade (0 = shown, not counted).</p>
@@ -820,6 +881,7 @@ function openSettings() {
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
+    if ($("#sBko")) $("#sBko").oninput = e => cfg.breakoutQbr = num(e.target.value) ?? 50;
     $("#fInc").value = cfg.film.include ? "1" : "0";
     $("#fInc").onchange = e => cfg.film.include = e.target.value === "1";
     $("#fW").oninput = e => cfg.film.weight = Math.max(0, Number(e.target.value) || 0);
@@ -828,7 +890,7 @@ function openSettings() {
       <div class="srow" data-i="${i}">
         <div><input class="in n" value="${esc(m.name)}">${m.inputs.length > 1 ? `<div class="note" style="margin:3px 0 0">Inputs: ${m.inputs.map(x => esc(x.name)).join(", ")} (averaged)</div>` : ""}</div>
         <input class="in sh" value="${esc(m.short || "")}">
-        ${m.scope === "starts" ? `<div class="fixed">${SCOPES.starts}</div>` : `<select class="in sc"><option value="season">${SCOPES.season}</option><option value="career">${SCOPES.career}</option></select>`}
+        ${m.scope === "starts" || m.scope === "breakout" ? `<div class="fixed">${SCOPES[m.scope]}</div>` : `<select class="in sc"><option value="season">${SCOPES.season}</option><option value="career">${SCOPES.career}</option></select>`}
         <select class="in d"><option value="1">Higher is better</option><option value="-1">Lower is better</option></select>
         <input class="in w" type="number" min="0" step="0.5" value="${m.weight}">
         <button class="x" title="Remove">&times;</button>
@@ -869,8 +931,8 @@ function openSettings() {
     state.config = work.config; state.tiers = work.tiers;
     for (const pl of state.players) {
       const cfg = state.config[pl.pos];
-      const careerIds = new Set(inputsByScope(cfg, "career").map(i => i.id));
-      const seasonIds = new Set(inputsByScope(cfg, "season").map(i => i.id));
+      const careerIds = new Set(inputsByScope(cfg, "career").concat(inputsByScope(cfg, "breakout")).map(i => i.id));
+      const seasonIds = new Set(inputsByScope(cfg, "season").map(i => i.id).concat((cfg.seasonFields || []).map(f => f.id)));
       const cats = new Set(cfg.film.categories.map(c => c.id));
       for (const k of Object.keys(pl.career || {})) if (!careerIds.has(k)) delete pl.career[k];
       for (const s of pl.seasons || []) for (const k of Object.keys(s.stats || {})) if (!seasonIds.has(k)) delete s.stats[k];
@@ -881,6 +943,133 @@ function openSettings() {
   draw();
 }
 
+// ---------- weight lab ----------
+function ranks(a) {
+  const idx = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]), r = new Array(a.length);
+  for (let i = 0; i < idx.length;) {
+    let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++;
+    for (let k = i; k <= j; k++) r[idx[k][1]] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  return r;
+}
+function pearson(a, b) {
+  const n = a.length, ma = a.reduce((s,x) => s+x, 0) / n, mb = b.reduce((s,x) => s+x, 0) / n;
+  let sab = 0, saa = 0, sbb = 0;
+  for (let i = 0; i < n; i++) { sab += (a[i]-ma)*(b[i]-mb); saa += (a[i]-ma)**2; sbb += (b[i]-mb)**2; }
+  return saa && sbb ? sab / Math.sqrt(saa * sbb) : null;
+}
+// Spearman rank correlation over pairs where both values exist
+function spearman(pairs) {
+  const p = pairs.filter(([x, y]) => x !== null && x !== undefined && y !== null && y !== undefined);
+  if (p.length < 3) return { rho:null, n:p.length };
+  return { rho: pearson(ranks(p.map(x => x[0])), ranks(p.map(x => x[1]))), n:p.length };
+}
+function rhoHtml(c) {
+  if (c.rho === null) return `<span style="color:var(--dim)">n/a</span>`;
+  const a = Math.abs(c.rho), col = c.rho < 0 ? "#fca5a5" : a >= .4 ? "#86efac" : a >= .2 ? "var(--text)" : "var(--muted)";
+  return `<span style="color:${col};font-weight:800">${c.rho >= 0 ? "+" : ""}${c.rho.toFixed(2)}</span>`;
+}
+const rhoWord = r => r === null ? "Not enough data" : Math.abs(r) < .2 ? "Weak" : Math.abs(r) < .4 ? "Modest" : Math.abs(r) < .6 ? "Moderate" : "Strong";
+
+function openLab() {
+  const pos = ui.pos;
+  const original = structuredClone(state.config[pos]);
+  const work = structuredClone(state.config[pos]);
+  let target = "outcome", basis = ui.basis, split = "";
+  const root = openDrawer(`
+    <div class="dhead" style="padding-bottom:16px">
+      <div class="dtop"><div style="flex:1"><div class="dtitle">Weight Lab · ${pos}</div>
+        <div class="dmeta">Adjust weights and see how well the grade lines up with how drafted ${pos}s actually turned out.</div></div>
+        <button class="x" id="lClose">&times;</button></div>
+      <div class="viewsel" style="margin-top:14px">
+        <div class="ctrl"><span>Measure against</span><select id="lTarget"><option value="outcome">NFL outcome score</option><option value="pick">Draft pick (NFL consensus)</option></select></div>
+        <div class="ctrl"><span>Season</span><select id="lBasis"><option value="final">Final season</option><option value="max">Best season (max)</option></select></div>
+        <div class="ctrl"><span>Test on classes from</span><input id="lSplit" type="number" placeholder="year" style="width:80px;border:none;background:transparent;outline:none;font-weight:600"></div>
+      </div>
+    </div>
+    <div class="dbody"><div class="lab">
+      <div><div class="section-title" style="margin-top:0">Weights</div><div class="bars" id="lSliders"></div></div>
+      <div id="lResults"></div>
+    </div></div>
+    <div class="dfoot"><button class="btn" id="lEven">Reset to even</button><button class="btn ghost" id="lRevert">Revert</button>
+      <span class="spacer"></span><button class="btn ghost" id="lCancel">Cancel</button><button class="btn primary" id="lApply">Apply weights</button></div>`);
+  root.querySelector(".drawer").style.maxWidth = "1120px";
+  const $ = s => root.querySelector(s);
+  $("#lBasis").value = basis;
+
+  function sliders() {
+    const row = (key, name, w, extra = "") => `
+      <div class="wrow" data-k="${key}"><div><b style="font-weight:600">${esc(name)}</b>${extra}</div>
+        <input type="range" min="0" max="5" step="0.25" value="${w}"><span class="wv">${w}</span></div>`;
+    $("#lSliders").innerHTML = work.metrics.map(m => row("m:" + m.id, m.name, m.weight)).join("") +
+      row("film", "Film grade", work.film.weight, `<label class="switch" style="height:auto;padding:0;border:none;background:none;margin-top:4px"><input type="checkbox" id="lFilmInc" ${work.film.include ? "checked" : ""}><span class="sw"></span><span class="lbl" style="font-size:11px">Included</span></label>`);
+    $("#lSliders").querySelectorAll(".wrow").forEach(r => {
+      const rng = r.querySelector("input[type=range]"), out = r.querySelector(".wv"), k = r.dataset.k;
+      rng.oninput = () => {
+        const w = Number(rng.value); out.textContent = w;
+        if (k === "film") work.film.weight = w; else work.metrics.find(m => "m:" + m.id === k).weight = w;
+        results();
+      };
+    });
+    $("#lFilmInc").onchange = e => { work.film.include = e.target.checked; results(); };
+  }
+
+  function results() {
+    const out = computePos(pos, state.players, basis, work), inPop = inPopFn(work);
+    const tv = p => target === "pick" ? (num(p.pick) === null ? null : -num(p.pick)) : num(p.outcomeScore);
+    const pop = state.players.filter(p => p.pos === pos && inPop(p));
+    const withT = pop.filter(p => tv(p) !== null);
+    const yr = num(split);
+    const pairs = list => list.map(p => [out.res.get(p.id).grade, tv(p)]);
+    const all = spearman(pairs(withT));
+    const train = yr !== null ? spearman(pairs(withT.filter(p => (num(p.year) ?? 0) < yr))) : null;
+    const test  = yr !== null ? spearman(pairs(withT.filter(p => (num(p.year) ?? 0) >= yr))) : null;
+    const solo = work.metrics.map(m => ({ name:m.name, w:m.weight, c: spearman(withT.map(p => [out.res.get(p.id).mz[m.id], tv(p)])) }))
+      .concat([{ name:"Film grade", w: work.film.include ? work.film.weight : 0, c: spearman(withT.map(p => [out.res.get(p.id).fz, tv(p)])) }]);
+    const tName = target === "pick" ? "draft pick" : "outcome score";
+    const kpi = (k, c, s) => `<div class="kpi"><div class="k">${k}</div><div class="v">${rhoHtml(c)}</div><div class="s">${s} · n=${c.n}</div></div>`;
+
+    // ranked list: by grade, with target rank alongside
+    const ranked = withT.map(p => ({p, g: out.res.get(p.id).grade, t: tv(p)})).sort((a,b) => (b.g ?? -1) - (a.g ?? -1));
+    const tRank = new Map([...ranked].sort((a,b) => b.t - a.t).map((x, i) => [x.p.id, i + 1]));
+    const missing = pop.length - withT.length;
+
+    $("#lResults").innerHTML = `
+      <div class="kpis" style="margin-top:0">
+        ${kpi("Fit, all classes", all, rhoWord(all.rho))}
+        ${yr !== null ? kpi(`Tune · before ${yr}`, train, "Classes you tune on") + kpi(`Test · ${yr} on`, test, "Holdout check") : ""}
+      </div>
+      ${withT.length < 3 ? `<p class="note warn">Need at least 3 drafted ${pos}s with ${target === "pick" ? "a draft pick" : "an NFL outcome score"} to measure fit. ${target === "outcome" ? "Add outcome scores in each player's Profile tab." : ""}</p>` : ""}
+      ${missing && target === "outcome" ? `<p class="note">${missing} drafted ${pos}${missing === 1 ? " has" : "s have"} no outcome score and ${missing === 1 ? "is" : "are"} left out.</p>` : ""}
+      <div class="section-title">Each stat on its own vs ${tName}</div>
+      <div class="bars"><table class="etable" style="margin:6px 0"><thead><tr><th>Stat</th><th style="text-align:right">Rank corr.</th><th style="text-align:right">n</th><th style="text-align:right">Weight</th></tr></thead><tbody>
+        ${solo.map(s => `<tr><td>${esc(s.name)}</td><td style="text-align:right">${rhoHtml(s.c)}</td><td style="text-align:right;color:var(--muted)">${s.c.n}</td><td style="text-align:right;color:${s.w > 0 ? "var(--text)" : "var(--dim)"}">${s.w}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="section-title">Ranked by grade</div>
+      <div class="bars"><table class="etable" style="margin:6px 0"><thead><tr><th>#</th><th>Player</th><th>Class</th><th style="text-align:right">Grade</th><th style="text-align:right">${target === "pick" ? "Pick" : "Outcome"}</th><th style="text-align:right">${target === "pick" ? "Pick rank" : "Outcome rank"}</th></tr></thead><tbody>
+        ${ranked.map((x, i) => { const d = tRank.get(x.p.id) - (i + 1);
+          return `<tr><td style="color:var(--dim)">${i + 1}</td><td><b>${esc(x.p.name)}</b></td><td style="color:var(--muted)">${esc(x.p.year)}</td>
+            <td style="text-align:right;font-weight:700">${x.g === null ? "-" : x.g.toFixed(1)}</td><td style="text-align:right">${target === "pick" ? esc(x.p.pick) : esc(x.t)}</td>
+            <td style="text-align:right">${tRank.get(x.p.id)} <span style="font-size:11px;color:${Math.abs(d) <= 2 ? "var(--muted)" : d > 0 ? "#fca5a5" : "#86efac"}">${d === 0 ? "" : d > 0 ? `(${d} lower)` : `(${-d} higher)`}</span></td></tr>`; }).join("")}
+      </tbody></table></div>
+      <p class="note">Rank correlation runs from -1 to +1. +1 means the grade orders players exactly like their ${tName}${target === "pick" ? " (earlier pick = higher)" : ""}. Positive solo correlation on a stat suggests it deserves weight; near zero or negative suggests it doesn't. With small samples these numbers swing a lot, so set a test year and favor weights that hold up on the classes you didn't tune on.</p>`;
+  }
+
+  $("#lTarget").onchange = e => { target = e.target.value; results(); };
+  $("#lBasis").onchange = e => { basis = e.target.value; results(); };
+  $("#lSplit").oninput = e => { split = e.target.value; results(); };
+  $("#lEven").onclick = () => { for (const m of work.metrics) m.weight = 1; work.film.weight = 1; sliders(); results(); };
+  $("#lRevert").onclick = () => { Object.assign(work, structuredClone(original)); sliders(); results(); };
+  $("#lClose").onclick = $("#lCancel").onclick = () => closeDrawer(true);
+  $("#lApply").onclick = () => {
+    state.config[pos].metrics.forEach(m => { const w = work.metrics.find(x => x.id === m.id); if (w) m.weight = w.weight; });
+    state.config[pos].film.weight = work.film.weight; state.config[pos].film.include = work.film.include;
+    save(); closeDrawer(true); renderAll();
+  };
+  sliders(); results();
+}
+
 // ---------- import / export ----------
 function download(name, text, type) {
   const a = document.createElement("a");
@@ -889,14 +1078,14 @@ function download(name, text, type) {
 }
 function exportCsv() {
   const fin = computeAll("final"), best = computeAll("max");
-  const rows = [["Name","Position","School","Class","Pick","Grade (final season)","Tier (final)","Grade (best season)","Tier (best)","Film grade","Career starts","Profile","Seasons","Film categories","Outcome","Notes","Evaluated"]];
+  const rows = [["Name","Position","School","Class","Pick","Grade (final season)","Tier (final)","Grade (best season)","Tier (best)","Film grade","Career starts","Profile","Seasons","Film categories","Outcome","Outcome score","Breakout age","DOB","Notes","Evaluated"]];
   for (const p of state.players) {
     const cfg = state.config[p.pos], f = fin[p.pos].res.get(p.id), b = best[p.pos].res.get(p.id);
     const profile = inputsByScope(cfg, "career").map(i => `${i.name}=${fmt(num(p.career?.[i.id]))}`).join("; ");
-    const seasons = seasonsOf(p).map(s => `${s.year} ${s.school || ""} (${s.starts || "?"} starts): ` + inputsByScope(cfg, "season").map(i => `${i.name}=${fmt(num(s.stats?.[i.id]))}`).join(", ")).join(" | ");
+    const seasons = seasonsOf(p).map(s => `${s.year} ${s.school || ""} (${s.starts || "?"} starts): ` + (cfg.seasonFields || []).concat(inputsByScope(cfg, "season")).map(i => `${i.name}=${fmt(num(s.stats?.[i.id]))}`).join(", ")).join(" | ");
     const film = cfg.film.categories.map(c => `${c.name}=${p.film?.[c.id] ?? ""}`).join("; ");
     const g = x => x === null ? "" : x.toFixed(1);
-    rows.push([p.name,p.pos,p.school,p.year,p.pick,g(f.grade),tierInfo(f.grade)?.label||"",g(b.grade),tierInfo(b.grade)?.label||"",g(f.film),sumStarts(p.seasons||[]) ?? "",profile,seasons,film,p.outcome,p.notes,p.evalDate]);
+    rows.push([p.name,p.pos,p.school,p.year,p.pick,g(f.grade),tierInfo(f.grade)?.label||"",g(b.grade),tierInfo(b.grade)?.label||"",g(f.film),sumStarts(p.seasons||[]) ?? "",profile,seasons,film,p.outcome,p.outcomeScore ?? "",(() => { const a = breakoutOf(p, cfg).age; return a === null ? "" : a.toFixed(1); })(),p.dob || "",p.notes,p.evalDate]);
   }
   download("scouting-grades.csv", rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n"), "text/csv");
 }
@@ -907,6 +1096,7 @@ document.getElementById("btnMore").onclick = e => { e.stopPropagation(); menu.cl
 document.addEventListener("click", () => menu.classList.remove("open"));
 document.getElementById("btnAdd").onclick = () => openPlayer(null);
 document.getElementById("btnCfg").onclick = openSettings;
+document.getElementById("btnLab").onclick = openLab;
 document.getElementById("btnCsv").onclick = exportCsv;
 document.getElementById("btnExport").onclick = () => download(`scouting-backup-${today()}.json`, JSON.stringify(state, null, 2), "application/json");
 document.getElementById("btnImport").onclick = () => document.getElementById("fileImport").click();
