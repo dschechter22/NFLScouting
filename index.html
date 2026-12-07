@@ -1,193 +1,223 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scouting Board</title>
+<script>
+  // apply saved theme before paint
+  (function () {
+    var t = localStorage.getItem("nflScoutingTheme");
+    if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
 <style>
-  :root {
-    --bg:#0a0d12; --surface:#11161e; --surface2:#171e28; --surface3:#1d2632; --line:#222b37; --line2:#2c3746;
-    --text:#e9eef5; --muted:#7f8b9b; --dim:#566273; --accent:#19c3f5; --accent-ink:#03141c;
-    --good:#22c55e; --bad:#ef4444; --warn:#f5b342; --radius:12px;
+  /* ---------- themes ---------- */
+  :root, [data-theme="dark"] {
+    --bg:#0e121a; --surface:#161c27; --surface2:#1c2330; --surface3:#252e3e; --head:#121822;
+    --line:#242d3c; --line2:#323d50; --text:#eef1f6; --muted:#8f99ad; --dim:#5d6880;
+    --accent:#00c7ab; --accent-ink:#04211c; --link:#3fb6ff;
+    --good-txt:#6ee7a8; --bad-txt:#ff8a8a; --warn:#f0b44c;
+    --b0:#b42323; --b0t:#fff; --b1:#6e2b2b; --b1t:#ffc9c9; --b2:#3b2b31; --b2t:#e8c1c1;
+    --b3:#262f3f; --b3t:#dfe4ec; --b4:#1f3d33; --b4t:#b5ecd0; --b5:#1c5c3a; --b5t:#d3f8e2; --b6:#1a8a4c; --b6t:#fff;
+    --f0:#e5484d; --f1:#ef7a7d; --f2:#d9a3a5; --f3:#7b869b; --f4:#8fd6b0; --f5:#3fbf7f; --f6:#1fa463;
+    --shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  [data-theme="light"] {
+    --bg:#eceef1; --surface:#ffffff; --surface2:#f6f7f9; --surface3:#e8ebef; --head:#f1f2f4;
+    --line:#dfe2e7; --line2:#c9ced6; --text:#121417; --muted:#5b6270; --dim:#9aa0ab;
+    --accent:#0b62c4; --accent-ink:#ffffff; --link:#0b62c4;
+    --good-txt:#13793f; --bad-txt:#c21d1d; --warn:#a35f00;
+    --b0:#d42020; --b0t:#fff; --b1:#f6a5a5; --b1t:#5c0f0f; --b2:#fbe0e0; --b2t:#6b1a1a;
+    --b3:#eef0f3; --b3t:#121417; --b4:#dcf5e6; --b4t:#0f4d2a; --b5:#8fdcae; --b5t:#0b3b20; --b6:#16924d; --b6t:#fff;
+    --f0:#d42020; --f1:#e86b6b; --f2:#e8aaaa; --f3:#9aa0ab; --f4:#86cfa4; --f5:#2fa864; --f6:#16924d;
+    --shadow:0 10px 30px rgba(15,23,42,.18);
   }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--text); }
-  body { font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
-  button, select, input, textarea { font:inherit; color:inherit; }
+  body, button, select, input, textarea { font-family:Georgia, "Times New Roman", serif; }
+  body { font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased; }
+  button, select, input, textarea { font-size:inherit; color:inherit; }
   svg { display:block; }
+  .s0 { background:var(--b0); color:var(--b0t); } .s1 { background:var(--b1); color:var(--b1t); }
+  .s2 { background:var(--b2); color:var(--b2t); } .s3 { background:var(--b3); color:var(--b3t); }
+  .s4 { background:var(--b4); color:var(--b4t); } .s5 { background:var(--b5); color:var(--b5t); }
+  .s6 { background:var(--b6); color:var(--b6t); } .sn { color:var(--dim); }
+  .k0 { background:var(--f0); } .k1 { background:var(--f1); } .k2 { background:var(--f2); } .k3 { background:var(--f3); }
+  .k4 { background:var(--f4); } .k5 { background:var(--f5); } .k6 { background:var(--f6); }
+  .good { color:var(--good-txt); } .bad { color:var(--bad-txt); } .muted { color:var(--muted); } .dimt { color:var(--dim); }
 
-  /* ---------- app bar ---------- */
-  .appbar { position:sticky; top:0; z-index:5; background:rgba(10,13,18,.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
-  .appbar-top { display:flex; align-items:center; gap:12px; padding:14px 24px 10px; }
-  .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; letter-spacing:.2px; }
-  .brand-mark { width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,var(--accent),#2563eb); display:grid; place-items:center; color:#fff; font-size:13px; font-weight:900; }
+  /* ---------- top bar ---------- */
+  .topbar { background:var(--surface); border-bottom:1px solid var(--line); }
+  .topbar-in { display:flex; align-items:center; gap:10px; padding:12px 24px; }
+  .brand { font-size:21px; font-weight:700; letter-spacing:-.2px; }
+  .brand small { font-size:13px; font-weight:400; color:var(--muted); margin-left:10px; }
   .spacer { flex:1; }
-  .btn { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border-radius:9px; border:1px solid var(--line2); background:var(--surface2); cursor:pointer; font-weight:500; }
-  .btn:hover { border-color:#3a475a; background:var(--surface3); }
-  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700; }
-  .btn.primary:hover { filter:brightness(1.08); }
+  .btn { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 14px; border-radius:6px; border:1px solid var(--line2); background:var(--surface); cursor:pointer; font-weight:700; font-size:13px; }
+  .btn:hover { background:var(--surface2); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .btn.primary:hover { filter:brightness(1.07); }
   .btn.ghost { background:transparent; border-color:transparent; color:var(--muted); }
-  .btn.ghost:hover { color:var(--text); background:var(--surface2); }
-  .btn.danger { color:#fca5a5; }
+  .btn.ghost:hover { color:var(--text); }
+  .btn.danger { color:var(--bad-txt); }
   .btn.icon { width:34px; padding:0; justify-content:center; }
   .menu-wrap { position:relative; }
-  .menu { position:absolute; right:0; top:40px; min-width:200px; background:var(--surface2); border:1px solid var(--line2); border-radius:10px; padding:6px; box-shadow:0 12px 30px rgba(0,0,0,.45); display:none; }
+  .menu { position:absolute; right:0; top:40px; min-width:210px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; padding:4px; box-shadow:var(--shadow); display:none; z-index:30; }
   .menu.open { display:block; }
-  .menu button { display:block; width:100%; text-align:left; background:none; border:none; padding:8px 10px; border-radius:7px; cursor:pointer; }
-  .menu button:hover { background:var(--surface3); }
+  .menu button { display:block; width:100%; text-align:left; background:none; border:none; padding:9px 12px; border-radius:4px; cursor:pointer; }
+  .menu button:hover { background:var(--surface2); }
 
-  .posnav { display:flex; gap:6px; padding:0 24px 12px; overflow-x:auto; scrollbar-width:none; }
-  .posnav button { flex:none; display:flex; align-items:center; gap:6px; height:32px; padding:0 14px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--muted); font-weight:600; cursor:pointer; }
+  /* position tabs (underline, ESPN-style) */
+  .posnav { display:flex; gap:2px; padding:0 18px; overflow-x:auto; scrollbar-width:none; }
+  .posnav button { flex:none; display:flex; align-items:center; gap:7px; padding:10px 12px 9px; background:none; border:none; border-bottom:3px solid transparent; color:var(--muted); font-weight:700; cursor:pointer; }
   .posnav button:hover { color:var(--text); }
-  .posnav button.active { background:var(--text); color:var(--bg); border-color:var(--text); }
-  .posnav .n { font-size:11px; font-weight:600; opacity:.6; }
+  .posnav button.active { color:var(--text); border-bottom-color:var(--accent); }
+  .posnav .n { font-size:11px; font-weight:400; color:var(--dim); }
+
+  /* position pill (Sleeper-style) */
+  .pp { display:inline-block; min-width:32px; text-align:center; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:700; color:#0b0e14; line-height:16px; }
 
   /* ---------- toolbar ---------- */
-  .toolbar { display:flex; align-items:center; gap:10px; padding:16px 24px; flex-wrap:wrap; }
-  .seg { display:inline-flex; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:3px; }
-  .seg button { border:none; background:none; height:28px; padding:0 14px; border-radius:7px; color:var(--muted); font-weight:600; cursor:pointer; }
-  .seg button.on { background:var(--surface3); color:var(--text); }
-  .ctrl { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 4px 0 12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; }
-  .ctrl > span { color:var(--muted); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
-  .ctrl select { border:none; background:transparent; height:32px; padding:0 6px; font-weight:600; outline:none; cursor:pointer; }
-  .ctrl select option { background:var(--surface2); }
-  .search { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; color:var(--muted); }
-  .search input { border:none; background:transparent; outline:none; width:180px; color:var(--text); }
-  .switch { display:inline-flex; align-items:center; gap:9px; height:36px; padding:0 12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; cursor:pointer; font-size:13px; font-weight:600; color:var(--muted); user-select:none; }
-  .switch input { display:none; }
-  .switch .sw { width:32px; height:18px; border-radius:999px; background:var(--line2); position:relative; transition:.15s; }
-  .switch .sw::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#cbd5e1; transition:.15s; }
-  .switch input:checked + .sw { background:var(--accent); }
-  .switch input:checked + .sw::after { left:16px; background:#fff; }
-  .switch input:checked ~ .lbl { color:var(--text); }
-  .pop { font-size:12px; color:var(--muted); display:inline-flex; align-items:center; gap:6px; }
-  .pop .dot { width:7px; height:7px; border-radius:50%; background:var(--good); }
-  .pop.warn .dot { background:var(--warn); }
+  .toolbar { display:flex; align-items:center; gap:8px; padding:14px 24px; flex-wrap:wrap; }
+  .seg { display:inline-flex; border:1px solid var(--line2); border-radius:6px; overflow:hidden; background:var(--surface); }
+  .seg button { border:none; background:none; height:32px; padding:0 14px; color:var(--muted); font-weight:700; cursor:pointer; }
+  .seg button + button { border-left:1px solid var(--line2); }
+  .seg button.on { background:var(--text); color:var(--bg); }
+  .ctrl { display:inline-flex; align-items:center; gap:4px; height:34px; padding:0 2px 0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; }
+  .ctrl > span { color:var(--muted); font-size:12px; }
+  .ctrl select, .ctrl input { border:none; background:transparent; height:30px; padding:0 6px; font-weight:700; outline:none; cursor:pointer; }
+  .ctrl select option { background:var(--surface); color:var(--text); }
+  .search { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; color:var(--muted); }
+  .search input { border:none; background:transparent; outline:none; width:190px; color:var(--text); }
+  .check { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:6px; cursor:pointer; font-size:13px; user-select:none; }
+  .check input { accent-color:var(--accent); width:15px; height:15px; margin:0; }
+  .pop { font-size:12px; color:var(--muted); }
   .pop.warn { color:var(--warn); }
 
-  /* ---------- board ---------- */
+  /* ---------- board table ---------- */
   main { padding:0 24px 60px; }
-  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
   .scroll { overflow-x:auto; }
   table.board { border-collapse:separate; border-spacing:0; width:100%; }
-  .board th { position:sticky; top:0; background:var(--surface); color:var(--dim); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.7px; text-align:center; padding:12px 8px; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; white-space:nowrap; }
-  .board th:hover { color:var(--muted); }
+  .board thead tr.groups th { background:var(--head); color:var(--text); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:7px 8px; border-bottom:1px solid var(--line); border-left:1px solid var(--line); cursor:default; text-align:center; }
+  .board thead tr.groups th.blank { border-left:none; }
+  .board th { background:var(--head); color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; text-align:center; padding:8px 8px; border-bottom:1px solid var(--line2); cursor:pointer; user-select:none; white-space:nowrap; }
+  .board th:hover { color:var(--text); }
   .board th.left { text-align:left; }
-  .board th.sorted { color:var(--accent); }
-  .board th.sorted::after { content:" \2193"; }
-  .board th.sorted.asc::after { content:" \2191"; }
-  .board td { padding:10px 8px; border-bottom:1px solid var(--line); text-align:center; white-space:nowrap; }
-  .board tbody tr { cursor:pointer; transition:background .1s; }
+  .board th.gs, .board td.gs { border-left:1px solid var(--line); }
+  .board th.sorted { color:var(--text); }
+  .board th.sorted::after { content:""; display:inline-block; margin-left:5px; vertical-align:2px; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid currentColor; }
+  .board th.sorted.asc::after { border-top:none; border-bottom:5px solid currentColor; }
+  .board td { padding:9px 8px; border-bottom:1px solid var(--line); text-align:center; white-space:nowrap; }
+  .board tbody tr { cursor:pointer; }
   .board tbody tr:hover td { background:var(--surface2); }
+  .board tbody tr:hover td.sticky, .board tbody tr:hover td.rank { background:var(--surface2); }
   .board tbody tr:last-child td { border-bottom:none; }
-  .board .sticky { position:sticky; left:0; background:var(--surface); z-index:1; text-align:left; }
-  .board th.sticky { z-index:2; }
-  .board .off { opacity:.35; }
-  .rank { color:var(--dim); font-weight:700; width:36px; padding-left:16px !important; }
-  .pcell { display:flex; align-items:center; gap:12px; min-width:220px; }
-  .avatar { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:13px; background:var(--surface3); border:2px solid var(--line2); }
-  .pname { font-weight:700; font-size:14px; }
-  .psub { font-size:12px; color:var(--muted); }
-  .tag { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; padding:1px 6px; border-radius:5px; background:var(--surface3); color:var(--muted); margin-left:6px; vertical-align:1px; }
-  .gcell { display:inline-flex; flex-direction:column; align-items:center; gap:3px; min-width:64px; }
-  .gnum { font-size:20px; font-weight:800; line-height:1; }
-  .chip { display:inline-block; font-size:10px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; padding:2px 7px; border-radius:999px; }
-  .sc { display:inline-block; min-width:38px; padding:4px 0; border-radius:7px; font-weight:700; font-size:13px; }
-  .partial { color:var(--warn); font-size:11px; margin-left:2px; }
+  .board .sticky { position:sticky; left:44px; background:var(--surface); z-index:1; text-align:left; }
+  .board .rank { position:sticky; left:0; background:var(--surface); z-index:1; }
+  .board thead .rank { background:var(--head); z-index:2; }
+  .board thead .sticky { background:var(--head); z-index:2; }
+  .board .off { opacity:.4; }
+  .rank { color:var(--muted); width:44px; min-width:44px; max-width:44px; padding-left:16px !important; text-align:left !important; }
+  .pcell { display:flex; align-items:center; gap:11px; min-width:230px; }
+  .pname { font-weight:700; font-size:15px; }
+  .psub { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; margin-top:1px; }
+  .sep { display:inline-block; width:1px; height:10px; background:var(--line2); }
+  .tag { font-size:11px; font-style:italic; color:var(--muted); font-weight:400; margin-left:6px; }
+  .gnum { font-size:18px; font-weight:700; }
+  .partial { color:var(--warn); font-size:12px; }
+  .chip { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; color:#fff; white-space:nowrap; }
+  .sc { display:inline-block; min-width:40px; padding:4px 0; border-radius:4px; font-weight:700; font-size:13px; }
   .empty { padding:70px 20px; text-align:center; color:var(--muted); }
-  .empty h3 { color:var(--text); margin:0 0 6px; font-size:16px; }
+  .empty h3 { color:var(--text); margin:0 0 6px; font-size:18px; }
 
   /* ---------- drawer ---------- */
-  .scrim { position:fixed; inset:0; background:rgba(3,6,10,.6); z-index:20; display:flex; justify-content:flex-end; animation:fade .15s; }
-  .drawer { width:100%; max-width:900px; height:100%; background:var(--bg); border-left:1px solid var(--line); display:flex; flex-direction:column; animation:slide .2s ease-out; }
-  @keyframes fade { from { opacity:0; } }
-  @keyframes slide { from { transform:translateX(40px); opacity:0; } }
-  .dhead { padding:22px 28px 0; background:linear-gradient(180deg,var(--surface2),var(--bg)); border-bottom:1px solid var(--line); }
-  .dtop { display:flex; align-items:center; gap:18px; }
-  .dtop .avatar { width:60px; height:60px; font-size:20px; border-width:3px; }
-  .dtitle { font-size:22px; font-weight:800; line-height:1.15; }
-  .dmeta { color:var(--muted); font-size:13px; margin-top:4px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .dmeta .sep { color:var(--dim); }
-  .ring { position:relative; width:84px; height:84px; flex:none; }
-  .ring .val { position:absolute; inset:0; display:grid; place-items:center; text-align:center; }
-  .ring .val b { display:block; font-size:24px; font-weight:800; line-height:1; }
-  .ring .val small { display:block; font-size:9px; color:var(--muted); font-weight:700; letter-spacing:.6px; text-transform:uppercase; margin-top:3px; }
-  .dtabs { display:flex; gap:22px; margin-top:18px; }
-  .dtabs button { background:none; border:none; padding:10px 0 12px; color:var(--muted); font-weight:700; cursor:pointer; border-bottom:2px solid transparent; }
+  .scrim { position:fixed; inset:0; background:rgba(5,8,13,.55); z-index:20; display:flex; justify-content:flex-end; }
+  .drawer { width:100%; max-width:920px; height:100%; background:var(--bg); border-left:1px solid var(--line); display:flex; flex-direction:column; box-shadow:var(--shadow); }
+  .dhead { padding:20px 28px 0; background:var(--surface); border-bottom:1px solid var(--line); }
+  .dtop { display:flex; align-items:center; gap:16px; }
+  .dtitle { font-size:26px; font-weight:700; line-height:1.1; }
+  .dmeta { color:var(--muted); font-size:13px; margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .hgrade { text-align:right; }
+  .hgrade .n { font-size:40px; font-weight:700; line-height:1; }
+  .hgrade .l { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
+  .close { width:32px; height:32px; border-radius:6px; border:none; background:none; color:var(--muted); cursor:pointer; display:grid; place-items:center; align-self:flex-start; }
+  .close:hover { background:var(--surface2); color:var(--text); }
+  .dtabs { display:flex; gap:4px; margin-top:16px; }
+  .dtabs button { background:none; border:none; padding:9px 12px 10px; color:var(--muted); font-weight:700; cursor:pointer; border-bottom:3px solid transparent; }
   .dtabs button.active { color:var(--text); border-color:var(--accent); }
-  .dbody { flex:1; overflow-y:auto; padding:24px 28px; }
-  .dfoot { display:flex; gap:8px; padding:14px 28px; border-top:1px solid var(--line); background:var(--surface); }
+  .dbody { flex:1; overflow-y:auto; padding:22px 28px; }
+  .dfoot { display:flex; gap:8px; padding:12px 28px; border-top:1px solid var(--line); background:var(--surface); }
 
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:14px 0 22px; }
-  .kpi { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .kpi .k { font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.6px; }
-  .kpi .v { font-size:22px; font-weight:800; margin-top:2px; }
+  /* stat strip (ESPN player-page style) */
+  .kpis { display:flex; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:6px; margin:14px 0 20px; }
+  .kpi { flex:1 1 140px; padding:12px 16px; }
+  .kpi + .kpi { border-left:1px solid var(--line); }
+  .kpi .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .kpi .v { font-size:24px; font-weight:700; margin-top:2px; }
   .kpi .s { font-size:12px; color:var(--muted); }
-  .section-title { font-size:11px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.9px; margin:22px 0 10px; display:flex; align-items:center; gap:10px; }
-  .section-title::after { content:""; flex:1; height:1px; background:var(--line); }
-  .bars { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:6px 16px; }
-  .bar-row { display:grid; grid-template-columns:190px 1fr 44px; gap:14px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .section-title { font-size:16px; font-weight:700; margin:24px 0 10px; padding-bottom:6px; border-bottom:2px solid var(--text); }
+  .bars { background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:4px 18px; }
+
+  /* percentile sliders (Savant / NGS style) */
+  .bar-row { display:grid; grid-template-columns:200px 1fr; gap:22px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
   .bar-row:last-child { border-bottom:none; }
-  .bar-row.off { opacity:.35; }
-  .bar-row .bl b { font-weight:600; display:block; }
+  .bar-row.off { opacity:.4; }
+  .bar-row .bl b { font-weight:700; display:block; }
   .bar-row .bl span { font-size:12px; color:var(--muted); }
-  .track { position:relative; height:10px; border-radius:999px; background:var(--surface3); overflow:hidden; }
-  .track .fill { position:absolute; left:0; top:0; bottom:0; border-radius:999px; }
-  .track .mid { position:absolute; left:50%; top:-2px; bottom:-2px; width:2px; background:var(--bg); opacity:.8; }
-  .bar-row .bs { font-weight:800; font-size:16px; text-align:right; }
+  .track { position:relative; height:4px; border-radius:2px; background:var(--surface3); margin-right:16px; }
+  .track .fill { position:absolute; left:0; top:0; bottom:0; border-radius:2px; }
+  .track .mid { position:absolute; left:50%; top:-5px; bottom:-5px; width:1px; background:var(--line2); }
+  .track .knob { position:absolute; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:700; font-size:13px; border:2px solid var(--surface); }
+  .track .none { position:absolute; right:-14px; top:-9px; color:var(--dim); font-size:13px; }
   .viewsel { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .note { color:var(--muted); font-size:12px; margin-top:12px; }
+  .note { color:var(--muted); font-size:13px; margin-top:12px; }
   .warn { color:var(--warn); }
 
+  /* forms */
   .fgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
-  .f label { display:block; font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.6px; margin-bottom:5px; }
-  .f input, .f select, .f textarea, .in { width:100%; background:var(--surface); border:1px solid var(--line2); border-radius:9px; padding:8px 10px; outline:none; }
+  .f label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .f input, .f select, .f textarea, .in { width:100%; background:var(--surface); border:1px solid var(--line2); border-radius:5px; padding:8px 10px; outline:none; }
   .f input:focus, .f select:focus, .f textarea:focus, .in:focus { border-color:var(--accent); }
   .f.full { grid-column:1/-1; }
   table.etable { border-collapse:separate; border-spacing:0; width:100%; }
-  .etable th { font-size:10px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.6px; text-align:left; padding:0 4px 6px; white-space:nowrap; }
+  .etable th { font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.04em; text-align:left; padding:0 4px 6px; white-space:nowrap; }
   .etable td { padding:3px 4px; }
-  .etable .in { padding:7px 8px; min-width:72px; }
+  .etable .in { padding:7px 8px; min-width:74px; }
   .etable .in.wide { min-width:130px; }
-
-  .frow { display:grid; grid-template-columns:200px 1fr 64px 30px; gap:14px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .frow { display:grid; grid-template-columns:200px 1fr 70px 32px; gap:14px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
   .frow:last-child { border-bottom:none; }
-  .frow .pts { font-size:11px; color:var(--muted); }
-  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:999px; background:var(--surface3); outline:none; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); border:3px solid var(--bg); cursor:pointer; }
-  input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--accent); border:3px solid var(--bg); cursor:pointer; }
-  input[type=range].unset::-webkit-slider-thumb { background:var(--dim); }
-  input[type=range].unset::-moz-range-thumb { background:var(--dim); }
-  .x { width:28px; height:28px; border-radius:7px; border:none; background:none; color:var(--dim); cursor:pointer; font-size:16px; }
+  .frow .pts { font-size:12px; color:var(--muted); }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  input[type=range].unset { accent-color:var(--dim); opacity:.6; }
+  .x { width:30px; height:30px; border-radius:5px; border:none; background:none; color:var(--dim); cursor:pointer; display:grid; place-items:center; }
   .x:hover { background:var(--surface3); color:var(--text); }
-
-  .srow { display:grid; grid-template-columns:1fr 90px 150px 150px 80px 30px; gap:8px; align-items:center; margin-bottom:6px; }
-  .crow { display:grid; grid-template-columns:1fr 90px 30px; gap:8px; margin-bottom:6px; }
-  .lab { display:grid; grid-template-columns:320px 1fr; gap:24px; align-items:start; }
-  .wrow { display:grid; grid-template-columns:1fr 110px 34px; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
-  .wrow:last-child { border-bottom:none; }
-  .wrow .wv { font-weight:800; text-align:right; }
-  @media (max-width: 900px) { .lab { grid-template-columns:1fr; } }
-  .srow-h { font-size:10px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.6px; }
+  .srow { display:grid; grid-template-columns:1fr 80px 110px 140px 140px 70px 32px; gap:8px; align-items:center; margin-bottom:6px; }
+  .crow { display:grid; grid-template-columns:1fr 90px 32px; gap:8px; margin-bottom:6px; }
+  .srow-h { font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
   .srow .fixed { font-size:12px; color:var(--muted); padding:0 4px; }
+  .lab { display:grid; grid-template-columns:330px 1fr; gap:24px; align-items:start; }
+  .wrow { display:grid; grid-template-columns:1fr 110px 36px; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .wrow:last-child { border-bottom:none; }
+  .wrow .wv { font-weight:700; text-align:right; }
+  @media (max-width: 900px) { .lab { grid-template-columns:1fr; } }
   @media (max-width: 700px) {
-    .appbar-top, .toolbar, main { padding-left:12px; padding-right:12px; }
-    .posnav { padding:0 12px 12px; }
-    .bar-row { grid-template-columns:120px 1fr 36px; }
-    .frow { grid-template-columns:120px 1fr 56px 28px; }
+    .topbar-in, .toolbar, main { padding-left:12px; padding-right:12px; }
+    .posnav { padding:0 6px; }
+    .bar-row { grid-template-columns:120px 1fr; }
+    .frow { grid-template-columns:120px 1fr 60px 30px; }
     .dbody, .dhead, .dfoot { padding-left:16px; padding-right:16px; }
   }
 </style>
 </head>
 <body>
-<div class="appbar">
-  <div class="appbar-top">
-    <div class="brand"><div class="brand-mark">SB</div>Scouting Board</div>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">Scouting Board<small>Internal grades</small></div>
     <span class="spacer"></span>
-    <button class="btn primary" id="btnAdd">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add player</button>
-    <button class="btn" id="btnCfg">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Settings</button>
+    <button class="btn" id="btnTheme" title="Switch light / dark"></button>
+    <button class="btn" id="btnCfg">Settings</button>
     <div class="menu-wrap">
       <button class="btn icon" id="btnMore" title="More">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
@@ -197,22 +227,22 @@
         <button id="btnImport">Restore from backup</button>
       </div>
     </div>
+    <button class="btn primary" id="btnAdd">Add player</button>
     <input type="file" id="fileImport" accept="application/json" hidden>
   </div>
   <nav class="posnav" id="posnav"></nav>
-</div>
+</header>
 
 <div class="toolbar">
   <div class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></div>
-  <button class="btn" id="btnLab" style="height:36px">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3h6M10 3v6L4 20a1 1 0 0 0 .9 1.5h14.2A1 1 0 0 0 20 20L14 9V3"/><path d="M7 15h10"/></svg>Weight Lab</button>
   <div class="ctrl" id="basisWrap"><span>Season</span>
-    <select id="fBasis"><option value="final">Final season</option><option value="max">Best season (max)</option></select></div>
-  <label class="switch" id="filmWrap"><input type="checkbox" id="fFilm"><span class="sw"></span><span class="lbl">Film in grade</span></label>
+    <select id="fBasis"><option value="final">Final season</option><option value="max">Best season</option></select></div>
+  <label class="check" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
   <div class="ctrl"><span>Class</span><select id="fClass"></select></div>
   <div class="search">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="fSearch" placeholder="Search players or schools"></div>
+  <button class="btn" id="btnLab">Weight Lab</button>
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
@@ -241,7 +271,10 @@ const DEFAULT_TIERS = [
   {label:"Elite", min:85}, {label:"Round 1", min:75}, {label:"Day 2", min:65},
   {label:"Day 3", min:55}, {label:"UDFA/Camp", min:45}, {label:"Pass", min:0}
 ];
-const TIER_COLORS = ["#f5c542","#22c55e","#19c3f5","#818cf8","#94a3b8","#ef4444"];
+const TIER_COLORS = ["#c08a00","#16924d","#0b72c4","#6b5bd6","#6b7280","#c2272d"];
+// position pill colors, in the spirit of Sleeper's color-coded positions
+const POS_COLORS = { QB:"#f4587e", RB:"#22c9a8", WR:"#5aaef5", TE:"#f5a24b", OT:"#9c95f0", IOL:"#b896f7",
+  EDGE:"#f2766b", DT:"#f3a531", LB:"#d38be8", CB:"#43cde6", S:"#9ccf4a" };
 const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts", breakout:"Auto: breakout age" };
 
 const uid = () => Math.random().toString(36).slice(2,10);
@@ -251,8 +284,10 @@ const num = v => (v === "" || v === null || v === undefined || isNaN(Number(v)))
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const curve = z => clamp(50 + z * CURVE_SD, 0, 100);
 const fmt = v => v === null || v === undefined ? "-" : String(Math.round(v * 1000) / 1000);
-const initials = n => (n || "?").split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join("") || "?";
 
+const QB_GROUPS = { epa:"Passing", p2s:"Passing", ypa:"Passing", aypa:"Passing", adot:"Passing", offt:"Passing",
+  rush:"Rushing", comp:"Schedule", exp:"Profile", bko:"Profile", size:"Profile" };
+function groupOf(m) { return m.group || QB_GROUPS[m.id] || (m.scope === "season" ? "Production" : "Profile"); }
 function metric(id, name, short, dir, scope, inputs) { return {id, name, short, dir, weight:1, scope, inputs: inputs || [{id, name}]}; }
 function cat(id, name, pts) { return {id, name, pts}; }
 
@@ -462,25 +497,17 @@ function tierInfo(g) {
   const i = ts.findIndex(t => g >= t.min);
   return i < 0 ? null : { label: ts[i].label, color: TIER_COLORS[Math.min(i, TIER_COLORS.length - 1)] };
 }
-function scoreStyle(s) {
-  if (s === null || s === undefined) return "color:var(--dim)";
-  const t = (s - 50) / 50, a = (0.1 + Math.abs(t) * 0.5).toFixed(2);
-  const rgb = t >= 0 ? "34,197,94" : "239,68,68";
-  const fg = s >= 62 ? "#bbf7d0" : s <= 38 ? "#fecaca" : "var(--text)";
-  return `background:rgba(${rgb},${a});color:${fg}`;
-}
-const barColor = s => s >= 50 ? `hsl(${130 + 0 * s},${40 + (s-50)}%,${45}%)` : `hsl(0,${40 + (50-s)}%,50%)`;
-function chipHtml(g) { const t = tierInfo(g); return t ? `<span class="chip" style="background:${t.color}22;color:${t.color}">${esc(t.label)}</span>` : ""; }
-function avatarHtml(p, g) { const t = tierInfo(g); return `<div class="avatar" style="${t ? `border-color:${t.color};color:${t.color}` : ""}">${esc(initials(p.name))}</div>`; }
-function ringHtml(g, label) {
-  const t = tierInfo(g), r = 36, c = 2 * Math.PI * r, f = g === null || g === undefined ? 0 : g / 100;
-  return `<div class="ring"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--surface3)" stroke-width="7"/>
-    <circle cx="42" cy="42" r="${r}" fill="none" stroke="${t ? t.color : "var(--dim)"}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 42 42)"/></svg>
-    <div class="val"><div><b>${g === null || g === undefined ? "-" : g.toFixed(1)}</b><small>${esc(label)}</small></div></div></div>`;
-}
+// 7-step diverging scale (Savant / NGS style); colors come from the theme
+function bucket(s) { return s === null || s === undefined ? null : s < 20 ? 0 : s < 35 ? 1 : s < 45 ? 2 : s <= 55 ? 3 : s < 65 ? 4 : s < 80 ? 5 : 6; }
+function scoreCls(s) { const b = bucket(s); return b === null ? "sn" : "s" + b; }
+function knobCls(s) { const b = bucket(s); return b === null ? "" : "k" + b; }
+function chipHtml(g) { const t = tierInfo(g); return t ? `<span class="chip" style="background:${t.color}">${esc(t.label)}</span>` : ""; }
+function ppHtml(pos) { return `<span class="pp" style="background:${POS_COLORS[pos] || "#9aa0ab"}">${esc(pos)}</span>`; }
+const SEP = `<span class="sep"></span>`;
+const CLOSE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 function subline(p) {
-  const bits = [p.school, p.year ? `${p.year} class` : "", isDrafted(p) ? `Pick ${p.pick}` : ""].filter(Boolean);
-  return bits.map(esc).join(" · ");
+  const bits = [esc(p.school), p.year ? esc(p.year) : "", isDrafted(p) ? `Pick ${esc(p.pick)}` : `<i>Prospect</i>`].filter(Boolean);
+  return ppHtml(p.pos) + " " + bits.join(SEP);
 }
 
 // ---------- board ----------
@@ -507,7 +534,7 @@ function renderToolbar(results) {
   if (all) { note.innerHTML = `<span class="pop">Grades are relative to each position's own curve</span>`; return; }
   const n = results[ui.pos].popN, who = state.config[ui.pos].population === "all" ? `${ui.pos}s` : `drafted ${ui.pos}s`;
   const warn = n < 20;
-  note.innerHTML = `<span class="pop ${warn?"warn":""}" title="${warn ? "Grades shift a lot until the population reaches about 20" : ""}"><span class="dot"></span>Curve: ${n} ${who}${n < 2 ? " (need 2+)" : warn ? " (20+ recommended)" : ""}</span>`;
+  note.innerHTML = `<span class="pop ${warn?"warn":""}" title="${warn ? "Grades shift a lot until the population reaches about 20" : ""}">Curve: ${n} ${who}${n < 2 ? " (need 2+)" : warn ? " (20+ recommended)" : ""}</span>`;
 }
 function visiblePlayers() {
   const q = ui.search.trim().toLowerCase();
@@ -542,41 +569,47 @@ function renderBoard(results) {
     return;
   }
   const th = (k, label, cls = "", title = "") => `<th data-k="${esc(k)}" title="${esc(title)}" class="${cls} ${key===k ? "sorted" + (dir===1 ? " asc" : "") : ""}">${esc(label)}</th>`;
-  let h = `<table class="board"><thead><tr><th class="rank left">#</th>${th("name","Player","sticky left")}`;
-  if (all) h += th("pos","Pos");
+  // column definitions: g = header group, head(cls), cell(p, r, cls)
+  const cols = [];
+  const col = (g, head, cell) => cols.push({g, head, cell});
+  const sc = (cls, s, text, title = "") => `<td class="${cls}" title="${esc(title)}"><span class="sc ${scoreCls(s)}">${text}</span></td>`;
+  col("", c => `<th class="rank left ${c}">Rk</th>`, (p, r, c, i) => `<td class="rank ${c}">${i + 1}</td>`);
+  col("", c => th("name", "Player", "sticky left " + c), (p, r, c) =>
+    `<td class="sticky ${c}"><div class="pcell"><div><div class="pname">${esc(p.name)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
   if (film) {
-    h += th("film","Film grade");
-    for (const c of cfg.film.categories) h += th("f:"+c.id, c.name, "", `${c.pts} pts`);
+    col("Film", c => th("film", "Grade", c), (p, r, c) => `<td class="${c}"><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`);
+    for (const fc of cfg.film.categories) col("Film", c => th("f:" + fc.id, fc.name, c, `${fc.pts} pts`), (p, r, c) => {
+      const v = num(p.film?.[fc.id]); return sc(c, v === null ? null : v * 10, v ?? "-");
+    });
   } else {
-    h += th("grade", "Grade");
-    if (!all) {
-      for (const m of cfg.metrics) h += th("m:"+m.id, m.short || m.name, m.weight > 0 ? "" : "off", `${m.name}: ${m.dir>0?"higher":"lower"} is better, weight ${m.weight}`);
-      h += th("film","Film", cfg.film.include ? "" : "off", cfg.film.include ? "Film grade (curved inside overall grade)" : "Excluded from overall grade");
-    } else h += th("film","Film");
-  }
-  h += `${th("pick","Pick")}<th class="left">Result</th></tr></thead><tbody>`;
-
-  rows.forEach(({p, r}, i) => {
-    h += `<tr data-id="${p.id}"><td class="rank">${i+1}</td>
-      <td class="sticky"><div class="pcell">${avatarHtml(p, r.grade)}<div><div class="pname">${esc(p.name)}${r.inPop ? "" : `<span class="tag">Prospect</span>`}</div><div class="psub">${subline(p)}</div></div></div></td>`;
-    if (all) h += `<td><b>${esc(p.pos)}</b></td>`;
-    if (film) {
-      h += `<td><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`;
-      for (const c of cfg.film.categories) { const v = num(p.film?.[c.id]); h += `<td><span class="sc" style="${scoreStyle(v === null ? null : v * 10)}">${v ?? "-"}</span></td>`; }
-    } else {
+    col("Overall", c => th("grade", "Grade", c), (p, r, c) => {
       const partial = r.grade !== null && r.used < r.total;
-      h += `<td><div class="gcell"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</span>${chipHtml(r.grade)}</div></td>`;
-      if (!all) {
-        for (const m of cfg.metrics) {
-          const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
-          const raw = m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", ");
-          h += `<td class="${m.weight > 0 ? "" : "off"}" title="${esc(raw)}"><span class="sc" style="${scoreStyle(s)}">${s === null ? "-" : Math.round(s)}</span></td>`;
-        }
-        h += `<td class="${cfg.film.include ? "" : "off"}"><span class="sc" style="${scoreStyle(r.fz === null ? null : curve(r.fz))}" title="Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}">${r.film === null ? "-" : Math.round(r.film)}</span></td>`;
-      } else h += `<td>${r.film === null ? "-" : r.film.toFixed(1)}</td>`;
-    }
-    h += `<td>${isDrafted(p) ? esc(p.pick) : `<span style="color:var(--dim)">-</span>`}</td><td style="text-align:left;color:var(--muted)">${esc(p.outcome)}</td></tr>`;
-  });
+      return `<td class="${c}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
+    });
+    col("Overall", c => `<th class="${c}">Tier</th>`, (p, r, c) => `<td class="${c}">${chipHtml(r.grade)}</td>`);
+    if (!all) {
+      for (const m of cfg.metrics) col(groupOf(m), c => th("m:" + m.id, m.short || m.name, (m.weight > 0 ? "" : "off ") + c, `${m.name}: ${m.dir > 0 ? "higher" : "lower"} is better, weight ${m.weight}`), (p, r, c) => {
+        const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
+        return sc((m.weight > 0 ? "" : "off ") + c, s, s === null ? "-" : Math.round(s), m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", "));
+      });
+      col("Film", c => th("film", "Film", (cfg.film.include ? "" : "off ") + c, cfg.film.include ? "Raw film grade; colored by its place on the curve" : "Excluded from overall grade"),
+        (p, r, c) => sc((cfg.film.include ? "" : "off ") + c, r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), `Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}`));
+    } else col("Film", c => th("film", "Film", c), (p, r, c) => `<td class="${c}">${r.film === null ? "-" : r.film.toFixed(1)}</td>`);
+  }
+  col("Draft", c => th("pick", "Pick", c), (p, r, c) => `<td class="${c}">${isDrafted(p) ? esc(p.pick) : `<span class="dimt">-</span>`}</td>`);
+  col("Draft", c => `<th class="left ${c}">Result</th>`, (p, r, c) => `<td class="${c} muted" style="text-align:left">${esc(p.outcome)}</td>`);
+  cols.forEach((c, i) => c.cls = c.g && (i === 0 || cols[i - 1].g !== c.g) ? "gs" : "");
+
+  // group header row (ESPN / NGS style bands)
+  let gRow = "", i0 = 0;
+  while (i0 < cols.length) {
+    let j = i0; while (j + 1 < cols.length && cols[j + 1].g === cols[i0].g) j++;
+    const g = cols[i0].g, span = j - i0 + 1;
+    gRow += g ? `<th colspan="${span}" class="gs">${esc(g)}</th>` : `<th colspan="${span}" class="blank ${i0 === 0 ? "" : ""}"></th>`;
+    i0 = j + 1;
+  }
+  let h = `<table class="board"><thead><tr class="groups">${gRow}</tr><tr>${cols.map(c => c.head(c.cls)).join("")}</tr></thead><tbody>`;
+  rows.forEach(({p, r}, i) => { h += `<tr data-id="${p.id}">${cols.map(c => c.cell(p, r, c.cls, i)).join("")}</tr>`; });
   el.innerHTML = h + `</tbody></table>`;
   el.querySelectorAll("th[data-k]").forEach(t => t.onclick = () => {
     const k = t.dataset.k;
@@ -617,10 +650,9 @@ function openPlayer(id, tab = "overview") {
   const root = openDrawer(`
     <div class="dhead">
       <div class="dtop">
-        <div id="hAvatar"></div>
         <div style="flex:1;min-width:0"><div class="dtitle" id="hName"></div><div class="dmeta" id="hMeta"></div></div>
-        <div id="hRing"></div>
-        <button class="x" id="dClose" title="Close" style="align-self:flex-start">&times;</button>
+        <div id="hGrade" class="hgrade"></div>
+        <button class="close" id="dClose" title="Close">${CLOSE_SVG}</button>
       </div>
       <div class="dtabs">
         <button data-t="overview">Overview</button><button data-t="stats">Stats</button>
@@ -647,13 +679,11 @@ function openPlayer(id, tab = "overview") {
 
   function header() {
     const r = computePos(draft.pos, others(), ui.basis).res.get(draft.id);
-    $("#hAvatar").innerHTML = avatarHtml(draft, r.grade);
     $("#hName").textContent = draft.name || "New player";
-    const t = tierInfo(r.grade);
-    $("#hMeta").innerHTML = [`<b style="color:var(--text)">${esc(draft.pos)}</b>`, esc(draft.school), draft.year ? `${esc(draft.year)} class` : "",
-      isDrafted(draft) ? `Pick ${esc(draft.pick)}` : `<span class="tag" style="margin:0">Prospect</span>`, t ? chipHtml(r.grade) : ""]
-      .filter(Boolean).join(`<span class="sep">·</span>`);
-    $("#hRing").innerHTML = ringHtml(r.grade, ui.basis === "max" ? "Best" : "Final");
+    $("#hMeta").innerHTML = ppHtml(draft.pos) + " " + [esc(draft.school), draft.year ? `${esc(draft.year)} class` : "",
+      isDrafted(draft) ? `Pick ${esc(draft.pick)}` : "<i>Prospect</i>"].filter(Boolean).join(SEP);
+    $("#hGrade").innerHTML = `<div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div>
+      <div class="l">Grade, ${ui.basis === "max" ? "best season" : "final season"}</div><div style="margin-top:6px">${chipHtml(r.grade)}</div>`;
   }
 
   function drawOverview() {
@@ -669,34 +699,33 @@ function openPlayer(id, tab = "overview") {
     }
     const last = ss[ss.length - 1];
     const opts = [`<option value="final">Final season${last ? ` (${esc(last.year)})` : ""}</option>`, `<option value="max">Best season (max of each stat)</option>`]
-      .concat(ss.slice().reverse().map(s => `<option value="${s.id}">${esc(s.year)}${s.school ? ` · ${esc(s.school)}` : ""}${num(s.starts) !== null ? ` · ${s.starts} starts` : ""}</option>`));
+      .concat(ss.slice().reverse().map(s => `<option value="${s.id}">${esc(s.year)}${s.school ? ` - ${esc(s.school)}` : ""}${num(s.starts) !== null ? `, ${s.starts} starts` : ""}</option>`));
     const bar = (label, sub, s, off, title = "") => `
       <div class="bar-row ${off ? "off" : ""}" title="${esc(title)}">
         <div class="bl"><b>${esc(label)}</b><span>${sub}</span></div>
-        <div class="track"><div class="fill" style="width:${s ?? 0}%;background:${s === null ? "transparent" : barColor(s)}"></div><div class="mid"></div></div>
-        <div class="bs" style="color:${s === null ? "var(--dim)" : s >= 50 ? "#86efac" : "#fca5a5"}">${s === null ? "-" : Math.round(s)}</div>
+        <div class="track"><div class="mid"></div>${s === null ? `<span class="none">No data</span>` :
+          `<div class="fill ${knobCls(s)}" style="width:${s}%"></div><div class="knob ${knobCls(s)}" style="left:${s}%">${Math.round(s)}</div>`}</div>
       </div>`;
     const mBar = m => {
       const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
       const sub = m.inputs.length === 1 ? esc(fmt(r.v[m.inputs[0].id]))
-        : m.inputs.map(i => `<span style="color:var(--dim)">${esc(i.short || i.name)}</span> ${esc(fmt(r.v[i.id]))}`).join(" &nbsp;");
+        : m.inputs.map(i => `<span class="dimt">${esc(i.short || i.name)}</span> ${esc(fmt(r.v[i.id]))}`).join(" &nbsp;");
       return bar(m.name, sub, s, m.weight <= 0, `${m.dir > 0 ? "Higher" : "Lower"} is better, weight ${m.weight}. Inputs: ${m.inputs.map(i => i.name).join(", ")}`);
     };
-    const prod = cfg.metrics.filter(m => m.scope === "season"), prof = cfg.metrics.filter(m => m.scope !== "season");
+    const groups = [...new Set(cfg.metrics.map(groupOf))];
     const t = tierInfo(r.grade), totalStarts = sumStarts(ss);
     $("#tOverview").innerHTML = `
       <div class="viewsel"><div class="ctrl"><span>View</span><select id="ovView">${opts.join("")}</select></div>
-        <span class="pop ${popN < 20 ? "warn" : ""}"><span class="dot"></span>Compared against ${esc(popLabel)}</span></div>
+        <span class="pop ${popN < 20 ? "warn" : ""}">Compared against ${esc(popLabel)}</span></div>
       <div class="kpis">
-        <div class="kpi"><div class="k">Overall</div><div class="v" style="color:${t ? t.color : "inherit"}">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="s">${t ? esc(t.label) : "Not enough data"}${r.grade !== null && r.used < r.total ? ` · ${r.used}/${r.total} parts` : ""}</div></div>
+        <div class="kpi"><div class="k">Overall</div><div class="v" style="color:${t ? t.color : "inherit"}">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="s">${t ? esc(t.label) : "Not enough data"}${r.grade !== null && r.used < r.total ? `, ${r.used} of ${r.total} parts` : ""}</div></div>
         <div class="kpi"><div class="k">Career starts</div><div class="v">${totalStarts ?? "-"}</div><div class="s">${ss.length} season${ss.length === 1 ? "" : "s"} entered</div></div>
         <div class="kpi"><div class="k">Film grade</div><div class="v">${r.film === null ? "-" : r.film.toFixed(1)}</div><div class="s">${cfg.film.include ? "In overall grade" : "Excluded from grade"}</div></div>
         <div class="kpi"><div class="k">Draft</div><div class="v">${isDrafted(draft) ? "#" + esc(draft.pick) : "-"}</div><div class="s">${esc(draft.outcome) || (isDrafted(draft) ? "In curve population" : "Prospect")}</div></div>
       </div>
-      ${prod.length ? `<div class="section-title">Production${view === "max" ? " · best of each stat" : ""}</div><div class="bars">${prod.map(mBar).join("")}</div>` : ""}
-      ${prof.length ? `<div class="section-title">Profile</div><div class="bars">${prof.map(mBar).join("")}</div>` : ""}
+      ${groups.map(g => `<div class="section-title">${esc(g)}</div><div class="bars">${cfg.metrics.filter(m => groupOf(m) === g).map(mBar).join("")}</div>`).join("")}
       <div class="section-title">Film</div><div class="bars">${bar("Film grade", r.film === null ? "Not scored" : `${r.film.toFixed(1)} raw`, r.fz === null ? null : curve(r.fz), !cfg.film.include)}</div>
-      <p class="note">Bars are 0 to 100 on the curve; the notch marks 50 (average). ${view !== "final" && view !== "max" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "max" ? `Best season takes each stat's best value from seasons with at least ${cfg.minStartsForMax ?? 1} start(s).` : ""}</p>`;
+      <p class="note">Each score is 0 to 100 on the curve. The center line marks 50, an average player in the population. ${view !== "final" && view !== "max" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "max" ? `Best season takes each stat's best value from seasons with at least ${cfg.minStartsForMax ?? 1} start(s).` : ""}</p>`;
     $("#ovView").value = view;
     $("#ovView").onchange = e => { view = e.target.value; drawOverview(); };
   }
@@ -722,7 +751,7 @@ function openPlayer(id, tab = "overview") {
           <td><input class="in wide" data-f="school" value="${esc(s.school)}"></td>
           <td><input class="in" type="number" min="0" data-f="starts" value="${esc(s.starts)}"></td>
           ${seasonIn.map(i => `<td><input class="in" type="number" step="any" data-s="${i.id}" title="${esc(i.full)}" value="${esc(s.stats?.[i.id] ?? "")}"></td>`).join("")}
-          <td><button class="x" data-del="${s.id}" title="Remove season">&times;</button></td></tr>`).join("")}
+          <td><button class="x" data-del="${s.id}" title="Remove season">${CLOSE_SVG}</button></td></tr>`).join("")}
       </tbody></table></div>` : `<p class="note" style="margin-top:0">No seasons yet.</p>`}
       <button class="btn" id="addSeason" style="margin-top:12px">+ Add season</button>
       <p class="note">Enter only seasons where he started. Career starts (experience) is the sum of the Starts column.
@@ -774,7 +803,7 @@ function openPlayer(id, tab = "overview") {
           <div><b style="font-weight:600">${esc(c.name)}</b><div class="pts">${c.pts} of ${totalPts} pts</div></div>
           <input type="range" min="0" max="10" step="0.5" value="${v ?? 5}" class="${v === null ? "unset" : ""}">
           <input class="in" type="number" min="0" max="10" step="0.5" value="${v ?? ""}" placeholder="-">
-          <button class="x" title="Clear">&times;</button></div>`;
+          <button class="x" title="Clear">${CLOSE_SVG}</button></div>`;
       }).join("") || `<p class="note">No film categories. Add some in Settings.</p>`}</div>
       <p class="note">Score each category 0 to 10. The film grade is the point-weighted total, scaled to 0 to 100.</p>`;
     $("#tFilm").querySelectorAll(".frow").forEach(row => {
@@ -844,10 +873,10 @@ function openSettings() {
     <div class="dhead" style="padding-bottom:16px">
       <div class="dtop"><div style="flex:1"><div class="dtitle">Settings</div><div class="dmeta">How each position is graded</div></div>
         <div class="ctrl"><span>Position</span><select id="sPos">${POSITIONS.map(p => `<option>${p}</option>`).join("")}</select></div>
-        <button class="x" id="sClose">&times;</button></div>
+        <button class="close" id="sClose">${CLOSE_SVG}</button></div>
     </div>
     <div class="dbody"><div id="sBody"></div>
-      <div class="section-title">Tier cutoffs · all positions</div>
+      <div class="section-title">Tier cutoffs (all positions)</div>
       <p class="note" style="margin-top:0">Minimum overall grade. On the curve, 50 is average, 66.7 is 1 SD above (top ~16%), 83.3 is 2 SD above (top ~2%).</p>
       <div class="fgrid" id="tierList"></div>
     </div>
@@ -867,7 +896,7 @@ function openSettings() {
       </div>
       <div class="section-title">Stats</div>
       <p class="note" style="margin-top:0">Each stat is z-scored against the population. Weight sets its share of the overall grade (0 = shown, not counted).</p>
-      <div class="srow srow-h"><div>Name</div><div>Short</div><div>Type</div><div>Direction</div><div>Weight</div><div></div></div>
+      <div class="srow srow-h"><div>Name</div><div>Short</div><div>Group</div><div>Type</div><div>Direction</div><div>Weight</div><div></div></div>
       <div id="mList"></div>
       <button class="btn" id="mAdd">+ Add stat</button>
       <div class="section-title">Film</div>
@@ -890,10 +919,11 @@ function openSettings() {
       <div class="srow" data-i="${i}">
         <div><input class="in n" value="${esc(m.name)}">${m.inputs.length > 1 ? `<div class="note" style="margin:3px 0 0">Inputs: ${m.inputs.map(x => esc(x.name)).join(", ")} (averaged)</div>` : ""}</div>
         <input class="in sh" value="${esc(m.short || "")}">
+        <input class="in gr" value="${esc(groupOf(m))}" title="Column group on the board">
         ${m.scope === "starts" || m.scope === "breakout" ? `<div class="fixed">${SCOPES[m.scope]}</div>` : `<select class="in sc"><option value="season">${SCOPES.season}</option><option value="career">${SCOPES.career}</option></select>`}
         <select class="in d"><option value="1">Higher is better</option><option value="-1">Lower is better</option></select>
         <input class="in w" type="number" min="0" step="0.5" value="${m.weight}">
-        <button class="x" title="Remove">&times;</button>
+        <button class="x" title="Remove">${CLOSE_SVG}</button>
       </div>`).join("") || `<p class="note">No stats yet.</p>`;
     $("#mList").querySelectorAll(".srow").forEach(row => {
       const m = cfg.metrics[Number(row.dataset.i)];
@@ -901,6 +931,7 @@ function openSettings() {
       const sc = row.querySelector(".sc"); if (sc) { sc.value = m.scope; sc.onchange = e => m.scope = e.target.value; }
       row.querySelector(".n").oninput = e => { m.name = e.target.value; if (m.inputs.length === 1 && m.scope !== "starts") m.inputs[0].name = e.target.value; };
       row.querySelector(".sh").oninput = e => m.short = e.target.value;
+      row.querySelector(".gr").oninput = e => m.group = e.target.value.trim();
       row.querySelector(".d").onchange = e => m.dir = Number(e.target.value);
       row.querySelector(".w").oninput = e => m.weight = Math.max(0, Number(e.target.value) || 0);
       row.querySelector("button").onclick = () => { cfg.metrics.splice(Number(row.dataset.i), 1); draw(); };
@@ -908,7 +939,7 @@ function openSettings() {
     $("#mAdd").onclick = () => { cfg.metrics.push(metric(uid(), "New stat", "NEW", 1, "season")); draw(); };
 
     $("#cList").innerHTML = cfg.film.categories.map((c, i) => `
-      <div class="crow" data-i="${i}"><input class="in n" value="${esc(c.name)}"><input class="in p" type="number" min="0" step="1" value="${c.pts}"><button class="x" title="Remove">&times;</button></div>`).join("");
+      <div class="crow" data-i="${i}"><input class="in n" value="${esc(c.name)}"><input class="in p" type="number" min="0" step="1" value="${c.pts}"><button class="x" title="Remove">${CLOSE_SVG}</button></div>`).join("");
     $("#cList").querySelectorAll(".crow").forEach(row => {
       const c = cfg.film.categories[Number(row.dataset.i)];
       row.querySelector(".n").oninput = e => c.name = e.target.value;
@@ -967,8 +998,8 @@ function spearman(pairs) {
 }
 function rhoHtml(c) {
   if (c.rho === null) return `<span style="color:var(--dim)">n/a</span>`;
-  const a = Math.abs(c.rho), col = c.rho < 0 ? "#fca5a5" : a >= .4 ? "#86efac" : a >= .2 ? "var(--text)" : "var(--muted)";
-  return `<span style="color:${col};font-weight:800">${c.rho >= 0 ? "+" : ""}${c.rho.toFixed(2)}</span>`;
+  const a = Math.abs(c.rho), cls = c.rho < 0 ? "bad" : a >= .4 ? "good" : a >= .2 ? "" : "muted";
+  return `<span class="${cls}" style="font-weight:700">${c.rho >= 0 ? "+" : ""}${c.rho.toFixed(2)}</span>`;
 }
 const rhoWord = r => r === null ? "Not enough data" : Math.abs(r) < .2 ? "Weak" : Math.abs(r) < .4 ? "Modest" : Math.abs(r) < .6 ? "Moderate" : "Strong";
 
@@ -979,9 +1010,9 @@ function openLab() {
   let target = "outcome", basis = ui.basis, split = "";
   const root = openDrawer(`
     <div class="dhead" style="padding-bottom:16px">
-      <div class="dtop"><div style="flex:1"><div class="dtitle">Weight Lab · ${pos}</div>
+      <div class="dtop"><div style="flex:1"><div class="dtitle">Weight Lab: ${pos}</div>
         <div class="dmeta">Adjust weights and see how well the grade lines up with how drafted ${pos}s actually turned out.</div></div>
-        <button class="x" id="lClose">&times;</button></div>
+        <button class="close" id="lClose">${CLOSE_SVG}</button></div>
       <div class="viewsel" style="margin-top:14px">
         <div class="ctrl"><span>Measure against</span><select id="lTarget"><option value="outcome">NFL outcome score</option><option value="pick">Draft pick (NFL consensus)</option></select></div>
         <div class="ctrl"><span>Season</span><select id="lBasis"><option value="final">Final season</option><option value="max">Best season (max)</option></select></div>
@@ -1003,7 +1034,7 @@ function openLab() {
       <div class="wrow" data-k="${key}"><div><b style="font-weight:600">${esc(name)}</b>${extra}</div>
         <input type="range" min="0" max="5" step="0.25" value="${w}"><span class="wv">${w}</span></div>`;
     $("#lSliders").innerHTML = work.metrics.map(m => row("m:" + m.id, m.name, m.weight)).join("") +
-      row("film", "Film grade", work.film.weight, `<label class="switch" style="height:auto;padding:0;border:none;background:none;margin-top:4px"><input type="checkbox" id="lFilmInc" ${work.film.include ? "checked" : ""}><span class="sw"></span><span class="lbl" style="font-size:11px">Included</span></label>`);
+      row("film", "Film grade", work.film.weight, `<label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px;cursor:pointer"><input type="checkbox" id="lFilmInc" style="accent-color:var(--accent)" ${work.film.include ? "checked" : ""}>Included in grade</label>`);
     $("#lSliders").querySelectorAll(".wrow").forEach(r => {
       const rng = r.querySelector("input[type=range]"), out = r.querySelector(".wv"), k = r.dataset.k;
       rng.oninput = () => {
@@ -1028,7 +1059,7 @@ function openLab() {
     const solo = work.metrics.map(m => ({ name:m.name, w:m.weight, c: spearman(withT.map(p => [out.res.get(p.id).mz[m.id], tv(p)])) }))
       .concat([{ name:"Film grade", w: work.film.include ? work.film.weight : 0, c: spearman(withT.map(p => [out.res.get(p.id).fz, tv(p)])) }]);
     const tName = target === "pick" ? "draft pick" : "outcome score";
-    const kpi = (k, c, s) => `<div class="kpi"><div class="k">${k}</div><div class="v">${rhoHtml(c)}</div><div class="s">${s} · n=${c.n}</div></div>`;
+    const kpi = (k, c, s) => `<div class="kpi"><div class="k">${k}</div><div class="v">${rhoHtml(c)}</div><div class="s">${s}, n=${c.n}</div></div>`;
 
     // ranked list: by grade, with target rank alongside
     const ranked = withT.map(p => ({p, g: out.res.get(p.id).grade, t: tv(p)})).sort((a,b) => (b.g ?? -1) - (a.g ?? -1));
@@ -1038,7 +1069,7 @@ function openLab() {
     $("#lResults").innerHTML = `
       <div class="kpis" style="margin-top:0">
         ${kpi("Fit, all classes", all, rhoWord(all.rho))}
-        ${yr !== null ? kpi(`Tune · before ${yr}`, train, "Classes you tune on") + kpi(`Test · ${yr} on`, test, "Holdout check") : ""}
+        ${yr !== null ? kpi(`Tune: before ${yr}`, train, "Classes you tune on") + kpi(`Test: ${yr} on`, test, "Holdout check") : ""}
       </div>
       ${withT.length < 3 ? `<p class="note warn">Need at least 3 drafted ${pos}s with ${target === "pick" ? "a draft pick" : "an NFL outcome score"} to measure fit. ${target === "outcome" ? "Add outcome scores in each player's Profile tab." : ""}</p>` : ""}
       ${missing && target === "outcome" ? `<p class="note">${missing} drafted ${pos}${missing === 1 ? " has" : "s have"} no outcome score and ${missing === 1 ? "is" : "are"} left out.</p>` : ""}
@@ -1051,7 +1082,7 @@ function openLab() {
         ${ranked.map((x, i) => { const d = tRank.get(x.p.id) - (i + 1);
           return `<tr><td style="color:var(--dim)">${i + 1}</td><td><b>${esc(x.p.name)}</b></td><td style="color:var(--muted)">${esc(x.p.year)}</td>
             <td style="text-align:right;font-weight:700">${x.g === null ? "-" : x.g.toFixed(1)}</td><td style="text-align:right">${target === "pick" ? esc(x.p.pick) : esc(x.t)}</td>
-            <td style="text-align:right">${tRank.get(x.p.id)} <span style="font-size:11px;color:${Math.abs(d) <= 2 ? "var(--muted)" : d > 0 ? "#fca5a5" : "#86efac"}">${d === 0 ? "" : d > 0 ? `(${d} lower)` : `(${-d} higher)`}</span></td></tr>`; }).join("")}
+            <td style="text-align:right">${tRank.get(x.p.id)} <span class="${Math.abs(d) <= 2 ? "muted" : d > 0 ? "bad" : "good"}" style="font-size:11px">${d === 0 ? "" : d > 0 ? `(${d} lower)` : `(${-d} higher)`}</span></td></tr>`; }).join("")}
       </tbody></table></div>
       <p class="note">Rank correlation runs from -1 to +1. +1 means the grade orders players exactly like their ${tName}${target === "pick" ? " (earlier pick = higher)" : ""}. Positive solo correlation on a stat suggests it deserves weight; near zero or negative suggests it doesn't. With small samples these numbers swing a lot, so set a test year and favor weights that hold up on the classes you didn't tune on.</p>`;
   }
@@ -1097,6 +1128,17 @@ document.addEventListener("click", () => menu.classList.remove("open"));
 document.getElementById("btnAdd").onclick = () => openPlayer(null);
 document.getElementById("btnCfg").onclick = openSettings;
 document.getElementById("btnLab").onclick = openLab;
+function paintThemeBtn() {
+  const dark = document.documentElement.getAttribute("data-theme") !== "light";
+  document.getElementById("btnTheme").textContent = dark ? "Light mode" : "Dark mode";
+}
+document.getElementById("btnTheme").onclick = () => {
+  const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("nflScoutingTheme", next);
+  paintThemeBtn();
+};
+paintThemeBtn();
 document.getElementById("btnCsv").onclick = exportCsv;
 document.getElementById("btnExport").onclick = () => download(`scouting-backup-${today()}.json`, JSON.stringify(state, null, 2), "application/json");
 document.getElementById("btnImport").onclick = () => document.getElementById("fileImport").click();
