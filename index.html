@@ -6,104 +6,218 @@
 <title>Scouting Board</title>
 <style>
   :root {
-    --bg:#0f1318; --panel:#171d25; --panel2:#1e2630; --line:#2b3542; --text:#e6ebf1; --muted:#8b98a8;
-    --accent:#4da3ff; --bad:#d9534f; --warn:#d9a23b;
+    --bg:#0a0d12; --surface:#11161e; --surface2:#171e28; --surface3:#1d2632; --line:#222b37; --line2:#2c3746;
+    --text:#e9eef5; --muted:#7f8b9b; --dim:#566273; --accent:#19c3f5; --accent-ink:#03141c;
+    --good:#22c55e; --bad:#ef4444; --warn:#f5b342; --radius:12px;
   }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
-  header h1 { font-size:17px; margin:0; letter-spacing:.3px; }
-  header .spacer { flex:1; }
+  html, body { margin:0; background:var(--bg); color:var(--text); }
+  body { font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
   button, select, input, textarea { font:inherit; color:inherit; }
-  button { background:var(--panel2); border:1px solid var(--line); padding:6px 12px; border-radius:6px; cursor:pointer; }
-  button:hover { border-color:var(--accent); }
-  button.primary { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
-  button.danger { color:var(--bad); }
-  button.on { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
-  input, select, textarea { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
-  input:focus, select:focus, textarea:focus { outline:1px solid var(--accent); }
-  nav.tabs { display:flex; gap:4px; padding:10px 20px 0; flex-wrap:wrap; border-bottom:1px solid var(--line); }
-  nav.tabs button { border-radius:6px 6px 0 0; border-bottom:none; color:var(--muted); }
-  nav.tabs button.active { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
-  .toolbar { display:flex; gap:12px; padding:12px 20px; align-items:center; flex-wrap:wrap; }
-  .toolbar label { color:var(--muted); font-size:12px; }
-  .seg { display:inline-flex; }
-  .seg button { border-radius:0; }
-  .seg button:first-child { border-radius:6px 0 0 6px; }
-  .seg button:last-child { border-radius:0 6px 6px 0; }
-  main { padding:0 20px 40px; }
-  table { border-collapse:collapse; width:100%; background:var(--panel); border:1px solid var(--line); }
-  th, td { padding:7px 10px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { background:var(--panel2); font-size:12px; color:var(--muted); cursor:pointer; user-select:none; }
-  th.sorted::after { content:" \25BE"; color:var(--accent); }
-  th.sorted.asc::after { content:" \25B4"; }
-  th.off, td.off { opacity:.4; }
-  tbody tr { cursor:pointer; }
-  tbody tr:hover { background:var(--panel2); }
-  td.num, th.num { text-align:center; }
-  .grade { font-weight:700; font-size:15px; }
-  .pill { padding:2px 8px; border-radius:10px; font-size:11px; background:var(--panel2); border:1px solid var(--line); }
-  .cell { display:inline-block; min-width:34px; padding:1px 6px; border-radius:4px; text-align:center; }
-  .empty { padding:40px; text-align:center; color:var(--muted); }
+  svg { display:block; }
+
+  /* ---------- app bar ---------- */
+  .appbar { position:sticky; top:0; z-index:5; background:rgba(10,13,18,.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  .appbar-top { display:flex; align-items:center; gap:12px; padding:14px 24px 10px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; letter-spacing:.2px; }
+  .brand-mark { width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,var(--accent),#2563eb); display:grid; place-items:center; color:#fff; font-size:13px; font-weight:900; }
+  .spacer { flex:1; }
+  .btn { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border-radius:9px; border:1px solid var(--line2); background:var(--surface2); cursor:pointer; font-weight:500; }
+  .btn:hover { border-color:#3a475a; background:var(--surface3); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700; }
+  .btn.primary:hover { filter:brightness(1.08); }
+  .btn.ghost { background:transparent; border-color:transparent; color:var(--muted); }
+  .btn.ghost:hover { color:var(--text); background:var(--surface2); }
+  .btn.danger { color:#fca5a5; }
+  .btn.icon { width:34px; padding:0; justify-content:center; }
+  .menu-wrap { position:relative; }
+  .menu { position:absolute; right:0; top:40px; min-width:200px; background:var(--surface2); border:1px solid var(--line2); border-radius:10px; padding:6px; box-shadow:0 12px 30px rgba(0,0,0,.45); display:none; }
+  .menu.open { display:block; }
+  .menu button { display:block; width:100%; text-align:left; background:none; border:none; padding:8px 10px; border-radius:7px; cursor:pointer; }
+  .menu button:hover { background:var(--surface3); }
+
+  .posnav { display:flex; gap:6px; padding:0 24px 12px; overflow-x:auto; scrollbar-width:none; }
+  .posnav button { flex:none; display:flex; align-items:center; gap:6px; height:32px; padding:0 14px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--muted); font-weight:600; cursor:pointer; }
+  .posnav button:hover { color:var(--text); }
+  .posnav button.active { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .posnav .n { font-size:11px; font-weight:600; opacity:.6; }
+
+  /* ---------- toolbar ---------- */
+  .toolbar { display:flex; align-items:center; gap:10px; padding:16px 24px; flex-wrap:wrap; }
+  .seg { display:inline-flex; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:3px; }
+  .seg button { border:none; background:none; height:28px; padding:0 14px; border-radius:7px; color:var(--muted); font-weight:600; cursor:pointer; }
+  .seg button.on { background:var(--surface3); color:var(--text); }
+  .ctrl { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 4px 0 12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; }
+  .ctrl > span { color:var(--muted); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+  .ctrl select { border:none; background:transparent; height:32px; padding:0 6px; font-weight:600; outline:none; cursor:pointer; }
+  .ctrl select option { background:var(--surface2); }
+  .search { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; color:var(--muted); }
+  .search input { border:none; background:transparent; outline:none; width:180px; color:var(--text); }
+  .switch { display:inline-flex; align-items:center; gap:9px; height:36px; padding:0 12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; cursor:pointer; font-size:13px; font-weight:600; color:var(--muted); user-select:none; }
+  .switch input { display:none; }
+  .switch .sw { width:32px; height:18px; border-radius:999px; background:var(--line2); position:relative; transition:.15s; }
+  .switch .sw::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#cbd5e1; transition:.15s; }
+  .switch input:checked + .sw { background:var(--accent); }
+  .switch input:checked + .sw::after { left:16px; background:#fff; }
+  .switch input:checked ~ .lbl { color:var(--text); }
+  .pop { font-size:12px; color:var(--muted); display:inline-flex; align-items:center; gap:6px; }
+  .pop .dot { width:7px; height:7px; border-radius:50%; background:var(--good); }
+  .pop.warn .dot { background:var(--warn); }
+  .pop.warn { color:var(--warn); }
+
+  /* ---------- board ---------- */
+  main { padding:0 24px 60px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
   .scroll { overflow-x:auto; }
-  .hint { color:var(--muted); font-size:12px; }
-  .warn { color:var(--warn); font-size:12px; }
-  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:flex-start; justify-content:center; padding:30px 12px; overflow:auto; z-index:10; }
-  .modal { background:var(--panel); border:1px solid var(--line); border-radius:10px; width:100%; max-width:800px; padding:20px; }
-  .modal h2 { margin:0 0 14px; font-size:16px; }
-  .modal h3 { margin:18px 0 8px; font-size:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
-  .field label { display:block; font-size:11px; color:var(--muted); margin-bottom:3px; text-transform:uppercase; letter-spacing:.5px; }
-  .field input, .field select, .field textarea { width:100%; }
-  .row { display:grid; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
-  .stat-row { grid-template-columns:190px 1fr 60px; }
-  .stat-row .inputs { display:flex; gap:8px; flex-wrap:wrap; }
-  .stat-row .inputs input { width:120px; }
-  .film-row { grid-template-columns:190px 1fr 60px 36px; }
-  .film-row input[type=range] { width:100%; }
-  .live { display:flex; align-items:baseline; gap:12px; padding:6px 0 12px; flex-wrap:wrap; }
-  .live .big { font-size:30px; font-weight:800; }
-  .mtabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:8px; }
-  .mtabs button { border-radius:6px 6px 0 0; border-bottom:none; color:var(--muted); }
-  .mtabs button.active { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
-  .actions { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
-  .actions .left { margin-right:auto; }
-  .ce-row { display:grid; grid-template-columns:1fr 140px 80px 36px; gap:8px; margin-bottom:6px; align-items:center; }
-  .cf-row { display:grid; grid-template-columns:1fr 80px 36px; gap:8px; margin-bottom:6px; }
-  .tiers { display:flex; gap:10px; flex-wrap:wrap; }
-  .tiers .field { width:120px; }
+  table.board { border-collapse:separate; border-spacing:0; width:100%; }
+  .board th { position:sticky; top:0; background:var(--surface); color:var(--dim); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.7px; text-align:center; padding:12px 8px; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; white-space:nowrap; }
+  .board th:hover { color:var(--muted); }
+  .board th.left { text-align:left; }
+  .board th.sorted { color:var(--accent); }
+  .board th.sorted::after { content:" \2193"; }
+  .board th.sorted.asc::after { content:" \2191"; }
+  .board td { padding:10px 8px; border-bottom:1px solid var(--line); text-align:center; white-space:nowrap; }
+  .board tbody tr { cursor:pointer; transition:background .1s; }
+  .board tbody tr:hover td { background:var(--surface2); }
+  .board tbody tr:last-child td { border-bottom:none; }
+  .board .sticky { position:sticky; left:0; background:var(--surface); z-index:1; text-align:left; }
+  .board th.sticky { z-index:2; }
+  .board .off { opacity:.35; }
+  .rank { color:var(--dim); font-weight:700; width:36px; padding-left:16px !important; }
+  .pcell { display:flex; align-items:center; gap:12px; min-width:220px; }
+  .avatar { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:13px; background:var(--surface3); border:2px solid var(--line2); }
+  .pname { font-weight:700; font-size:14px; }
+  .psub { font-size:12px; color:var(--muted); }
+  .tag { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; padding:1px 6px; border-radius:5px; background:var(--surface3); color:var(--muted); margin-left:6px; vertical-align:1px; }
+  .gcell { display:inline-flex; flex-direction:column; align-items:center; gap:3px; min-width:64px; }
+  .gnum { font-size:20px; font-weight:800; line-height:1; }
+  .chip { display:inline-block; font-size:10px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; padding:2px 7px; border-radius:999px; }
+  .sc { display:inline-block; min-width:38px; padding:4px 0; border-radius:7px; font-weight:700; font-size:13px; }
+  .partial { color:var(--warn); font-size:11px; margin-left:2px; }
+  .empty { padding:70px 20px; text-align:center; color:var(--muted); }
+  .empty h3 { color:var(--text); margin:0 0 6px; font-size:16px; }
+
+  /* ---------- drawer ---------- */
+  .scrim { position:fixed; inset:0; background:rgba(3,6,10,.6); z-index:20; display:flex; justify-content:flex-end; animation:fade .15s; }
+  .drawer { width:100%; max-width:900px; height:100%; background:var(--bg); border-left:1px solid var(--line); display:flex; flex-direction:column; animation:slide .2s ease-out; }
+  @keyframes fade { from { opacity:0; } }
+  @keyframes slide { from { transform:translateX(40px); opacity:0; } }
+  .dhead { padding:22px 28px 0; background:linear-gradient(180deg,var(--surface2),var(--bg)); border-bottom:1px solid var(--line); }
+  .dtop { display:flex; align-items:center; gap:18px; }
+  .dtop .avatar { width:60px; height:60px; font-size:20px; border-width:3px; }
+  .dtitle { font-size:22px; font-weight:800; line-height:1.15; }
+  .dmeta { color:var(--muted); font-size:13px; margin-top:4px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .dmeta .sep { color:var(--dim); }
+  .ring { position:relative; width:84px; height:84px; flex:none; }
+  .ring .val { position:absolute; inset:0; display:grid; place-items:center; text-align:center; }
+  .ring .val b { display:block; font-size:24px; font-weight:800; line-height:1; }
+  .ring .val small { display:block; font-size:9px; color:var(--muted); font-weight:700; letter-spacing:.6px; text-transform:uppercase; margin-top:3px; }
+  .dtabs { display:flex; gap:22px; margin-top:18px; }
+  .dtabs button { background:none; border:none; padding:10px 0 12px; color:var(--muted); font-weight:700; cursor:pointer; border-bottom:2px solid transparent; }
+  .dtabs button.active { color:var(--text); border-color:var(--accent); }
+  .dbody { flex:1; overflow-y:auto; padding:24px 28px; }
+  .dfoot { display:flex; gap:8px; padding:14px 28px; border-top:1px solid var(--line); background:var(--surface); }
+
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:14px 0 22px; }
+  .kpi { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi .k { font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.6px; }
+  .kpi .v { font-size:22px; font-weight:800; margin-top:2px; }
+  .kpi .s { font-size:12px; color:var(--muted); }
+  .section-title { font-size:11px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.9px; margin:22px 0 10px; display:flex; align-items:center; gap:10px; }
+  .section-title::after { content:""; flex:1; height:1px; background:var(--line); }
+  .bars { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:6px 16px; }
+  .bar-row { display:grid; grid-template-columns:190px 1fr 44px; gap:14px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .bar-row:last-child { border-bottom:none; }
+  .bar-row.off { opacity:.35; }
+  .bar-row .bl b { font-weight:600; display:block; }
+  .bar-row .bl span { font-size:12px; color:var(--muted); }
+  .track { position:relative; height:10px; border-radius:999px; background:var(--surface3); overflow:hidden; }
+  .track .fill { position:absolute; left:0; top:0; bottom:0; border-radius:999px; }
+  .track .mid { position:absolute; left:50%; top:-2px; bottom:-2px; width:2px; background:var(--bg); opacity:.8; }
+  .bar-row .bs { font-weight:800; font-size:16px; text-align:right; }
+  .viewsel { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .note { color:var(--muted); font-size:12px; margin-top:12px; }
+  .warn { color:var(--warn); }
+
+  .fgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .f label { display:block; font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.6px; margin-bottom:5px; }
+  .f input, .f select, .f textarea, .in { width:100%; background:var(--surface); border:1px solid var(--line2); border-radius:9px; padding:8px 10px; outline:none; }
+  .f input:focus, .f select:focus, .f textarea:focus, .in:focus { border-color:var(--accent); }
+  .f.full { grid-column:1/-1; }
+  table.etable { border-collapse:separate; border-spacing:0; width:100%; }
+  .etable th { font-size:10px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.6px; text-align:left; padding:0 4px 6px; white-space:nowrap; }
+  .etable td { padding:3px 4px; }
+  .etable .in { padding:7px 8px; min-width:72px; }
+  .etable .in.wide { min-width:130px; }
+
+  .frow { display:grid; grid-template-columns:200px 1fr 64px 30px; gap:14px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .frow:last-child { border-bottom:none; }
+  .frow .pts { font-size:11px; color:var(--muted); }
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:999px; background:var(--surface3); outline:none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); border:3px solid var(--bg); cursor:pointer; }
+  input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--accent); border:3px solid var(--bg); cursor:pointer; }
+  input[type=range].unset::-webkit-slider-thumb { background:var(--dim); }
+  input[type=range].unset::-moz-range-thumb { background:var(--dim); }
+  .x { width:28px; height:28px; border-radius:7px; border:none; background:none; color:var(--dim); cursor:pointer; font-size:16px; }
+  .x:hover { background:var(--surface3); color:var(--text); }
+
+  .srow { display:grid; grid-template-columns:1fr 90px 150px 150px 80px 30px; gap:8px; align-items:center; margin-bottom:6px; }
+  .crow { display:grid; grid-template-columns:1fr 90px 30px; gap:8px; margin-bottom:6px; }
+  .srow-h { font-size:10px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.6px; }
+  .srow .fixed { font-size:12px; color:var(--muted); padding:0 4px; }
+  @media (max-width: 700px) {
+    .appbar-top, .toolbar, main { padding-left:12px; padding-right:12px; }
+    .posnav { padding:0 12px 12px; }
+    .bar-row { grid-template-columns:120px 1fr 36px; }
+    .frow { grid-template-columns:120px 1fr 56px 28px; }
+    .dbody, .dhead, .dfoot { padding-left:16px; padding-right:16px; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Scouting Board</h1>
-  <span class="hint" id="count"></span>
-  <span class="spacer"></span>
-  <button id="btnAdd" class="primary">+ Add player</button>
-  <button id="btnCfg">Position settings</button>
-  <button id="btnCsv">Export CSV</button>
-  <button id="btnExport">Backup (JSON)</button>
-  <button id="btnImport">Restore</button>
-  <input type="file" id="fileImport" accept="application/json" hidden>
-</header>
-<nav class="tabs" id="tabs"></nav>
+<div class="appbar">
+  <div class="appbar-top">
+    <div class="brand"><div class="brand-mark">SB</div>Scouting Board</div>
+    <span class="spacer"></span>
+    <button class="btn primary" id="btnAdd">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add player</button>
+    <button class="btn" id="btnCfg">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Settings</button>
+    <div class="menu-wrap">
+      <button class="btn icon" id="btnMore" title="More">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      <div class="menu" id="menu">
+        <button id="btnCsv">Export CSV</button>
+        <button id="btnExport">Back up data (JSON)</button>
+        <button id="btnImport">Restore from backup</button>
+      </div>
+    </div>
+    <input type="file" id="fileImport" accept="application/json" hidden>
+  </div>
+  <nav class="posnav" id="posnav"></nav>
+</div>
+
 <div class="toolbar">
-  <span class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></span>
-  <label id="filmToggleWrap"><input type="checkbox" id="fFilm"> Include film grade in overall grade</label>
-  <label>Class <select id="fClass"></select></label>
-  <label>Search <input id="fSearch" placeholder="Name or school"></label>
+  <div class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></div>
+  <div class="ctrl" id="basisWrap"><span>Season</span>
+    <select id="fBasis"><option value="final">Final season</option><option value="max">Best season (max)</option></select></div>
+  <label class="switch" id="filmWrap"><input type="checkbox" id="fFilm"><span class="sw"></span><span class="lbl">Film in grade</span></label>
+  <div class="ctrl"><span>Class</span><select id="fClass"></select></div>
+  <div class="search">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="fSearch" placeholder="Search players or schools"></div>
+  <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
-<main><div class="scroll" id="board"></div></main>
-<div id="modalRoot"></div>
+<main><div class="card"><div class="scroll" id="board"></div></div></main>
+<div id="layer"></div>
 
 <script>
 "use strict";
 const POSITIONS = ["QB","RB","WR","TE","OT","IOL","EDGE","DT","LB","CB","S"];
 const STORE = "nflScoutingV1";
-const CURVE_SD = 50 / 3;   // 1 standard deviation = 16.7 points, so +/-3 SD spans 0 to 100
+const CURVE_SD = 50 / 3;   // 1 SD = 16.7 points; +/-3 SD spans 0 to 100
 
-// Placeholder film categories for positions not yet built out
 const PLACEHOLDER_FILM = {
   RB:  ["Vision","Burst","Contact Balance","Receiving","Pass Protection","Ball Security","Long Speed"],
   WR:  ["Release","Route Running","Hands","Contested Catch","YAC","Speed","Blocking"],
@@ -120,6 +234,8 @@ const DEFAULT_TIERS = [
   {label:"Elite", min:85}, {label:"Round 1", min:75}, {label:"Day 2", min:65},
   {label:"Day 3", min:55}, {label:"UDFA/Camp", min:45}, {label:"Pass", min:0}
 ];
+const TIER_COLORS = ["#f5c542","#22c55e","#19c3f5","#818cf8","#94a3b8","#ef4444"];
+const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts" };
 
 const uid = () => Math.random().toString(36).slice(2,10);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -127,23 +243,33 @@ const today = () => new Date().toISOString().slice(0,10);
 const num = v => (v === "" || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const curve = z => clamp(50 + z * CURVE_SD, 0, 100);
-const fmt = v => v === null || v === undefined ? "" : String(Math.round(v * 1000) / 1000);
+const fmt = v => v === null || v === undefined ? "-" : String(Math.round(v * 1000) / 1000);
+const initials = n => (n || "?").split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join("") || "?";
 
-function metric(id, name, dir, inputs) { return {id, name, dir, weight:1, inputs: inputs || [{id, name}]}; }
+function metric(id, name, short, dir, scope, inputs) { return {id, name, short, dir, weight:1, scope, inputs: inputs || [{id, name}]}; }
 function cat(id, name, pts) { return {id, name, pts}; }
 
 function qbConfig() {
   return {
-    population: "drafted",
+    population: "drafted", minStartsForMax: 1,
     metrics: [
-      metric("epa",  "EPA/play", 1),
-      metric("p2s",  "Pressure-to-sack %", -1),
-      metric("ypa",  "Y/A", 1),
-      metric("aypa", "AY/A", 1),
-      metric("adot", "aDOT", 1),
-      metric("offt", "Off-target %", -1),
-      metric("rush", "Rushing ability", 1, [{id:"rush", name:"Rush yds/game"}]),
-      metric("size", "Size", 1, [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}])
+      metric("epa",  "EPA/play", "EPA", 1, "season"),
+      metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"),
+      metric("ypa",  "Y/A", "Y/A", 1, "season"),
+      metric("aypa", "AY/A", "AY/A", 1, "season"),
+      metric("adot", "aDOT", "aDOT", 1, "season"),
+      metric("offt", "Off-target %", "OT%", -1, "season"),
+      metric("rush", "Rushing ability", "RUSH", 1, "season", [
+        {id:"rYds", name:"Rushing yards", short:"Rush Yds"},
+        {id:"rYpa", name:"Rushing yards/attempt", short:"Rush Y/A"},
+        {id:"rBtk", name:"Broken tackle rate %", short:"BTkl%"},
+        {id:"rYac", name:"Yards after contact/attempt", short:"YACo/A"},
+        {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]),
+      metric("comp", "Competition", "COMP", 1, "season", [{id:"comp", name:"Avg opp. FPI (starts)"}]),
+      metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
+      metric("bko",  "Breakout age", "BKO", -1, "career", [{id:"bko", name:"Breakout age"}]),
+      // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
+      metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}])
     ],
     film: { include:true, weight:1, categories: [
       cat("accS","Accuracy: short",10), cat("accM","Accuracy: middle",10), cat("accD","Accuracy: deep",10),
@@ -153,127 +279,196 @@ function qbConfig() {
   };
 }
 function placeholderConfig(pos) {
-  return { population:"drafted", metrics:[], film:{ include:true, weight:1,
+  return { population:"drafted", minStartsForMax:1, metrics:[], film:{ include:true, weight:1,
     categories: PLACEHOLDER_FILM[pos].map(n => cat(uid(), n, 10)) } };
 }
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:2, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:3, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
-// v1 stored 0-10 criteria per position; carry them over as film categories (QB gets the new model)
-function migrate(s) {
-  if (s.version === 2) return s;
-  const out = defaultState();
-  out.tiers = s.tiers || out.tiers;
+
+// ---------- migrations ----------
+function v1to2(s) {
+  const config = {};
   for (const p of POSITIONS) if (p !== "QB" && s.criteria?.[p])
-    out.config[p].film.categories = s.criteria[p].map(c => cat(c.id, c.name, (c.weight || 1) * 10));
-  out.players = (s.players || []).map(pl => ({...pl, stats:{}, film: pl.pos === "QB" ? {} : (pl.scores || {}), scores:undefined}));
+    config[p] = { population:"drafted", metrics:[], film:{ include:true, weight:1, categories: s.criteria[p].map(c => cat(c.id, c.name, (c.weight||1)*10)) } };
+  return { version:2, config, tiers:s.tiers, players:(s.players||[]).map(pl => ({...pl, stats:{}, film: pl.pos === "QB" ? {} : (pl.scores||{}), scores:undefined})) };
+}
+function v2to3(s) {
+  const out = defaultState();
+  if (s.tiers) out.tiers = s.tiers;
+  for (const p of POSITIONS) {
+    const old = s.config?.[p]; if (!old) continue;
+    const cfg = out.config[p];
+    cfg.population = old.population || "drafted";
+    if (old.film) cfg.film = old.film;
+    const oldMetrics = old.metrics || [];
+    if (p === "QB") for (const m of cfg.metrics) { const o = oldMetrics.find(x => x.id === m.id); if (o) { m.weight = o.weight; m.dir = o.dir; } }
+    for (const o of oldMetrics) if (!cfg.metrics.find(m => m.id === o.id)) cfg.metrics.push({...o, scope:"season", short:o.name});
+  }
+  out.players = (s.players||[]).map(pl => {
+    const careerIds = new Set(inputsByScope(out.config[pl.pos], "career").map(i => i.id));
+    const career = {}, stats = {};
+    for (const [k, v] of Object.entries(pl.stats||{})) (careerIds.has(k) ? career : stats)[k] = v;
+    const seasons = Object.keys(stats).length ? [{id:uid(), year: pl.year ? pl.year - 1 : "", school: pl.school||"", starts:"", stats}] : [];
+    const {stats:_, ...rest} = pl;
+    return {...rest, career, seasons, film: pl.film||{}};
+  });
   return out;
 }
+function migrate(s) {
+  if (!s.version) s = v1to2(s);
+  if (s.version === 2) s = v2to3(s);
+  return s;
+}
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && (s.config || s.criteria)) return migrate(s); } catch(e) {}
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && (s.config || s.criteria)) return migrate(s); } catch(e) { console.error(e); }
   return defaultState();
 }
 let state = load();
 const save = () => localStorage.setItem(STORE, JSON.stringify(state));
-
-let ui = { pos:"QB", view:"stats", year:"all", search:"", sort:{key:"grade", dir:-1} };
+let ui = { pos:"QB", view:"stats", basis:"final", year:"all", search:"", sort:{key:"grade", dir:-1} };
 
 // ---------- grading engine ----------
 function meanSd(values) {
-  const v = values.filter(x => x !== null && Number.isFinite(x));
+  const v = values.filter(x => x !== null && x !== undefined && Number.isFinite(x));
   if (v.length < 2) return null;
   const mean = v.reduce((a,b) => a+b, 0) / v.length;
   const sd = Math.sqrt(v.reduce((a,b) => a + (b-mean)**2, 0) / (v.length - 1));
   return sd > 0 ? {mean, sd, n:v.length} : null;
 }
-// Film grade: each category scored 0-10, worth its points; scaled to 0-100 over the categories scored
+function inputsByScope(cfg, scope) { return cfg.metrics.filter(m => m.scope === scope).flatMap(m => m.inputs.map(i => ({...i, dir:m.dir}))); }
+function seasonsOf(p) { return [...(p.seasons||[])].sort((a,b) => (num(a.year)??0) - (num(b.year)??0)); }
+function sumStarts(list) { const xs = list.map(s => num(s.starts)).filter(x => x !== null); return xs.length ? xs.reduce((a,b) => a+b, 0) : null; }
+function isDrafted(p) { return num(p.pick) !== null; }
+const inPopFn = cfg => p => cfg.population === "all" || isDrafted(p);
+
 function filmOf(p, cfg) {
   let s = 0, t = 0, n = 0;
   for (const c of cfg.film.categories) {
-    const v = num(p.film?.[c.id]);
-    if (v === null) continue;
+    const v = num(p.film?.[c.id]); if (v === null) continue;
     s += (v / 10) * c.pts; t += c.pts; n++;
   }
   return { raw: t ? (s / t) * 100 : null, n, total: cfg.film.categories.length };
 }
-function isDrafted(p) { return num(p.pick) !== null; }
 
-// Grades every player at a position against the population (drafted players by default)
-function computePos(pos, players) {
-  const cfg = state.config[pos];
-  const list = players.filter(p => p.pos === pos);
-  const inPop = p => cfg.population === "all" || isDrafted(p);
-  const pop = list.filter(inPop);
-  const inputStats = {};
-  for (const m of cfg.metrics) for (const inp of m.inputs)
-    inputStats[inp.id] = meanSd(pop.map(p => num(p.stats?.[inp.id])));
-  const filmStats = meanSd(pop.map(p => filmOf(p, cfg).raw));
+// Build the stat line a player is graded on.
+// sel = "final" (latest season), "max" (best value of each stat across starting seasons), or a season id.
+function rowFor(p, cfg, sel) {
+  const v = {};
+  for (const inp of inputsByScope(cfg, "career")) v[inp.id] = num(p.career?.[inp.id]);
+  const ss = seasonsOf(p), sIn = inputsByScope(cfg, "season");
+  let starts = null, season = null;
+  if (sel === "max") {
+    const minS = cfg.minStartsForMax ?? 1;
+    const elig = ss.filter(s => num(s.starts) === null || num(s.starts) >= minS);
+    for (const inp of sIn) {
+      const xs = elig.map(s => num(s.stats?.[inp.id])).filter(x => x !== null);
+      v[inp.id] = xs.length ? (inp.dir > 0 ? Math.max(...xs) : Math.min(...xs)) : null;
+    }
+    starts = sumStarts(ss);
+  } else {
+    season = sel === "final" ? ss[ss.length - 1] : ss.find(s => s.id === sel);
+    for (const inp of sIn) v[inp.id] = season ? num(season.stats?.[inp.id]) : null;
+    // single season: experience counts starts through that season
+    starts = sel === "final" ? sumStarts(ss) : season ? sumStarts(ss.filter(s => (num(s.year)??0) <= (num(season.year)??0))) : null;
+  }
+  for (const inp of inputsByScope(cfg, "starts")) v[inp.id] = starts;
+  return { v, film: filmOf(p, cfg).raw, season };
+}
+
+// Score rows against a population of rows: z-score each stat, weight, then re-curve the composite.
+function scoreRows(cfg, popRows, rows) {
+  const st = {};
+  for (const m of cfg.metrics) for (const i of m.inputs) st[i.id] = meanSd(popRows.map(r => r.v[i.id]));
+  const fs = meanSd(popRows.map(r => r.film));
   const useFilm = cfg.film.include && cfg.film.weight > 0 && cfg.film.categories.length > 0;
-
-  const res = new Map();
-  for (const p of list) {
-    const mz = {};
-    let s = 0, w = 0, used = 0, total = 0;
+  const one = r => {
+    const mz = {}; let s = 0, w = 0, used = 0, total = 0;
     for (const m of cfg.metrics) {
       const zs = [];
-      for (const inp of m.inputs) {
-        const x = num(p.stats?.[inp.id]), st = inputStats[inp.id];
-        if (x !== null && st) zs.push((x - st.mean) / st.sd);
-      }
+      for (const i of m.inputs) { const x = r.v[i.id]; if (x !== null && x !== undefined && st[i.id]) zs.push((x - st[i.id].mean) / st[i.id].sd); }
       const z = zs.length ? m.dir * zs.reduce((a,b) => a+b, 0) / zs.length : null;
       mz[m.id] = z;
       if (m.weight > 0) { total++; if (z !== null) { s += m.weight * z; w += m.weight; used++; } }
     }
-    const film = filmOf(p, cfg);
-    const fz = film.raw !== null && filmStats ? (film.raw - filmStats.mean) / filmStats.sd : null;
+    const fz = r.film !== null && fs ? (r.film - fs.mean) / fs.sd : null;
     if (useFilm) { total++; if (fz !== null) { s += cfg.film.weight * fz; w += cfg.film.weight; used++; } }
-    res.set(p.id, { mz, film, fz, wz: w ? s / w : null, used, total, inPop: inPop(p) });
-  }
-  // Re-curve the weighted composite so overall grades sit on the same bell curve
-  const comp = meanSd(pop.map(p => res.get(p.id).wz));
-  for (const r of res.values()) r.grade = (r.wz !== null && comp) ? curve((r.wz - comp.mean) / comp.sd) : null;
+    return { mz, fz, wz: w ? s / w : null, used, total };
+  };
+  const comp = meanSd(popRows.map(r => one(r).wz));
+  return rows.map(r => { const o = one(r); o.grade = (o.wz !== null && comp) ? curve((o.wz - comp.mean) / comp.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; return o; });
+}
+function computePos(pos, players, basis) {
+  const cfg = state.config[pos], inPop = inPopFn(cfg);
+  const list = players.filter(p => p.pos === pos), pop = list.filter(inPop);
+  const out = scoreRows(cfg, pop.map(p => rowFor(p, cfg, basis)), list.map(p => rowFor(p, cfg, basis)));
+  const res = new Map();
+  list.forEach((p, i) => res.set(p.id, {...out[i], inPop: inPop(p), filmInfo: filmOf(p, cfg)}));
   return { res, popN: pop.length, cfg };
 }
-function computeAll() {
-  const out = {};
-  for (const p of POSITIONS) out[p] = computePos(p, state.players);
-  return out;
+// One season graded against every starting season by players in the population
+function computeSeason(player, players, seasonId) {
+  const cfg = state.config[player.pos], inPop = inPopFn(cfg);
+  const pop = players.filter(p => p.pos === player.pos && inPop(p));
+  const popRows = pop.flatMap(p => seasonsOf(p).map(s => rowFor(p, cfg, s.id)));
+  const [r] = scoreRows(cfg, popRows, [rowFor(player, cfg, seasonId)]);
+  return { r, popN: popRows.length, cfg };
 }
-function tierOf(g) {
-  if (g === null || g === undefined) return "";
-  const t = [...state.tiers].sort((a,b) => b.min - a.min).find(t => g >= t.min);
-  return t ? t.label : "";
+function computeAll(basis = ui.basis) { const o = {}; for (const p of POSITIONS) o[p] = computePos(p, state.players, basis); return o; }
+
+function tierInfo(g) {
+  if (g === null || g === undefined) return null;
+  const ts = [...state.tiers].sort((a,b) => b.min - a.min);
+  const i = ts.findIndex(t => g >= t.min);
+  return i < 0 ? null : { label: ts[i].label, color: TIER_COLORS[Math.min(i, TIER_COLORS.length - 1)] };
 }
-const color100 = v => v === null || v === undefined ? "transparent" : `hsla(${Math.round(v * 1.2)},60%,38%,.75)`;
-const color10 = v => v === null || v === undefined ? "transparent" : `hsla(${Math.round(v * 12)},60%,38%,.75)`;
+function scoreStyle(s) {
+  if (s === null || s === undefined) return "color:var(--dim)";
+  const t = (s - 50) / 50, a = (0.1 + Math.abs(t) * 0.5).toFixed(2);
+  const rgb = t >= 0 ? "34,197,94" : "239,68,68";
+  const fg = s >= 62 ? "#bbf7d0" : s <= 38 ? "#fecaca" : "var(--text)";
+  return `background:rgba(${rgb},${a});color:${fg}`;
+}
+const barColor = s => s >= 50 ? `hsl(${130 + 0 * s},${40 + (s-50)}%,${45}%)` : `hsl(0,${40 + (50-s)}%,50%)`;
+function chipHtml(g) { const t = tierInfo(g); return t ? `<span class="chip" style="background:${t.color}22;color:${t.color}">${esc(t.label)}</span>` : ""; }
+function avatarHtml(p, g) { const t = tierInfo(g); return `<div class="avatar" style="${t ? `border-color:${t.color};color:${t.color}` : ""}">${esc(initials(p.name))}</div>`; }
+function ringHtml(g, label) {
+  const t = tierInfo(g), r = 36, c = 2 * Math.PI * r, f = g === null || g === undefined ? 0 : g / 100;
+  return `<div class="ring"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--surface3)" stroke-width="7"/>
+    <circle cx="42" cy="42" r="${r}" fill="none" stroke="${t ? t.color : "var(--dim)"}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 42 42)"/></svg>
+    <div class="val"><div><b>${g === null || g === undefined ? "-" : g.toFixed(1)}</b><small>${esc(label)}</small></div></div></div>`;
+}
+function subline(p) {
+  const bits = [p.school, p.year ? `${p.year} class` : "", isDrafted(p) ? `Pick ${p.pick}` : ""].filter(Boolean);
+  return bits.map(esc).join(" · ");
+}
 
 // ---------- board ----------
-function renderTabs() {
-  document.getElementById("tabs").innerHTML = ["ALL", ...POSITIONS].map(p =>
-    `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}</button>`).join("");
-  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { ui.pos = b.dataset.pos; ui.sort = {key:"grade", dir:-1}; renderAll(); });
+function renderNav() {
+  const counts = {}; for (const p of state.players) counts[p.pos] = (counts[p.pos]||0) + 1;
+  document.getElementById("posnav").innerHTML = ["ALL", ...POSITIONS].map(p =>
+    `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}<span class="n">${p==="ALL"?state.players.length:(counts[p]||0)}</span></button>`).join("");
+  document.querySelectorAll("#posnav button").forEach(b => b.onclick = () => { ui.pos = b.dataset.pos; ui.sort = {key:"grade", dir:-1}; if (ui.pos === "ALL") ui.view = "stats"; renderAll(); });
 }
 function renderToolbar(results) {
   const all = ui.pos === "ALL";
   document.getElementById("viewSeg").style.display = all ? "none" : "";
-  document.getElementById("filmToggleWrap").style.display = all ? "none" : "";
+  document.getElementById("filmWrap").style.display = all ? "none" : "";
+  document.getElementById("basisWrap").style.display = ui.view === "film" && !all ? "none" : "";
   document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === ui.view));
+  document.getElementById("fBasis").value = ui.basis;
   if (!all) document.getElementById("fFilm").checked = state.config[ui.pos].film.include;
-
   const years = [...new Set(state.players.map(p => p.year).filter(Boolean))].sort((a,b) => b - a);
   const sel = document.getElementById("fClass");
-  sel.innerHTML = `<option value="all">All years</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
-  sel.value = years.map(String).includes(String(ui.year)) ? ui.year : "all";
-  ui.year = sel.value;
-
+  sel.innerHTML = `<option value="all">All</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
+  sel.value = years.map(String).includes(String(ui.year)) ? ui.year : "all"; ui.year = sel.value;
   const note = document.getElementById("popNote");
-  if (all) { note.innerHTML = `<span class="hint">Grades are relative to each position's own curve.</span>`; return; }
+  if (all) { note.innerHTML = `<span class="pop">Grades are relative to each position's own curve</span>`; return; }
   const n = results[ui.pos].popN, who = state.config[ui.pos].population === "all" ? `${ui.pos}s` : `drafted ${ui.pos}s`;
-  note.innerHTML = n < 2 ? `<span class="warn">Curve population: ${n} ${who}. Need at least 2 to grade; 20+ for a stable curve.</span>`
-    : n < 20 ? `<span class="warn">Curve population: ${n} ${who}. Grades will move a lot until you have 20+.</span>`
-    : `<span class="hint">Curve population: ${n} ${who}.</span>`;
+  const warn = n < 20;
+  note.innerHTML = `<span class="pop ${warn?"warn":""}" title="${warn ? "Grades shift a lot until the population reaches about 20" : ""}"><span class="dot"></span>Curve: ${n} ${who}${n < 2 ? " (need 2+)" : warn ? " (20+ recommended)" : ""}</span>`;
 }
 function visiblePlayers() {
   const q = ui.search.trim().toLowerCase();
@@ -285,214 +480,318 @@ function visiblePlayers() {
   });
 }
 function renderBoard(results) {
-  const all = ui.pos === "ALL", film = !all && ui.view === "film";
-  const cfg = all ? null : state.config[ui.pos];
+  const all = ui.pos === "ALL", film = !all && ui.view === "film", cfg = all ? null : state.config[ui.pos];
   const rows = visiblePlayers().map(p => ({p, r: results[p.pos].res.get(p.id)}));
-
-  const val = (row, key) => {
-    const {p, r} = row;
+  const val = ({p, r}, key) => {
     switch (key) {
       case "grade": return r.grade ?? -1;
-      case "film": return r.film.raw ?? -1;
+      case "film": return r.film ?? -1;
       case "name": return p.name.toLowerCase();
       case "pos": return p.pos;
-      case "school": return (p.school||"").toLowerCase();
-      case "year": return p.year || 0;
       case "pick": return num(p.pick) ?? 9999;
     }
-    if (key.startsWith("m:")) { const z = r.mz[key.slice(2)]; return z === null || z === undefined ? -99 : z; }
+    if (key.startsWith("m:")) { const z = r.mz[key.slice(2)]; return z ?? -99; }
     if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]) ?? -1;
     return 0;
   };
   const {key, dir} = ui.sort;
   rows.sort((a,b) => { const x = val(a,key), y = val(b,key); return (x>y?1:x<y?-1:0) * dir; });
 
-  document.getElementById("count").textContent = `${state.players.length} players total, ${rows.length} shown`;
   const el = document.getElementById("board");
-  if (!rows.length) { el.innerHTML = `<div class="empty">No players here yet. Click "+ Add player" to start.</div>`; return; }
-
-  const th = (k, label, cls="", title="") => `<th data-k="${esc(k)}" title="${esc(title)}" class="${cls} ${key===k?"sorted "+(dir===1?"asc":""):""}">${esc(label)}</th>`;
-  let h = `<table><thead><tr><th>#</th>${th("name","Player")}${all?th("pos","Pos"):""}${th("school","School")}${th("year","Class","num")}`;
-  if (film) {
-    h += th("film","Film grade","num");
-    for (const c of cfg.film.categories) h += th("f:"+c.id, c.name, "num", `${c.pts} pts`);
-  } else {
-    h += `${th("grade","Grade","num")}<th>Tier</th>`;
-    if (!all) {
-      for (const m of cfg.metrics) h += th("m:"+m.id, m.name, "num"+(m.weight>0?"":" off"), `${m.dir>0?"Higher":"Lower"} is better, weight ${m.weight}`);
-      h += th("film","Film","num"+(cfg.film.include?"":" off"), cfg.film.include ? "Raw film grade (curved in overall grade)" : "Excluded from overall grade");
-    }
+  if (!rows.length) {
+    el.innerHTML = `<div class="empty"><h3>No players yet</h3>Add a player to start building your ${all ? "" : ui.pos + " "}board.</div>`;
+    return;
   }
-  h += `${th("pick","Pick","num")}<th>Result</th></tr></thead><tbody>`;
+  const th = (k, label, cls = "", title = "") => `<th data-k="${esc(k)}" title="${esc(title)}" class="${cls} ${key===k ? "sorted" + (dir===1 ? " asc" : "") : ""}">${esc(label)}</th>`;
+  let h = `<table class="board"><thead><tr><th class="rank left">#</th>${th("name","Player","sticky left")}`;
+  if (all) h += th("pos","Pos");
+  if (film) {
+    h += th("film","Film grade");
+    for (const c of cfg.film.categories) h += th("f:"+c.id, c.name, "", `${c.pts} pts`);
+  } else {
+    h += th("grade", "Grade");
+    if (!all) {
+      for (const m of cfg.metrics) h += th("m:"+m.id, m.short || m.name, m.weight > 0 ? "" : "off", `${m.name}: ${m.dir>0?"higher":"lower"} is better, weight ${m.weight}`);
+      h += th("film","Film", cfg.film.include ? "" : "off", cfg.film.include ? "Film grade (curved inside overall grade)" : "Excluded from overall grade");
+    } else h += th("film","Film");
+  }
+  h += `${th("pick","Pick")}<th class="left">Result</th></tr></thead><tbody>`;
 
   rows.forEach(({p, r}, i) => {
-    h += `<tr data-id="${p.id}"><td class="hint">${i+1}</td><td><b>${esc(p.name)}</b>${r.inPop?"":` <span class="hint" title="Not in curve population">(prospect)</span>`}</td>${all?`<td>${esc(p.pos)}</td>`:""}<td>${esc(p.school)}</td><td class="num">${esc(p.year)}</td>`;
+    h += `<tr data-id="${p.id}"><td class="rank">${i+1}</td>
+      <td class="sticky"><div class="pcell">${avatarHtml(p, r.grade)}<div><div class="pname">${esc(p.name)}${r.inPop ? "" : `<span class="tag">Prospect</span>`}</div><div class="psub">${subline(p)}</div></div></div></td>`;
+    if (all) h += `<td><b>${esc(p.pos)}</b></td>`;
     if (film) {
-      h += `<td class="num grade">${r.film.raw===null?"-":r.film.raw.toFixed(1)}</td>`;
-      for (const c of cfg.film.categories) { const v = num(p.film?.[c.id]); h += `<td class="num"><span class="cell" style="background:${color10(v)}">${v===null?"":v}</span></td>`; }
+      h += `<td><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`;
+      for (const c of cfg.film.categories) { const v = num(p.film?.[c.id]); h += `<td><span class="sc" style="${scoreStyle(v === null ? null : v * 10)}">${v ?? "-"}</span></td>`; }
     } else {
       const partial = r.grade !== null && r.used < r.total;
-      h += `<td class="num grade">${r.grade===null?"-":r.grade.toFixed(1)}${partial?`<span class="hint" title="Graded on ${r.used} of ${r.total} components"> *</span>`:""}</td><td><span class="pill">${esc(tierOf(r.grade))}</span></td>`;
+      h += `<td><div class="gcell"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</span>${chipHtml(r.grade)}</div></td>`;
       if (!all) {
         for (const m of cfg.metrics) {
           const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
-          const raw = m.inputs.map(inp => `${inp.name}: ${fmt(num(p.stats?.[inp.id])) || "-"}`).join(", ");
-          h += `<td class="num${m.weight>0?"":" off"}" title="${esc(raw)}"><span class="cell" style="background:${color100(s)}">${s===null?"":Math.round(s)}</span></td>`;
+          const raw = m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", ");
+          h += `<td class="${m.weight > 0 ? "" : "off"}" title="${esc(raw)}"><span class="sc" style="${scoreStyle(s)}">${s === null ? "-" : Math.round(s)}</span></td>`;
         }
-        h += `<td class="num${cfg.film.include?"":" off"}">${r.film.raw===null?"":r.film.raw.toFixed(1)}</td>`;
-      }
+        h += `<td class="${cfg.film.include ? "" : "off"}"><span class="sc" style="${scoreStyle(r.fz === null ? null : curve(r.fz))}" title="Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}">${r.film === null ? "-" : Math.round(r.film)}</span></td>`;
+      } else h += `<td>${r.film === null ? "-" : r.film.toFixed(1)}</td>`;
     }
-    h += `<td class="num">${esc(p.pick)}</td><td>${esc(p.outcome)}</td></tr>`;
+    h += `<td>${isDrafted(p) ? esc(p.pick) : `<span style="color:var(--dim)">-</span>`}</td><td style="text-align:left;color:var(--muted)">${esc(p.outcome)}</td></tr>`;
   });
   el.innerHTML = h + `</tbody></table>`;
   el.querySelectorAll("th[data-k]").forEach(t => t.onclick = () => {
     const k = t.dataset.k;
-    ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:["name","school","pick","pos"].includes(k) ? 1 : -1};
+    ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:["name","pick","pos"].includes(k) ? 1 : -1};
     renderBoard(computeAll());
   });
-  el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id, film ? "film" : "stats"));
+  el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id, film ? "film" : "overview"));
 }
-function renderAll() { const r = computeAll(); renderTabs(); renderToolbar(r); renderBoard(r); }
+function renderAll() { const r = computeAll(); renderNav(); renderToolbar(r); renderBoard(r); }
 
-// ---------- modals ----------
-function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
-function openModal(html) {
-  const root = document.getElementById("modalRoot");
-  root.innerHTML = `<div class="modal-bg"><div class="modal">${html}</div></div>`;
-  root.querySelector(".modal-bg").addEventListener("mousedown", e => { if (e.target.classList.contains("modal-bg")) closeModal(); });
-  return root;
+// ---------- drawer shell ----------
+let drawerGuard = null;
+function closeDrawer(force) {
+  if (!force && drawerGuard && !drawerGuard()) return;
+  drawerGuard = null; document.getElementById("layer").innerHTML = "";
+}
+function openDrawer(html, guard) {
+  const layer = document.getElementById("layer");
+  layer.innerHTML = `<div class="scrim"><aside class="drawer">${html}</aside></div>`;
+  drawerGuard = guard || null;
+  layer.querySelector(".scrim").addEventListener("mousedown", e => { if (e.target.classList.contains("scrim")) closeDrawer(); });
+  return layer;
 }
 
-function openPlayer(id, tab = "stats") {
+// ---------- player profile ----------
+function openPlayer(id, tab = "overview") {
   const existing = state.players.find(p => p.id === id);
   const draft = existing ? structuredClone(existing) : {
     id: uid(), name:"", pos: ui.pos === "ALL" ? "QB" : ui.pos, school:"",
     year: ui.year !== "all" ? Number(ui.year) : new Date().getFullYear(),
-    evalDate: today(), stats:{}, film:{}, notes:"", pick:"", outcome:""
+    evalDate: today(), pick:"", outcome:"", notes:"", career:{}, seasons:[], film:{}
   };
-  draft.stats ||= {}; draft.film ||= {};
-  const root = openModal(`
-    <h2>${existing ? "Edit player" : "Add player"}</h2>
-    <div class="grid">
-      <div class="field"><label>Name</label><input id="pName" value="${esc(draft.name)}"></div>
-      <div class="field"><label>Position</label><select id="pPos">${POSITIONS.map(p=>`<option ${p===draft.pos?"selected":""}>${p}</option>`).join("")}</select></div>
-      <div class="field"><label>School</label><input id="pSchool" value="${esc(draft.school)}"></div>
-      <div class="field"><label>Draft class (year)</label><input id="pYear" type="number" min="1936" max="2100" value="${esc(draft.year)}"></div>
-      <div class="field"><label>Evaluated on</label><input id="pEval" type="date" value="${esc(draft.evalDate)}"></div>
-      <div class="field"><label>Draft pick (overall)</label><input id="pPick" type="number" min="1" value="${esc(draft.pick)}" placeholder="blank = prospect"></div>
-    </div>
-    <div class="live"><span class="big" id="liveGrade">-</span><span class="pill" id="liveTier"></span><span class="hint" id="liveNote"></span></div>
-    <div class="mtabs"><button data-t="stats">Stats</button><button data-t="film">Film</button><button data-t="info">Notes and result</button></div>
-    <div id="tabStats"></div>
-    <div id="tabFilm"></div>
-    <div id="tabInfo">
-      <div class="grid" style="margin-top:6px">
-        <div class="field" style="grid-column:1/-1"><label>Result / career outcome</label><input id="pOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, bust, starter"></div>
-        <div class="field" style="grid-column:1/-1"><label>Notes</label><textarea id="pNotes" rows="5">${esc(draft.notes)}</textarea></div>
+  draft.career ||= {}; draft.seasons ||= []; draft.film ||= {};
+  if (!existing) tab = "info";
+  let view = ui.basis, dirty = false;
+  const touch = () => { dirty = true; };
+
+  const root = openDrawer(`
+    <div class="dhead">
+      <div class="dtop">
+        <div id="hAvatar"></div>
+        <div style="flex:1;min-width:0"><div class="dtitle" id="hName"></div><div class="dmeta" id="hMeta"></div></div>
+        <div id="hRing"></div>
+        <button class="x" id="dClose" title="Close" style="align-self:flex-start">&times;</button>
+      </div>
+      <div class="dtabs">
+        <button data-t="overview">Overview</button><button data-t="stats">Stats</button>
+        <button data-t="film">Film</button><button data-t="info">Profile</button>
       </div>
     </div>
-    <div class="actions">
-      ${existing ? `<button class="danger left" id="pDelete">Delete</button>` : ""}
-      <button id="pCancel">Cancel</button><button class="primary" id="pSave">Save</button>
-    </div>`);
+    <div class="dbody">
+      <div id="tOverview"></div><div id="tStats"></div><div id="tFilm"></div><div id="tInfo"></div>
+    </div>
+    <div class="dfoot">
+      ${existing ? `<button class="btn danger" id="pDelete">Delete</button>` : ""}
+      <span class="spacer"></span>
+      <button class="btn ghost" id="pCancel">Cancel</button><button class="btn primary" id="pSave">Save player</button>
+    </div>`, () => !dirty || confirm("Discard unsaved changes?"));
   const $ = s => root.querySelector(s);
+  const others = () => state.players.filter(p => p.id !== draft.id).concat([draft]);
 
   function showTab(t) {
     tab = t;
-    root.querySelectorAll(".mtabs button").forEach(b => b.classList.toggle("active", b.dataset.t === t));
-    $("#tabStats").style.display = t === "stats" ? "" : "none";
-    $("#tabFilm").style.display = t === "film" ? "" : "none";
-    $("#tabInfo").style.display = t === "info" ? "" : "none";
+    root.querySelectorAll(".dtabs button").forEach(b => b.classList.toggle("active", b.dataset.t === t));
+    for (const [k, idv] of [["overview","tOverview"],["stats","tStats"],["film","tFilm"],["info","tInfo"]]) $("#"+idv).style.display = k === t ? "" : "none";
   }
-  root.querySelectorAll(".mtabs button").forEach(b => b.onclick = () => showTab(b.dataset.t));
+  root.querySelectorAll(".dtabs button").forEach(b => b.onclick = () => { if (b.dataset.t === "overview") drawOverview(); showTab(b.dataset.t); });
+
+  function header() {
+    const r = computePos(draft.pos, others(), ui.basis).res.get(draft.id);
+    $("#hAvatar").innerHTML = avatarHtml(draft, r.grade);
+    $("#hName").textContent = draft.name || "New player";
+    const t = tierInfo(r.grade);
+    $("#hMeta").innerHTML = [`<b style="color:var(--text)">${esc(draft.pos)}</b>`, esc(draft.school), draft.year ? `${esc(draft.year)} class` : "",
+      isDrafted(draft) ? `Pick ${esc(draft.pick)}` : `<span class="tag" style="margin:0">Prospect</span>`, t ? chipHtml(r.grade) : ""]
+      .filter(Boolean).join(`<span class="sep">·</span>`);
+    $("#hRing").innerHTML = ringHtml(r.grade, ui.basis === "max" ? "Best" : "Final");
+  }
+
+  function drawOverview() {
+    const cfg = state.config[draft.pos], ss = seasonsOf(draft);
+    if (view !== "final" && view !== "max" && !ss.find(s => s.id === view)) view = "final";
+    let r, popN, popLabel;
+    if (view === "final" || view === "max") {
+      const o = computePos(draft.pos, others(), view); r = o.res.get(draft.id); popN = o.popN;
+      popLabel = `${popN} ${cfg.population === "all" ? "" : "drafted "}${draft.pos}s`;
+    } else {
+      const o = computeSeason(draft, others(), view); r = o.r; popN = o.popN;
+      popLabel = `${popN} starting seasons`;
+    }
+    const last = ss[ss.length - 1];
+    const opts = [`<option value="final">Final season${last ? ` (${esc(last.year)})` : ""}</option>`, `<option value="max">Best season (max of each stat)</option>`]
+      .concat(ss.slice().reverse().map(s => `<option value="${s.id}">${esc(s.year)}${s.school ? ` · ${esc(s.school)}` : ""}${num(s.starts) !== null ? ` · ${s.starts} starts` : ""}</option>`));
+    const bar = (label, sub, s, off, title = "") => `
+      <div class="bar-row ${off ? "off" : ""}" title="${esc(title)}">
+        <div class="bl"><b>${esc(label)}</b><span>${sub}</span></div>
+        <div class="track"><div class="fill" style="width:${s ?? 0}%;background:${s === null ? "transparent" : barColor(s)}"></div><div class="mid"></div></div>
+        <div class="bs" style="color:${s === null ? "var(--dim)" : s >= 50 ? "#86efac" : "#fca5a5"}">${s === null ? "-" : Math.round(s)}</div>
+      </div>`;
+    const mBar = m => {
+      const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
+      const sub = m.inputs.length === 1 ? esc(fmt(r.v[m.inputs[0].id]))
+        : m.inputs.map(i => `<span style="color:var(--dim)">${esc(i.short || i.name)}</span> ${esc(fmt(r.v[i.id]))}`).join(" &nbsp;");
+      return bar(m.name, sub, s, m.weight <= 0, `${m.dir > 0 ? "Higher" : "Lower"} is better, weight ${m.weight}. Inputs: ${m.inputs.map(i => i.name).join(", ")}`);
+    };
+    const prod = cfg.metrics.filter(m => m.scope === "season"), prof = cfg.metrics.filter(m => m.scope !== "season");
+    const t = tierInfo(r.grade), totalStarts = sumStarts(ss);
+    $("#tOverview").innerHTML = `
+      <div class="viewsel"><div class="ctrl"><span>View</span><select id="ovView">${opts.join("")}</select></div>
+        <span class="pop ${popN < 20 ? "warn" : ""}"><span class="dot"></span>Compared against ${esc(popLabel)}</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Overall</div><div class="v" style="color:${t ? t.color : "inherit"}">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="s">${t ? esc(t.label) : "Not enough data"}${r.grade !== null && r.used < r.total ? ` · ${r.used}/${r.total} parts` : ""}</div></div>
+        <div class="kpi"><div class="k">Career starts</div><div class="v">${totalStarts ?? "-"}</div><div class="s">${ss.length} season${ss.length === 1 ? "" : "s"} entered</div></div>
+        <div class="kpi"><div class="k">Film grade</div><div class="v">${r.film === null ? "-" : r.film.toFixed(1)}</div><div class="s">${cfg.film.include ? "In overall grade" : "Excluded from grade"}</div></div>
+        <div class="kpi"><div class="k">Draft</div><div class="v">${isDrafted(draft) ? "#" + esc(draft.pick) : "-"}</div><div class="s">${esc(draft.outcome) || (isDrafted(draft) ? "In curve population" : "Prospect")}</div></div>
+      </div>
+      ${prod.length ? `<div class="section-title">Production${view === "max" ? " · best of each stat" : ""}</div><div class="bars">${prod.map(mBar).join("")}</div>` : ""}
+      ${prof.length ? `<div class="section-title">Profile</div><div class="bars">${prof.map(mBar).join("")}</div>` : ""}
+      <div class="section-title">Film</div><div class="bars">${bar("Film grade", r.film === null ? "Not scored" : `${r.film.toFixed(1)} raw`, r.fz === null ? null : curve(r.fz), !cfg.film.include)}</div>
+      <p class="note">Bars are 0 to 100 on the curve; the notch marks 50 (average). ${view !== "final" && view !== "max" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "max" ? `Best season takes each stat's best value from seasons with at least ${cfg.minStartsForMax ?? 1} start(s).` : ""}</p>`;
+    $("#ovView").value = view;
+    $("#ovView").onchange = e => { view = e.target.value; drawOverview(); };
+  }
 
   function drawStats() {
     const cfg = state.config[draft.pos];
-    $("#tabStats").innerHTML = cfg.metrics.length ? cfg.metrics.map(m => `
-      <div class="row stat-row" data-m="${m.id}">
-        <div>${esc(m.name)}<div class="hint">${m.dir>0?"Higher":"Lower"} is better${m.weight>0?`, weight ${m.weight}`:", not counted"}</div></div>
-        <div class="inputs">${m.inputs.map(inp => {
-          const box = `<input type="number" step="any" data-i="${inp.id}" placeholder="${esc(inp.name)}" title="${esc(inp.name)}" value="${esc(draft.stats[inp.id] ?? "")}">`;
-          return m.inputs.length > 1 ? `<label class="hint">${esc(inp.name)}<br>${box}</label>` : box;
-        }).join("")}</div>
-        <div class="num"><span class="cell" data-score="${m.id}"></span></div>
-      </div>`).join("") + `<p class="hint">Raw stat values. The colored number is the 0 to 100 score on the curve (50 = average drafted ${draft.pos}).</p>`
-      : `<p class="hint">No stats defined for ${draft.pos} yet. Add them in Position settings.</p>`;
-    $("#tabStats").querySelectorAll("input[data-i]").forEach(inp => inp.oninput = () => {
-      if (inp.value === "") delete draft.stats[inp.dataset.i]; else draft.stats[inp.dataset.i] = Number(inp.value);
-      live();
+    const careerIn = inputsByScope(cfg, "career"), seasonIn = cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({...i, label: i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), full: `${m.name}: ${i.name}`})));
+    const ss = seasonsOf(draft);
+    $("#tStats").innerHTML = `
+      ${careerIn.length ? `<div class="section-title" style="margin-top:0">Profile measurements</div>
+      <div class="fgrid">${careerIn.map(i => `<div class="f"><label>${esc(i.name)}</label><input type="number" step="any" data-career="${i.id}" value="${esc(draft.career[i.id] ?? "")}"></div>`).join("")}</div>` : ""}
+      <div class="section-title">Starting seasons</div>
+      ${ss.length ? `<div class="scroll"><table class="etable"><thead><tr><th>Year</th><th>School</th><th>Starts</th>${seasonIn.map(i => `<th title="${esc(i.full)}">${esc(i.label)}</th>`).join("")}<th></th></tr></thead><tbody>
+        ${ss.map(s => `<tr data-sid="${s.id}">
+          <td><input class="in" type="number" data-f="year" value="${esc(s.year)}" style="min-width:76px"></td>
+          <td><input class="in wide" data-f="school" value="${esc(s.school)}"></td>
+          <td><input class="in" type="number" min="0" data-f="starts" value="${esc(s.starts)}"></td>
+          ${seasonIn.map(i => `<td><input class="in" type="number" step="any" data-s="${i.id}" title="${esc(i.full)}" value="${esc(s.stats?.[i.id] ?? "")}"></td>`).join("")}
+          <td><button class="x" data-del="${s.id}" title="Remove season">&times;</button></td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="note" style="margin-top:0">No seasons yet.</p>`}
+      <button class="btn" id="addSeason" style="margin-top:12px">+ Add season</button>
+      <p class="note">Enter only seasons where he started. Career starts (experience) is the sum of the Starts column.
+        Hover a column header for the full stat name.</p>`;
+    $("#tStats").querySelectorAll("[data-career]").forEach(inp => inp.oninput = () => {
+      if (inp.value === "") delete draft.career[inp.dataset.career]; else draft.career[inp.dataset.career] = Number(inp.value);
+      touch(); header();
     });
+    $("#tStats").querySelectorAll("tr[data-sid]").forEach(tr => {
+      const s = draft.seasons.find(x => x.id === tr.dataset.sid);
+      tr.querySelectorAll("[data-f]").forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.dataset.f === "school" ? inp.value : num(inp.value) ?? ""; touch(); header(); });
+      tr.querySelectorAll("[data-s]").forEach(inp => inp.oninput = () => {
+        s.stats ||= {};
+        if (inp.value === "") delete s.stats[inp.dataset.s]; else s.stats[inp.dataset.s] = Number(inp.value);
+        touch(); header();
+      });
+    });
+    $("#tStats").querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      draft.seasons = draft.seasons.filter(s => s.id !== b.dataset.del); touch(); drawStats(); header();
+    });
+    $("#addSeason").onclick = () => {
+      const ys = draft.seasons.map(s => num(s.year)).filter(y => y !== null);
+      const year = ys.length ? Math.max(...ys) + 1 : (num(draft.year) ? num(draft.year) - 1 : "");
+      draft.seasons.push({id:uid(), year, school: draft.seasons.length ? seasonsOf(draft).slice(-1)[0].school : draft.school, starts:"", stats:{}});
+      touch(); drawStats(); header();
+    };
   }
+
   function drawFilm() {
     const cfg = state.config[draft.pos];
     const totalPts = cfg.film.categories.reduce((a,c) => a + c.pts, 0);
-    $("#tabFilm").innerHTML = `<p class="hint">Score each category 0 to 10. Points show how much each is worth toward the 0 to 100 film grade (total ${totalPts}).</p>` +
-      cfg.film.categories.map(c => {
+    $("#tFilm").innerHTML = `
+      <div class="kpis" style="margin-top:0"><div class="kpi"><div class="k">Film grade</div><div class="v" id="liveFilm">-</div><div class="s" id="liveFilmSub"></div></div></div>
+      <div class="bars">${cfg.film.categories.map(c => {
         const v = num(draft.film[c.id]);
-        return `<div class="row film-row" data-c="${c.id}">
-          <div>${esc(c.name)} <span class="hint">${c.pts} pts</span></div>
-          <input type="range" min="0" max="10" step="0.5" value="${v ?? 5}">
-          <input type="number" min="0" max="10" step="0.5" value="${v ?? ""}" placeholder="-">
-          <button title="Clear">x</button></div>`;
-      }).join("") + `<div class="live"><span class="hint">Film grade:</span><b id="liveFilm">-</b></div>`;
-    $("#tabFilm").querySelectorAll(".film-row").forEach(row => {
-      const [rng, nb] = row.querySelectorAll("input"), cid = row.dataset.c;
-      const set = v => { if (v === "" || isNaN(v)) delete draft.film[cid]; else draft.film[cid] = clamp(Number(v), 0, 10); live(); };
+        return `<div class="frow" data-c="${c.id}">
+          <div><b style="font-weight:600">${esc(c.name)}</b><div class="pts">${c.pts} of ${totalPts} pts</div></div>
+          <input type="range" min="0" max="10" step="0.5" value="${v ?? 5}" class="${v === null ? "unset" : ""}">
+          <input class="in" type="number" min="0" max="10" step="0.5" value="${v ?? ""}" placeholder="-">
+          <button class="x" title="Clear">&times;</button></div>`;
+      }).join("") || `<p class="note">No film categories. Add some in Settings.</p>`}</div>
+      <p class="note">Score each category 0 to 10. The film grade is the point-weighted total, scaled to 0 to 100.</p>`;
+    $("#tFilm").querySelectorAll(".frow").forEach(row => {
+      const rng = row.querySelector("input[type=range]"), nb = row.querySelector("input.in"), cid = row.dataset.c;
+      const set = v => {
+        if (v === "" || isNaN(v)) delete draft.film[cid]; else draft.film[cid] = clamp(Number(v), 0, 10);
+        rng.classList.toggle("unset", draft.film[cid] === undefined); touch(); filmLive(); header();
+      };
       rng.oninput = () => { nb.value = rng.value; set(rng.value); };
       nb.oninput = () => { if (nb.value !== "") rng.value = nb.value; set(nb.value); };
       row.querySelector("button").onclick = () => { nb.value = ""; set(""); };
     });
+    filmLive();
   }
-  function live() {
-    draft.pick = $("#pPick").value;
-    const players = state.players.filter(p => p.id !== draft.id).concat([draft]);
-    const out = computePos(draft.pos, players), r = out.res.get(draft.id);
-    $("#liveGrade").textContent = r.grade === null ? "-" : r.grade.toFixed(1);
-    $("#liveTier").textContent = tierOf(r.grade);
-    $("#liveNote").textContent = out.popN < 2 ? `Not enough drafted ${draft.pos}s to build a curve yet (${out.popN}).`
-      : `${r.used} of ${r.total} components graded. Film ${out.cfg.film.include ? "included" : "excluded"}.`;
-    root.querySelectorAll("[data-score]").forEach(el => {
-      const z = r.mz[el.dataset.score], s = z === null || z === undefined ? null : curve(z);
-      el.textContent = s === null ? "-" : Math.round(s); el.style.background = color100(s);
-    });
-    const lf = $("#liveFilm"); if (lf) lf.textContent = r.film.raw === null ? "-" : r.film.raw.toFixed(1);
+  function filmLive() {
+    const f = filmOf(draft, state.config[draft.pos]);
+    $("#liveFilm").textContent = f.raw === null ? "-" : f.raw.toFixed(1);
+    $("#liveFilmSub").textContent = `${f.n} of ${f.total} categories scored`;
   }
-  $("#pPos").onchange = e => { draft.pos = e.target.value; drawStats(); drawFilm(); live(); };
-  $("#pPick").oninput = live;
-  drawStats(); drawFilm(); showTab(tab); live();
 
-  $("#pCancel").onclick = closeModal;
+  function drawInfo() {
+    $("#tInfo").innerHTML = `
+      <div class="fgrid">
+        <div class="f"><label>Name</label><input id="iName" value="${esc(draft.name)}" placeholder="Full name"></div>
+        <div class="f"><label>Position</label><select id="iPos">${POSITIONS.map(p => `<option ${p === draft.pos ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+        <div class="f"><label>School (final)</label><input id="iSchool" value="${esc(draft.school)}"></div>
+        <div class="f"><label>Draft class</label><input id="iYear" type="number" min="1936" max="2100" value="${esc(draft.year)}"></div>
+        <div class="f"><label>Draft pick (overall)</label><input id="iPick" type="number" min="1" value="${esc(draft.pick)}" placeholder="Blank = prospect"></div>
+        <div class="f"><label>Evaluated on</label><input id="iEval" type="date" value="${esc(draft.evalDate)}"></div>
+        <div class="f full"><label>Result / career outcome</label><input id="iOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, multi-year starter, bust"></div>
+        <div class="f full"><label>Notes</label><textarea id="iNotes" rows="6">${esc(draft.notes)}</textarea></div>
+      </div>
+      <p class="note">Players with a draft pick form the curve every grade is measured against. Leave pick blank for prospects.</p>`;
+    const bind = (sel, key, cast = v => v) => $(sel).oninput = e => { draft[key] = cast(e.target.value); touch(); header(); };
+    bind("#iName", "name"); bind("#iSchool", "school"); bind("#iYear", "year", v => num(v) ?? "");
+    bind("#iPick", "pick"); bind("#iEval", "evalDate"); bind("#iOutcome", "outcome"); bind("#iNotes", "notes");
+    $("#iPos").onchange = e => { draft.pos = e.target.value; touch(); drawStats(); drawFilm(); header(); };
+  }
+
+  drawInfo(); drawStats(); drawFilm(); drawOverview(); header(); showTab(tab);
+  if (!existing) setTimeout(() => $("#iName").focus(), 50);
+
+  $("#dClose").onclick = () => closeDrawer();
+  $("#pCancel").onclick = () => closeDrawer();
   if (existing) $("#pDelete").onclick = () => {
-    if (confirm(`Delete ${existing.name}?`)) { state.players = state.players.filter(p => p.id !== id); save(); closeModal(); renderAll(); }
+    if (confirm(`Delete ${existing.name}? This cannot be undone.`)) { state.players = state.players.filter(p => p.id !== id); save(); closeDrawer(true); renderAll(); }
   };
   $("#pSave").onclick = () => {
-    draft.name = $("#pName").value.trim();
-    if (!draft.name) { alert("Name is required."); return; }
-    draft.school = $("#pSchool").value.trim();
-    draft.year = Number($("#pYear").value) || "";
-    draft.evalDate = $("#pEval").value;
-    draft.pick = $("#pPick").value;
-    draft.outcome = $("#pOutcome").value.trim();
-    draft.notes = $("#pNotes").value;
+    draft.name = draft.name.trim();
+    if (!draft.name) { showTab("info"); $("#iName").focus(); alert("Name is required."); return; }
+    draft.outcome = (draft.outcome || "").trim();
     const i = state.players.findIndex(p => p.id === draft.id);
     if (i >= 0) state.players[i] = draft; else state.players.push(draft);
-    save(); closeModal();
+    save(); closeDrawer(true);
     if (ui.pos !== "ALL") ui.pos = draft.pos;
     renderAll();
   };
 }
 
+// ---------- settings ----------
 function openSettings() {
   const work = { config: structuredClone(state.config), tiers: structuredClone(state.tiers) };
   let pos = ui.pos === "ALL" ? "QB" : ui.pos;
-  const root = openModal(`
-    <h2>Position settings</h2>
-    <div class="field" style="max-width:200px;margin-bottom:6px"><label>Position</label><select id="sPos">${POSITIONS.map(p=>`<option>${p}</option>`).join("")}</select></div>
-    <div id="sBody"></div>
-    <h3>Tier cutoffs (minimum overall grade)</h3>
-    <p class="hint">On this curve, 50 is average, 66.7 is 1 SD above (top ~16%), 83.3 is 2 SD above (top ~2%).</p>
-    <div class="tiers" id="tierList"></div>
-    <div class="actions"><button id="sCancel">Cancel</button><button class="primary" id="sSave">Save</button></div>`);
+  const root = openDrawer(`
+    <div class="dhead" style="padding-bottom:16px">
+      <div class="dtop"><div style="flex:1"><div class="dtitle">Settings</div><div class="dmeta">How each position is graded</div></div>
+        <div class="ctrl"><span>Position</span><select id="sPos">${POSITIONS.map(p => `<option>${p}</option>`).join("")}</select></div>
+        <button class="x" id="sClose">&times;</button></div>
+    </div>
+    <div class="dbody"><div id="sBody"></div>
+      <div class="section-title">Tier cutoffs · all positions</div>
+      <p class="note" style="margin-top:0">Minimum overall grade. On the curve, 50 is average, 66.7 is 1 SD above (top ~16%), 83.3 is 2 SD above (top ~2%).</p>
+      <div class="fgrid" id="tierList"></div>
+    </div>
+    <div class="dfoot"><span class="spacer"></span><button class="btn ghost" id="sCancel">Cancel</button><button class="btn primary" id="sSave">Save settings</button></div>`);
   const $ = s => root.querySelector(s);
   $("#sPos").value = pos;
 
@@ -500,44 +799,55 @@ function openSettings() {
     const cfg = work.config[pos];
     const totalPts = cfg.film.categories.reduce((a,c) => a + c.pts, 0);
     $("#sBody").innerHTML = `
-      <div class="field" style="max-width:320px"><label>Curve population</label>
-        <select id="sPop"><option value="drafted">Drafted ${pos}s only (have a pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
-      <h3>Stats in the overall grade</h3>
-      <p class="hint">Each stat becomes a z-score against the population. Weight sets its share of the overall grade (0 = shown but not counted).</p>
-      <div id="mList"></div><button id="mAdd">+ Add stat</button>
-      <h3>Film grade</h3>
-      <div class="grid">
-        <div class="field"><label>Include in overall grade</label><select id="fInc"><option value="1">Yes</option><option value="0">No</option></select></div>
-        <div class="field"><label>Weight in overall grade</label><input id="fW" type="number" min="0" step="0.5" value="${cfg.film.weight}"></div>
+      <div class="section-title" style="margin-top:0">Curve</div>
+      <div class="fgrid">
+        <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
+        <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
       </div>
-      <p class="hint">Category points (total <b id="ptsTotal">${totalPts}</b>; the film grade is rescaled to 0 to 100 either way).</p>
-      <div id="cList"></div><button id="cAdd">+ Add film category</button>`;
+      <div class="section-title">Stats</div>
+      <p class="note" style="margin-top:0">Each stat is z-scored against the population. Weight sets its share of the overall grade (0 = shown, not counted).</p>
+      <div class="srow srow-h"><div>Name</div><div>Short</div><div>Type</div><div>Direction</div><div>Weight</div><div></div></div>
+      <div id="mList"></div>
+      <button class="btn" id="mAdd">+ Add stat</button>
+      <div class="section-title">Film</div>
+      <div class="fgrid">
+        <div class="f"><label>Include in overall grade</label><select id="fInc"><option value="1">Yes</option><option value="0">No</option></select></div>
+        <div class="f"><label>Weight in overall grade</label><input id="fW" type="number" min="0" step="0.5" value="${cfg.film.weight}"></div>
+      </div>
+      <p class="note">Category points (total <b id="ptsTotal">${totalPts}</b>). The film grade is rescaled to 0 to 100 either way.</p>
+      <div class="crow srow-h"><div>Category</div><div>Points</div><div></div></div>
+      <div id="cList"></div><button class="btn" id="cAdd">+ Add category</button>`;
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
+    $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
     $("#fInc").value = cfg.film.include ? "1" : "0";
     $("#fInc").onchange = e => cfg.film.include = e.target.value === "1";
     $("#fW").oninput = e => cfg.film.weight = Math.max(0, Number(e.target.value) || 0);
 
     $("#mList").innerHTML = cfg.metrics.map((m, i) => `
-      <div class="ce-row" data-i="${i}">
-        <div><input class="n" value="${esc(m.name)}" style="width:100%">${m.inputs.length>1?`<div class="hint">Inputs: ${m.inputs.map(x=>esc(x.name)).join(", ")} (averaged)</div>`:""}</div>
-        <select class="d"><option value="1">Higher is better</option><option value="-1">Lower is better</option></select>
-        <input class="w" type="number" min="0" step="0.5" value="${m.weight}" title="Weight">
-        <button title="Remove">x</button>
-      </div>`).join("") || `<p class="hint">No stats yet.</p>`;
-    $("#mList").querySelectorAll(".ce-row").forEach(row => {
+      <div class="srow" data-i="${i}">
+        <div><input class="in n" value="${esc(m.name)}">${m.inputs.length > 1 ? `<div class="note" style="margin:3px 0 0">Inputs: ${m.inputs.map(x => esc(x.name)).join(", ")} (averaged)</div>` : ""}</div>
+        <input class="in sh" value="${esc(m.short || "")}">
+        ${m.scope === "starts" ? `<div class="fixed">${SCOPES.starts}</div>` : `<select class="in sc"><option value="season">${SCOPES.season}</option><option value="career">${SCOPES.career}</option></select>`}
+        <select class="in d"><option value="1">Higher is better</option><option value="-1">Lower is better</option></select>
+        <input class="in w" type="number" min="0" step="0.5" value="${m.weight}">
+        <button class="x" title="Remove">&times;</button>
+      </div>`).join("") || `<p class="note">No stats yet.</p>`;
+    $("#mList").querySelectorAll(".srow").forEach(row => {
       const m = cfg.metrics[Number(row.dataset.i)];
       row.querySelector(".d").value = String(m.dir);
-      row.querySelector(".n").oninput = e => { m.name = e.target.value; if (m.inputs.length === 1) m.inputs[0].name = e.target.value; };
+      const sc = row.querySelector(".sc"); if (sc) { sc.value = m.scope; sc.onchange = e => m.scope = e.target.value; }
+      row.querySelector(".n").oninput = e => { m.name = e.target.value; if (m.inputs.length === 1 && m.scope !== "starts") m.inputs[0].name = e.target.value; };
+      row.querySelector(".sh").oninput = e => m.short = e.target.value;
       row.querySelector(".d").onchange = e => m.dir = Number(e.target.value);
       row.querySelector(".w").oninput = e => m.weight = Math.max(0, Number(e.target.value) || 0);
       row.querySelector("button").onclick = () => { cfg.metrics.splice(Number(row.dataset.i), 1); draw(); };
     });
-    $("#mAdd").onclick = () => { const id = uid(); cfg.metrics.push(metric(id, "New stat", 1)); draw(); };
+    $("#mAdd").onclick = () => { cfg.metrics.push(metric(uid(), "New stat", "NEW", 1, "season")); draw(); };
 
     $("#cList").innerHTML = cfg.film.categories.map((c, i) => `
-      <div class="cf-row" data-i="${i}"><input class="n" value="${esc(c.name)}"><input class="p" type="number" min="0" step="1" value="${c.pts}" title="Points"><button title="Remove">x</button></div>`).join("");
-    $("#cList").querySelectorAll(".cf-row").forEach(row => {
+      <div class="crow" data-i="${i}"><input class="in n" value="${esc(c.name)}"><input class="in p" type="number" min="0" step="1" value="${c.pts}"><button class="x" title="Remove">&times;</button></div>`).join("");
+    $("#cList").querySelectorAll(".crow").forEach(row => {
       const c = cfg.film.categories[Number(row.dataset.i)];
       row.querySelector(".n").oninput = e => c.name = e.target.value;
       row.querySelector(".p").oninput = e => { c.pts = Math.max(0, Number(e.target.value) || 0); $("#ptsTotal").textContent = cfg.film.categories.reduce((a,x) => a + x.pts, 0); };
@@ -545,31 +855,30 @@ function openSettings() {
     });
     $("#cAdd").onclick = () => { cfg.film.categories.push(cat(uid(), "New category", 10)); draw(); };
   }
-  function drawTiers() {
-    $("#tierList").innerHTML = work.tiers.map((t, i) => `
-      <div class="field"><label>${esc(t.label)}</label><input type="number" min="0" max="100" data-i="${i}" value="${t.min}"></div>`).join("");
-    $("#tierList").querySelectorAll("input").forEach(inp => inp.oninput = () => work.tiers[inp.dataset.i].min = Number(inp.value) || 0);
-  }
+  $("#tierList").innerHTML = work.tiers.map((t, i) => `<div class="f"><label style="color:${TIER_COLORS[i] || "inherit"}">${esc(t.label)}</label><input type="number" min="0" max="100" data-i="${i}" value="${t.min}"></div>`).join("");
+  $("#tierList").querySelectorAll("input").forEach(inp => inp.oninput = () => work.tiers[inp.dataset.i].min = Number(inp.value) || 0);
   $("#sPos").onchange = e => { pos = e.target.value; draw(); };
-  $("#sCancel").onclick = closeModal;
+  $("#sClose").onclick = $("#sCancel").onclick = () => closeDrawer(true);
   $("#sSave").onclick = () => {
     for (const p of POSITIONS) {
       const cfg = work.config[p];
       cfg.metrics = cfg.metrics.filter(m => m.name.trim());
       cfg.film.categories = cfg.film.categories.filter(c => c.name.trim());
     }
-    if (!confirm("Saving regrades every player at the affected positions, including past players. Removed stats and film categories delete their scores. Continue?")) return;
+    if (!confirm("Saving regrades every player at the affected positions, including past players. Stats or film categories you removed (or moved between per-season and career) lose their entered values. Continue?")) return;
     state.config = work.config; state.tiers = work.tiers;
     for (const pl of state.players) {
       const cfg = state.config[pl.pos];
-      const inputs = new Set(cfg.metrics.flatMap(m => m.inputs.map(x => x.id)));
+      const careerIds = new Set(inputsByScope(cfg, "career").map(i => i.id));
+      const seasonIds = new Set(inputsByScope(cfg, "season").map(i => i.id));
       const cats = new Set(cfg.film.categories.map(c => c.id));
-      for (const k of Object.keys(pl.stats || {})) if (!inputs.has(k)) delete pl.stats[k];
+      for (const k of Object.keys(pl.career || {})) if (!careerIds.has(k)) delete pl.career[k];
+      for (const s of pl.seasons || []) for (const k of Object.keys(s.stats || {})) if (!seasonIds.has(k)) delete s.stats[k];
       for (const k of Object.keys(pl.film || {})) if (!cats.has(k)) delete pl.film[k];
     }
-    save(); closeModal(); renderAll();
+    save(); closeDrawer(true); renderAll();
   };
-  draw(); drawTiers();
+  draw();
 }
 
 // ---------- import / export ----------
@@ -579,17 +888,23 @@ function download(name, text, type) {
   a.download = name; a.click(); URL.revokeObjectURL(a.href);
 }
 function exportCsv() {
-  const results = computeAll();
-  const rows = [["Name","Position","School","Class","Evaluated","Pick","Grade","Tier","Film grade","Stats (raw)","Film categories","Outcome","Notes"]];
+  const fin = computeAll("final"), best = computeAll("max");
+  const rows = [["Name","Position","School","Class","Pick","Grade (final season)","Tier (final)","Grade (best season)","Tier (best)","Film grade","Career starts","Profile","Seasons","Film categories","Outcome","Notes","Evaluated"]];
   for (const p of state.players) {
-    const cfg = state.config[p.pos], r = results[p.pos].res.get(p.id);
-    const stats = cfg.metrics.flatMap(m => m.inputs.map(inp => `${inp.name}=${fmt(num(p.stats?.[inp.id]))}`)).join("; ");
+    const cfg = state.config[p.pos], f = fin[p.pos].res.get(p.id), b = best[p.pos].res.get(p.id);
+    const profile = inputsByScope(cfg, "career").map(i => `${i.name}=${fmt(num(p.career?.[i.id]))}`).join("; ");
+    const seasons = seasonsOf(p).map(s => `${s.year} ${s.school || ""} (${s.starts || "?"} starts): ` + inputsByScope(cfg, "season").map(i => `${i.name}=${fmt(num(s.stats?.[i.id]))}`).join(", ")).join(" | ");
     const film = cfg.film.categories.map(c => `${c.name}=${p.film?.[c.id] ?? ""}`).join("; ");
-    rows.push([p.name,p.pos,p.school,p.year,p.evalDate,p.pick,r.grade===null?"":r.grade.toFixed(1),tierOf(r.grade),r.film.raw===null?"":r.film.raw.toFixed(1),stats,film,p.outcome,p.notes]);
+    const g = x => x === null ? "" : x.toFixed(1);
+    rows.push([p.name,p.pos,p.school,p.year,p.pick,g(f.grade),tierInfo(f.grade)?.label||"",g(b.grade),tierInfo(b.grade)?.label||"",g(f.film),sumStarts(p.seasons||[]) ?? "",profile,seasons,film,p.outcome,p.notes,p.evalDate]);
   }
   download("scouting-grades.csv", rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n"), "text/csv");
 }
 
+// ---------- wiring ----------
+const menu = document.getElementById("menu");
+document.getElementById("btnMore").onclick = e => { e.stopPropagation(); menu.classList.toggle("open"); };
+document.addEventListener("click", () => menu.classList.remove("open"));
 document.getElementById("btnAdd").onclick = () => openPlayer(null);
 document.getElementById("btnCfg").onclick = openSettings;
 document.getElementById("btnCsv").onclick = exportCsv;
@@ -606,10 +921,11 @@ document.getElementById("fileImport").onchange = async e => {
   e.target.value = "";
 };
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
+document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
 document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
 document.getElementById("fClass").onchange = e => { ui.year = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(computeAll()); };
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
 
 renderAll();
 </script>
