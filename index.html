@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg:#0f1318; --panel:#171d25; --panel2:#1e2630; --line:#2b3542; --text:#e6ebf1; --muted:#8b98a8;
-    --accent:#4da3ff; --good:#3fb97a; --mid:#d9a23b; --bad:#d9534f;
+    --accent:#4da3ff; --bad:#d9534f; --warn:#d9a23b;
   }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
@@ -19,42 +19,57 @@
   button:hover { border-color:var(--accent); }
   button.primary { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
   button.danger { color:var(--bad); }
+  button.on { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
   input, select, textarea { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
   input:focus, select:focus, textarea:focus { outline:1px solid var(--accent); }
   nav.tabs { display:flex; gap:4px; padding:10px 20px 0; flex-wrap:wrap; border-bottom:1px solid var(--line); }
   nav.tabs button { border-radius:6px 6px 0 0; border-bottom:none; color:var(--muted); }
   nav.tabs button.active { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
-  .toolbar { display:flex; gap:10px; padding:12px 20px; align-items:center; flex-wrap:wrap; }
+  .toolbar { display:flex; gap:12px; padding:12px 20px; align-items:center; flex-wrap:wrap; }
   .toolbar label { color:var(--muted); font-size:12px; }
+  .seg { display:inline-flex; }
+  .seg button { border-radius:0; }
+  .seg button:first-child { border-radius:6px 0 0 6px; }
+  .seg button:last-child { border-radius:0 6px 6px 0; }
   main { padding:0 20px 40px; }
-  table { border-collapse:collapse; width:100%; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  table { border-collapse:collapse; width:100%; background:var(--panel); border:1px solid var(--line); }
   th, td { padding:7px 10px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { background:var(--panel2); font-size:12px; color:var(--muted); cursor:pointer; user-select:none; position:sticky; top:0; }
+  th { background:var(--panel2); font-size:12px; color:var(--muted); cursor:pointer; user-select:none; }
   th.sorted::after { content:" \25BE"; color:var(--accent); }
   th.sorted.asc::after { content:" \25B4"; }
+  th.off, td.off { opacity:.4; }
   tbody tr { cursor:pointer; }
   tbody tr:hover { background:var(--panel2); }
   td.num, th.num { text-align:center; }
   .grade { font-weight:700; font-size:15px; }
   .pill { padding:2px 8px; border-radius:10px; font-size:11px; background:var(--panel2); border:1px solid var(--line); }
-  .cell { display:inline-block; min-width:30px; padding:1px 6px; border-radius:4px; text-align:center; }
+  .cell { display:inline-block; min-width:34px; padding:1px 6px; border-radius:4px; text-align:center; }
   .empty { padding:40px; text-align:center; color:var(--muted); }
   .scroll { overflow-x:auto; }
   .hint { color:var(--muted); font-size:12px; }
+  .warn { color:var(--warn); font-size:12px; }
   .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:flex-start; justify-content:center; padding:30px 12px; overflow:auto; z-index:10; }
-  .modal { background:var(--panel); border:1px solid var(--line); border-radius:10px; width:100%; max-width:760px; padding:20px; }
+  .modal { background:var(--panel); border:1px solid var(--line); border-radius:10px; width:100%; max-width:800px; padding:20px; }
   .modal h2 { margin:0 0 14px; font-size:16px; }
+  .modal h3 { margin:18px 0 8px; font-size:14px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
   .field label { display:block; font-size:11px; color:var(--muted); margin-bottom:3px; text-transform:uppercase; letter-spacing:.5px; }
   .field input, .field select, .field textarea { width:100%; }
-  .crit-row { display:grid; grid-template-columns:170px 1fr 56px 40px; gap:10px; align-items:center; padding:5px 0; border-bottom:1px solid var(--line); }
-  .crit-row input[type=range] { width:100%; }
-  .crit-row .w { color:var(--muted); font-size:11px; }
-  .live { display:flex; align-items:baseline; gap:12px; padding:10px 0; }
+  .row { display:grid; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .stat-row { grid-template-columns:190px 1fr 60px; }
+  .stat-row .inputs { display:flex; gap:8px; flex-wrap:wrap; }
+  .stat-row .inputs input { width:120px; }
+  .film-row { grid-template-columns:190px 1fr 60px 36px; }
+  .film-row input[type=range] { width:100%; }
+  .live { display:flex; align-items:baseline; gap:12px; padding:6px 0 12px; flex-wrap:wrap; }
   .live .big { font-size:30px; font-weight:800; }
+  .mtabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+  .mtabs button { border-radius:6px 6px 0 0; border-bottom:none; color:var(--muted); }
+  .mtabs button.active { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:600; }
   .actions { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
   .actions .left { margin-right:auto; }
-  .ce-row { display:grid; grid-template-columns:1fr 90px 36px; gap:8px; margin-bottom:6px; }
+  .ce-row { display:grid; grid-template-columns:1fr 140px 80px 36px; gap:8px; margin-bottom:6px; align-items:center; }
+  .cf-row { display:grid; grid-template-columns:1fr 80px 36px; gap:8px; margin-bottom:6px; }
   .tiers { display:flex; gap:10px; flex-wrap:wrap; }
   .tiers .field { width:120px; }
 </style>
@@ -65,7 +80,7 @@
   <span class="hint" id="count"></span>
   <span class="spacer"></span>
   <button id="btnAdd" class="primary">+ Add player</button>
-  <button id="btnCrit">Criteria and tiers</button>
+  <button id="btnCfg">Position settings</button>
   <button id="btnCsv">Export CSV</button>
   <button id="btnExport">Backup (JSON)</button>
   <button id="btnImport">Restore</button>
@@ -73,10 +88,11 @@
 </header>
 <nav class="tabs" id="tabs"></nav>
 <div class="toolbar">
+  <span class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></span>
+  <label id="filmToggleWrap"><input type="checkbox" id="fFilm"> Include film grade in overall grade</label>
   <label>Class <select id="fClass"></select></label>
   <label>Search <input id="fSearch" placeholder="Name or school"></label>
-  <label><input type="checkbox" id="fIncomplete"> Only incomplete grades</label>
-  <span class="hint">Data is saved in this browser. Use Backup (JSON) regularly.</span>
+  <span id="popNote"></span>
 </div>
 <main><div class="scroll" id="board"></div></main>
 <div id="modalRoot"></div>
@@ -85,9 +101,10 @@
 "use strict";
 const POSITIONS = ["QB","RB","WR","TE","OT","IOL","EDGE","DT","LB","CB","S"];
 const STORE = "nflScoutingV1";
+const CURVE_SD = 50 / 3;   // 1 standard deviation = 16.7 points, so +/-3 SD spans 0 to 100
 
-const DEFAULT_CRITERIA = {
-  QB:  ["Arm Talent","Accuracy","Processing","Pocket Presence","Mobility","Decision Making","Leadership/Toughness"],
+// Placeholder film categories for positions not yet built out
+const PLACEHOLDER_FILM = {
   RB:  ["Vision","Burst","Contact Balance","Receiving","Pass Protection","Ball Security","Long Speed"],
   WR:  ["Release","Route Running","Hands","Contested Catch","YAC","Speed","Blocking"],
   TE:  ["Receiving","Route Running","In-line Blocking","Athleticism","YAC","Hands"],
@@ -107,56 +124,156 @@ const DEFAULT_TIERS = [
 const uid = () => Math.random().toString(36).slice(2,10);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => new Date().toISOString().slice(0,10);
+const num = v => (v === "" || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const curve = z => clamp(50 + z * CURVE_SD, 0, 100);
+const fmt = v => v === null || v === undefined ? "" : String(Math.round(v * 1000) / 1000);
 
+function metric(id, name, dir, inputs) { return {id, name, dir, weight:1, inputs: inputs || [{id, name}]}; }
+function cat(id, name, pts) { return {id, name, pts}; }
+
+function qbConfig() {
+  return {
+    population: "drafted",
+    metrics: [
+      metric("epa",  "EPA/play", 1),
+      metric("p2s",  "Pressure-to-sack %", -1),
+      metric("ypa",  "Y/A", 1),
+      metric("aypa", "AY/A", 1),
+      metric("adot", "aDOT", 1),
+      metric("offt", "Off-target %", -1),
+      metric("rush", "Rushing ability", 1, [{id:"rush", name:"Rush yds/game"}]),
+      metric("size", "Size", 1, [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}])
+    ],
+    film: { include:true, weight:1, categories: [
+      cat("accS","Accuracy: short",10), cat("accM","Accuracy: middle",10), cat("accD","Accuracy: deep",10),
+      cat("arm","Arm talent",15), cat("proc","Processing",15), cat("pocket","Pocket presence",15),
+      cat("clutch","Clutch",9), cat("it","It factor",8), cat("lead","Leadership",8)
+    ]}
+  };
+}
+function placeholderConfig(pos) {
+  return { population:"drafted", metrics:[], film:{ include:true, weight:1,
+    categories: PLACEHOLDER_FILM[pos].map(n => cat(uid(), n, 10)) } };
+}
 function defaultState() {
-  const criteria = {};
-  for (const p of POSITIONS) criteria[p] = DEFAULT_CRITERIA[p].map(n => ({id:uid(), name:n, weight:1}));
-  return { criteria, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  const config = {};
+  for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
+  return { version:2, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+}
+// v1 stored 0-10 criteria per position; carry them over as film categories (QB gets the new model)
+function migrate(s) {
+  if (s.version === 2) return s;
+  const out = defaultState();
+  out.tiers = s.tiers || out.tiers;
+  for (const p of POSITIONS) if (p !== "QB" && s.criteria?.[p])
+    out.config[p].film.categories = s.criteria[p].map(c => cat(c.id, c.name, (c.weight || 1) * 10));
+  out.players = (s.players || []).map(pl => ({...pl, stats:{}, film: pl.pos === "QB" ? {} : (pl.scores || {}), scores:undefined}));
+  return out;
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.criteria && s.players) return s; } catch(e) {}
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && (s.config || s.criteria)) return migrate(s); } catch(e) {}
   return defaultState();
 }
 let state = load();
 const save = () => localStorage.setItem(STORE, JSON.stringify(state));
 
-let ui = { pos:"QB", year:"all", search:"", incomplete:false, sort:{key:"grade", dir:-1} };
+let ui = { pos:"QB", view:"stats", year:"all", search:"", sort:{key:"grade", dir:-1} };
 
-// ---------- grading ----------
-function gradeOf(player) {
-  const crits = state.criteria[player.pos] || [];
-  let sum = 0, wsum = 0, scored = 0;
-  for (const c of crits) {
-    const v = player.scores?.[c.id];
-    if (v === null || v === undefined || v === "") continue;
-    sum += Number(v) * c.weight; wsum += c.weight; scored++;
+// ---------- grading engine ----------
+function meanSd(values) {
+  const v = values.filter(x => x !== null && Number.isFinite(x));
+  if (v.length < 2) return null;
+  const mean = v.reduce((a,b) => a+b, 0) / v.length;
+  const sd = Math.sqrt(v.reduce((a,b) => a + (b-mean)**2, 0) / (v.length - 1));
+  return sd > 0 ? {mean, sd, n:v.length} : null;
+}
+// Film grade: each category scored 0-10, worth its points; scaled to 0-100 over the categories scored
+function filmOf(p, cfg) {
+  let s = 0, t = 0, n = 0;
+  for (const c of cfg.film.categories) {
+    const v = num(p.film?.[c.id]);
+    if (v === null) continue;
+    s += (v / 10) * c.pts; t += c.pts; n++;
   }
-  return { grade: wsum ? (sum / wsum) * 10 : null, scored, total: crits.length };
+  return { raw: t ? (s / t) * 100 : null, n, total: cfg.film.categories.length };
+}
+function isDrafted(p) { return num(p.pick) !== null; }
+
+// Grades every player at a position against the population (drafted players by default)
+function computePos(pos, players) {
+  const cfg = state.config[pos];
+  const list = players.filter(p => p.pos === pos);
+  const inPop = p => cfg.population === "all" || isDrafted(p);
+  const pop = list.filter(inPop);
+  const inputStats = {};
+  for (const m of cfg.metrics) for (const inp of m.inputs)
+    inputStats[inp.id] = meanSd(pop.map(p => num(p.stats?.[inp.id])));
+  const filmStats = meanSd(pop.map(p => filmOf(p, cfg).raw));
+  const useFilm = cfg.film.include && cfg.film.weight > 0 && cfg.film.categories.length > 0;
+
+  const res = new Map();
+  for (const p of list) {
+    const mz = {};
+    let s = 0, w = 0, used = 0, total = 0;
+    for (const m of cfg.metrics) {
+      const zs = [];
+      for (const inp of m.inputs) {
+        const x = num(p.stats?.[inp.id]), st = inputStats[inp.id];
+        if (x !== null && st) zs.push((x - st.mean) / st.sd);
+      }
+      const z = zs.length ? m.dir * zs.reduce((a,b) => a+b, 0) / zs.length : null;
+      mz[m.id] = z;
+      if (m.weight > 0) { total++; if (z !== null) { s += m.weight * z; w += m.weight; used++; } }
+    }
+    const film = filmOf(p, cfg);
+    const fz = film.raw !== null && filmStats ? (film.raw - filmStats.mean) / filmStats.sd : null;
+    if (useFilm) { total++; if (fz !== null) { s += cfg.film.weight * fz; w += cfg.film.weight; used++; } }
+    res.set(p.id, { mz, film, fz, wz: w ? s / w : null, used, total, inPop: inPop(p) });
+  }
+  // Re-curve the weighted composite so overall grades sit on the same bell curve
+  const comp = meanSd(pop.map(p => res.get(p.id).wz));
+  for (const r of res.values()) r.grade = (r.wz !== null && comp) ? curve((r.wz - comp.mean) / comp.sd) : null;
+  return { res, popN: pop.length, cfg };
+}
+function computeAll() {
+  const out = {};
+  for (const p of POSITIONS) out[p] = computePos(p, state.players);
+  return out;
 }
 function tierOf(g) {
-  if (g === null) return "";
+  if (g === null || g === undefined) return "";
   const t = [...state.tiers].sort((a,b) => b.min - a.min).find(t => g >= t.min);
   return t ? t.label : "";
 }
-function scoreColor(v) {
-  if (v === null || v === undefined || v === "") return "transparent";
-  const h = Math.round((Number(v) / 10) * 120); // 0 red to 120 green
-  return `hsla(${h},60%,38%,.75)`;
-}
+const color100 = v => v === null || v === undefined ? "transparent" : `hsla(${Math.round(v * 1.2)},60%,38%,.75)`;
+const color10 = v => v === null || v === undefined ? "transparent" : `hsla(${Math.round(v * 12)},60%,38%,.75)`;
 
-// ---------- rendering ----------
+// ---------- board ----------
 function renderTabs() {
-  const tabs = ["ALL", ...POSITIONS];
-  document.getElementById("tabs").innerHTML = tabs.map(p =>
+  document.getElementById("tabs").innerHTML = ["ALL", ...POSITIONS].map(p =>
     `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}</button>`).join("");
-  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { ui.pos = b.dataset.pos; renderAll(); });
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { ui.pos = b.dataset.pos; ui.sort = {key:"grade", dir:-1}; renderAll(); });
 }
-function renderFilters() {
+function renderToolbar(results) {
+  const all = ui.pos === "ALL";
+  document.getElementById("viewSeg").style.display = all ? "none" : "";
+  document.getElementById("filmToggleWrap").style.display = all ? "none" : "";
+  document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === ui.view));
+  if (!all) document.getElementById("fFilm").checked = state.config[ui.pos].film.include;
+
   const years = [...new Set(state.players.map(p => p.year).filter(Boolean))].sort((a,b) => b - a);
   const sel = document.getElementById("fClass");
   sel.innerHTML = `<option value="all">All years</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
-  sel.value = years.includes(Number(ui.year)) ? ui.year : "all";
+  sel.value = years.map(String).includes(String(ui.year)) ? ui.year : "all";
   ui.year = sel.value;
+
+  const note = document.getElementById("popNote");
+  if (all) { note.innerHTML = `<span class="hint">Grades are relative to each position's own curve.</span>`; return; }
+  const n = results[ui.pos].popN, who = state.config[ui.pos].population === "all" ? `${ui.pos}s` : `drafted ${ui.pos}s`;
+  note.innerHTML = n < 2 ? `<span class="warn">Curve population: ${n} ${who}. Need at least 2 to grade; 20+ for a stable curve.</span>`
+    : n < 20 ? `<span class="warn">Curve population: ${n} ${who}. Grades will move a lot until you have 20+.</span>`
+    : `<span class="hint">Curve population: ${n} ${who}.</span>`;
 }
 function visiblePlayers() {
   const q = ui.search.trim().toLowerCase();
@@ -164,57 +281,80 @@ function visiblePlayers() {
     if (ui.pos !== "ALL" && p.pos !== ui.pos) return false;
     if (ui.year !== "all" && String(p.year) !== String(ui.year)) return false;
     if (q && !(p.name.toLowerCase().includes(q) || (p.school||"").toLowerCase().includes(q))) return false;
-    if (ui.incomplete) { const g = gradeOf(p); if (g.scored === g.total && g.total > 0) return false; }
     return true;
   });
 }
-function renderBoard() {
-  const list = visiblePlayers().map(p => ({p, g:gradeOf(p)}));
-  const crits = ui.pos === "ALL" ? [] : state.criteria[ui.pos];
-  const keyVal = (row, key) => {
-    if (key === "grade") return row.g.grade ?? -1;
-    if (key === "name") return row.p.name.toLowerCase();
-    if (key === "pos") return row.p.pos;
-    if (key === "school") return (row.p.school||"").toLowerCase();
-    if (key === "year") return row.p.year || 0;
-    if (key === "pick") return row.p.pick ? Number(row.p.pick) : 9999;
-    if (key.startsWith("c:")) return row.p.scores?.[key.slice(2)] ?? -1;
+function renderBoard(results) {
+  const all = ui.pos === "ALL", film = !all && ui.view === "film";
+  const cfg = all ? null : state.config[ui.pos];
+  const rows = visiblePlayers().map(p => ({p, r: results[p.pos].res.get(p.id)}));
+
+  const val = (row, key) => {
+    const {p, r} = row;
+    switch (key) {
+      case "grade": return r.grade ?? -1;
+      case "film": return r.film.raw ?? -1;
+      case "name": return p.name.toLowerCase();
+      case "pos": return p.pos;
+      case "school": return (p.school||"").toLowerCase();
+      case "year": return p.year || 0;
+      case "pick": return num(p.pick) ?? 9999;
+    }
+    if (key.startsWith("m:")) { const z = r.mz[key.slice(2)]; return z === null || z === undefined ? -99 : z; }
+    if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]) ?? -1;
     return 0;
   };
   const {key, dir} = ui.sort;
-  list.sort((a,b) => { const x = keyVal(a,key), y = keyVal(b,key); return (x>y?1:x<y?-1:0) * dir; });
+  rows.sort((a,b) => { const x = val(a,key), y = val(b,key); return (x>y?1:x<y?-1:0) * dir; });
 
+  document.getElementById("count").textContent = `${state.players.length} players total, ${rows.length} shown`;
   const el = document.getElementById("board");
-  document.getElementById("count").textContent = `${state.players.length} players total, ${list.length} shown`;
-  if (!list.length) { el.innerHTML = `<div class="empty">No players here yet. Click "+ Add player" to start.</div>`; return; }
+  if (!rows.length) { el.innerHTML = `<div class="empty">No players here yet. Click "+ Add player" to start.</div>`; return; }
 
-  const th = (k, label, cls="") => `<th data-k="${esc(k)}" class="${cls} ${ui.sort.key===k?"sorted "+(ui.sort.dir===1?"asc":""):""}">${esc(label)}</th>`;
-  let html = `<table><thead><tr><th>#</th>${th("name","Player")}${ui.pos==="ALL"?th("pos","Pos"):""}${th("school","School")}${th("year","Class","num")}${th("grade","Grade","num")}<th>Tier</th>`;
-  for (const c of crits) html += th("c:"+c.id, c.name, "num");
-  html += `${th("pick","Draft pick","num")}<th>Result</th></tr></thead><tbody>`;
-  list.forEach((r, i) => {
-    const {p, g} = r;
-    html += `<tr data-id="${p.id}"><td class="hint">${i+1}</td><td><b>${esc(p.name)}</b></td>${ui.pos==="ALL"?`<td>${esc(p.pos)}</td>`:""}<td>${esc(p.school)}</td><td class="num">${esc(p.year)}</td>`;
-    html += `<td class="num grade">${g.grade===null?"-":g.grade.toFixed(1)}${g.scored<g.total&&g.scored>0?`<span class="hint" title="Only ${g.scored} of ${g.total} criteria scored"> *</span>`:""}</td>`;
-    html += `<td><span class="pill">${esc(tierOf(g.grade))}</span></td>`;
-    for (const c of crits) {
-      const v = p.scores?.[c.id];
-      html += `<td class="num"><span class="cell" style="background:${scoreColor(v)}">${v===null||v===undefined||v===""?"":Number(v)}</span></td>`;
+  const th = (k, label, cls="", title="") => `<th data-k="${esc(k)}" title="${esc(title)}" class="${cls} ${key===k?"sorted "+(dir===1?"asc":""):""}">${esc(label)}</th>`;
+  let h = `<table><thead><tr><th>#</th>${th("name","Player")}${all?th("pos","Pos"):""}${th("school","School")}${th("year","Class","num")}`;
+  if (film) {
+    h += th("film","Film grade","num");
+    for (const c of cfg.film.categories) h += th("f:"+c.id, c.name, "num", `${c.pts} pts`);
+  } else {
+    h += `${th("grade","Grade","num")}<th>Tier</th>`;
+    if (!all) {
+      for (const m of cfg.metrics) h += th("m:"+m.id, m.name, "num"+(m.weight>0?"":" off"), `${m.dir>0?"Higher":"Lower"} is better, weight ${m.weight}`);
+      h += th("film","Film","num"+(cfg.film.include?"":" off"), cfg.film.include ? "Raw film grade (curved in overall grade)" : "Excluded from overall grade");
     }
-    html += `<td class="num">${esc(p.pick)}</td><td>${esc(p.outcome)}</td></tr>`;
-  });
-  html += `</tbody></table>`;
-  el.innerHTML = html;
-  el.querySelectorAll("th[data-k]").forEach(h => h.onclick = () => {
-    const k = h.dataset.k;
-    ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:(k==="name"||k==="school"||k==="pick")?1:-1};
-    renderBoard();
-  });
-  el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id));
-}
-function renderAll() { renderTabs(); renderFilters(); renderBoard(); }
+  }
+  h += `${th("pick","Pick","num")}<th>Result</th></tr></thead><tbody>`;
 
-// ---------- player modal ----------
+  rows.forEach(({p, r}, i) => {
+    h += `<tr data-id="${p.id}"><td class="hint">${i+1}</td><td><b>${esc(p.name)}</b>${r.inPop?"":` <span class="hint" title="Not in curve population">(prospect)</span>`}</td>${all?`<td>${esc(p.pos)}</td>`:""}<td>${esc(p.school)}</td><td class="num">${esc(p.year)}</td>`;
+    if (film) {
+      h += `<td class="num grade">${r.film.raw===null?"-":r.film.raw.toFixed(1)}</td>`;
+      for (const c of cfg.film.categories) { const v = num(p.film?.[c.id]); h += `<td class="num"><span class="cell" style="background:${color10(v)}">${v===null?"":v}</span></td>`; }
+    } else {
+      const partial = r.grade !== null && r.used < r.total;
+      h += `<td class="num grade">${r.grade===null?"-":r.grade.toFixed(1)}${partial?`<span class="hint" title="Graded on ${r.used} of ${r.total} components"> *</span>`:""}</td><td><span class="pill">${esc(tierOf(r.grade))}</span></td>`;
+      if (!all) {
+        for (const m of cfg.metrics) {
+          const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
+          const raw = m.inputs.map(inp => `${inp.name}: ${fmt(num(p.stats?.[inp.id])) || "-"}`).join(", ");
+          h += `<td class="num${m.weight>0?"":" off"}" title="${esc(raw)}"><span class="cell" style="background:${color100(s)}">${s===null?"":Math.round(s)}</span></td>`;
+        }
+        h += `<td class="num${cfg.film.include?"":" off"}">${r.film.raw===null?"":r.film.raw.toFixed(1)}</td>`;
+      }
+    }
+    h += `<td class="num">${esc(p.pick)}</td><td>${esc(p.outcome)}</td></tr>`;
+  });
+  el.innerHTML = h + `</tbody></table>`;
+  el.querySelectorAll("th[data-k]").forEach(t => t.onclick = () => {
+    const k = t.dataset.k;
+    ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:["name","school","pick","pos"].includes(k) ? 1 : -1};
+    renderBoard(computeAll());
+  });
+  el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id, film ? "film" : "stats"));
+}
+function renderAll() { const r = computeAll(); renderTabs(); renderToolbar(r); renderBoard(r); }
+
+// ---------- modals ----------
 function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
 function openModal(html) {
   const root = document.getElementById("modalRoot");
@@ -223,13 +363,14 @@ function openModal(html) {
   return root;
 }
 
-function openPlayer(id) {
+function openPlayer(id, tab = "stats") {
   const existing = state.players.find(p => p.id === id);
   const draft = existing ? structuredClone(existing) : {
-    id: uid(), name:"", pos: ui.pos==="ALL" ? "QB" : ui.pos, school:"",
-    year: ui.year!=="all" ? Number(ui.year) : new Date().getFullYear(),
-    evalDate: today(), scores:{}, notes:"", pick:"", outcome:""
+    id: uid(), name:"", pos: ui.pos === "ALL" ? "QB" : ui.pos, school:"",
+    year: ui.year !== "all" ? Number(ui.year) : new Date().getFullYear(),
+    evalDate: today(), stats:{}, film:{}, notes:"", pick:"", outcome:""
   };
+  draft.stats ||= {}; draft.film ||= {};
   const root = openModal(`
     <h2>${existing ? "Edit player" : "Add player"}</h2>
     <div class="grid">
@@ -238,48 +379,88 @@ function openPlayer(id) {
       <div class="field"><label>School</label><input id="pSchool" value="${esc(draft.school)}"></div>
       <div class="field"><label>Draft class (year)</label><input id="pYear" type="number" min="1936" max="2100" value="${esc(draft.year)}"></div>
       <div class="field"><label>Evaluated on</label><input id="pEval" type="date" value="${esc(draft.evalDate)}"></div>
-      <div class="field"><label>Actual draft pick (optional)</label><input id="pPick" type="number" min="1" value="${esc(draft.pick)}" placeholder="overall #"></div>
+      <div class="field"><label>Draft pick (overall)</label><input id="pPick" type="number" min="1" value="${esc(draft.pick)}" placeholder="blank = prospect"></div>
     </div>
     <div class="live"><span class="big" id="liveGrade">-</span><span class="pill" id="liveTier"></span><span class="hint" id="liveNote"></span></div>
-    <div id="critBox"></div>
-    <div class="grid" style="margin-top:14px">
-      <div class="field" style="grid-column:1/-1"><label>Result / career outcome (optional, useful for backdated players)</label><input id="pOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, bust, starter"></div>
-      <div class="field" style="grid-column:1/-1"><label>Notes</label><textarea id="pNotes" rows="4">${esc(draft.notes)}</textarea></div>
+    <div class="mtabs"><button data-t="stats">Stats</button><button data-t="film">Film</button><button data-t="info">Notes and result</button></div>
+    <div id="tabStats"></div>
+    <div id="tabFilm"></div>
+    <div id="tabInfo">
+      <div class="grid" style="margin-top:6px">
+        <div class="field" style="grid-column:1/-1"><label>Result / career outcome</label><input id="pOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, bust, starter"></div>
+        <div class="field" style="grid-column:1/-1"><label>Notes</label><textarea id="pNotes" rows="5">${esc(draft.notes)}</textarea></div>
+      </div>
     </div>
     <div class="actions">
       ${existing ? `<button class="danger left" id="pDelete">Delete</button>` : ""}
       <button id="pCancel">Cancel</button><button class="primary" id="pSave">Save</button>
     </div>`);
-
   const $ = s => root.querySelector(s);
-  function drawCrit() {
-    const crits = state.criteria[draft.pos];
-    $("#critBox").innerHTML = crits.map(c => {
-      const v = draft.scores[c.id];
-      const has = v !== null && v !== undefined && v !== "";
-      return `<div class="crit-row" data-c="${c.id}">
-        <div>${esc(c.name)} <span class="w">x${c.weight}</span></div>
-        <input type="range" min="0" max="10" step="0.5" value="${has?v:5}">
-        <input type="number" min="0" max="10" step="0.5" value="${has?v:""}" placeholder="-">
-        <button title="Clear score">x</button></div>`;
-    }).join("") || `<div class="hint">No criteria for this position. Add some under "Criteria and tiers".</div>`;
-    $("#critBox").querySelectorAll(".crit-row").forEach(row => {
-      const [rng, num] = row.querySelectorAll("input"), clr = row.querySelector("button"), cid = row.dataset.c;
-      const set = v => { if (v === "" || isNaN(v)) delete draft.scores[cid]; else draft.scores[cid] = Math.max(0, Math.min(10, Number(v))); live(); };
-      rng.oninput = () => { num.value = rng.value; set(rng.value); };
-      num.oninput = () => { if (num.value !== "") rng.value = num.value; set(num.value); };
-      clr.onclick = () => { num.value = ""; set(""); };
+
+  function showTab(t) {
+    tab = t;
+    root.querySelectorAll(".mtabs button").forEach(b => b.classList.toggle("active", b.dataset.t === t));
+    $("#tabStats").style.display = t === "stats" ? "" : "none";
+    $("#tabFilm").style.display = t === "film" ? "" : "none";
+    $("#tabInfo").style.display = t === "info" ? "" : "none";
+  }
+  root.querySelectorAll(".mtabs button").forEach(b => b.onclick = () => showTab(b.dataset.t));
+
+  function drawStats() {
+    const cfg = state.config[draft.pos];
+    $("#tabStats").innerHTML = cfg.metrics.length ? cfg.metrics.map(m => `
+      <div class="row stat-row" data-m="${m.id}">
+        <div>${esc(m.name)}<div class="hint">${m.dir>0?"Higher":"Lower"} is better${m.weight>0?`, weight ${m.weight}`:", not counted"}</div></div>
+        <div class="inputs">${m.inputs.map(inp => {
+          const box = `<input type="number" step="any" data-i="${inp.id}" placeholder="${esc(inp.name)}" title="${esc(inp.name)}" value="${esc(draft.stats[inp.id] ?? "")}">`;
+          return m.inputs.length > 1 ? `<label class="hint">${esc(inp.name)}<br>${box}</label>` : box;
+        }).join("")}</div>
+        <div class="num"><span class="cell" data-score="${m.id}"></span></div>
+      </div>`).join("") + `<p class="hint">Raw stat values. The colored number is the 0 to 100 score on the curve (50 = average drafted ${draft.pos}).</p>`
+      : `<p class="hint">No stats defined for ${draft.pos} yet. Add them in Position settings.</p>`;
+    $("#tabStats").querySelectorAll("input[data-i]").forEach(inp => inp.oninput = () => {
+      if (inp.value === "") delete draft.stats[inp.dataset.i]; else draft.stats[inp.dataset.i] = Number(inp.value);
+      live();
     });
-    live();
+  }
+  function drawFilm() {
+    const cfg = state.config[draft.pos];
+    const totalPts = cfg.film.categories.reduce((a,c) => a + c.pts, 0);
+    $("#tabFilm").innerHTML = `<p class="hint">Score each category 0 to 10. Points show how much each is worth toward the 0 to 100 film grade (total ${totalPts}).</p>` +
+      cfg.film.categories.map(c => {
+        const v = num(draft.film[c.id]);
+        return `<div class="row film-row" data-c="${c.id}">
+          <div>${esc(c.name)} <span class="hint">${c.pts} pts</span></div>
+          <input type="range" min="0" max="10" step="0.5" value="${v ?? 5}">
+          <input type="number" min="0" max="10" step="0.5" value="${v ?? ""}" placeholder="-">
+          <button title="Clear">x</button></div>`;
+      }).join("") + `<div class="live"><span class="hint">Film grade:</span><b id="liveFilm">-</b></div>`;
+    $("#tabFilm").querySelectorAll(".film-row").forEach(row => {
+      const [rng, nb] = row.querySelectorAll("input"), cid = row.dataset.c;
+      const set = v => { if (v === "" || isNaN(v)) delete draft.film[cid]; else draft.film[cid] = clamp(Number(v), 0, 10); live(); };
+      rng.oninput = () => { nb.value = rng.value; set(rng.value); };
+      nb.oninput = () => { if (nb.value !== "") rng.value = nb.value; set(nb.value); };
+      row.querySelector("button").onclick = () => { nb.value = ""; set(""); };
+    });
   }
   function live() {
-    const g = gradeOf(draft);
-    $("#liveGrade").textContent = g.grade === null ? "-" : g.grade.toFixed(1);
-    $("#liveTier").textContent = tierOf(g.grade);
-    $("#liveNote").textContent = g.total ? `${g.scored} of ${g.total} criteria scored` : "";
+    draft.pick = $("#pPick").value;
+    const players = state.players.filter(p => p.id !== draft.id).concat([draft]);
+    const out = computePos(draft.pos, players), r = out.res.get(draft.id);
+    $("#liveGrade").textContent = r.grade === null ? "-" : r.grade.toFixed(1);
+    $("#liveTier").textContent = tierOf(r.grade);
+    $("#liveNote").textContent = out.popN < 2 ? `Not enough drafted ${draft.pos}s to build a curve yet (${out.popN}).`
+      : `${r.used} of ${r.total} components graded. Film ${out.cfg.film.include ? "included" : "excluded"}.`;
+    root.querySelectorAll("[data-score]").forEach(el => {
+      const z = r.mz[el.dataset.score], s = z === null || z === undefined ? null : curve(z);
+      el.textContent = s === null ? "-" : Math.round(s); el.style.background = color100(s);
+    });
+    const lf = $("#liveFilm"); if (lf) lf.textContent = r.film.raw === null ? "-" : r.film.raw.toFixed(1);
   }
-  $("#pPos").onchange = e => { draft.pos = e.target.value; drawCrit(); };
-  drawCrit();
+  $("#pPos").onchange = e => { draft.pos = e.target.value; drawStats(); drawFilm(); live(); };
+  $("#pPick").oninput = live;
+  drawStats(); drawFilm(); showTab(tab); live();
+
   $("#pCancel").onclick = closeModal;
   if (existing) $("#pDelete").onclick = () => {
     if (confirm(`Delete ${existing.name}?`)) { state.players = state.players.filter(p => p.id !== id); save(); closeModal(); renderAll(); }
@@ -293,7 +474,7 @@ function openPlayer(id) {
     draft.pick = $("#pPick").value;
     draft.outcome = $("#pOutcome").value.trim();
     draft.notes = $("#pNotes").value;
-    const i = state.players.findIndex(p => p.id === id);
+    const i = state.players.findIndex(p => p.id === draft.id);
     if (i >= 0) state.players[i] = draft; else state.players.push(draft);
     save(); closeModal();
     if (ui.pos !== "ALL") ui.pos = draft.pos;
@@ -301,48 +482,90 @@ function openPlayer(id) {
   };
 }
 
-// ---------- criteria and tiers editor ----------
-function openCriteria() {
-  const work = { criteria: structuredClone(state.criteria), tiers: structuredClone(state.tiers) };
+function openSettings() {
+  const work = { config: structuredClone(state.config), tiers: structuredClone(state.tiers) };
   let pos = ui.pos === "ALL" ? "QB" : ui.pos;
   const root = openModal(`
-    <h2>Criteria and tiers</h2>
-    <p class="hint">Each criterion is scored 0 to 10. Weight sets how much it counts toward the 0 to 100 grade (a weight of 2 counts double). Editing a criterion changes the grade of every player at that position, including past ones. Removing a criterion deletes its scores.</p>
-    <div class="field" style="max-width:200px;margin-bottom:10px"><label>Position</label><select id="cPos">${POSITIONS.map(p=>`<option>${p}</option>`).join("")}</select></div>
-    <div id="cList"></div>
-    <button id="cAdd">+ Add criterion</button>
-    <h2 style="margin-top:22px">Tier cutoffs (minimum grade)</h2>
+    <h2>Position settings</h2>
+    <div class="field" style="max-width:200px;margin-bottom:6px"><label>Position</label><select id="sPos">${POSITIONS.map(p=>`<option>${p}</option>`).join("")}</select></div>
+    <div id="sBody"></div>
+    <h3>Tier cutoffs (minimum overall grade)</h3>
+    <p class="hint">On this curve, 50 is average, 66.7 is 1 SD above (top ~16%), 83.3 is 2 SD above (top ~2%).</p>
     <div class="tiers" id="tierList"></div>
-    <div class="actions"><button id="cCancel">Cancel</button><button class="primary" id="cSave">Save</button></div>`);
+    <div class="actions"><button id="sCancel">Cancel</button><button class="primary" id="sSave">Save</button></div>`);
   const $ = s => root.querySelector(s);
-  $("#cPos").value = pos;
+  $("#sPos").value = pos;
+
   function draw() {
-    $("#cList").innerHTML = work.criteria[pos].map((c, i) => `
+    const cfg = work.config[pos];
+    const totalPts = cfg.film.categories.reduce((a,c) => a + c.pts, 0);
+    $("#sBody").innerHTML = `
+      <div class="field" style="max-width:320px"><label>Curve population</label>
+        <select id="sPop"><option value="drafted">Drafted ${pos}s only (have a pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
+      <h3>Stats in the overall grade</h3>
+      <p class="hint">Each stat becomes a z-score against the population. Weight sets its share of the overall grade (0 = shown but not counted).</p>
+      <div id="mList"></div><button id="mAdd">+ Add stat</button>
+      <h3>Film grade</h3>
+      <div class="grid">
+        <div class="field"><label>Include in overall grade</label><select id="fInc"><option value="1">Yes</option><option value="0">No</option></select></div>
+        <div class="field"><label>Weight in overall grade</label><input id="fW" type="number" min="0" step="0.5" value="${cfg.film.weight}"></div>
+      </div>
+      <p class="hint">Category points (total <b id="ptsTotal">${totalPts}</b>; the film grade is rescaled to 0 to 100 either way).</p>
+      <div id="cList"></div><button id="cAdd">+ Add film category</button>`;
+    $("#sPop").value = cfg.population;
+    $("#sPop").onchange = e => cfg.population = e.target.value;
+    $("#fInc").value = cfg.film.include ? "1" : "0";
+    $("#fInc").onchange = e => cfg.film.include = e.target.value === "1";
+    $("#fW").oninput = e => cfg.film.weight = Math.max(0, Number(e.target.value) || 0);
+
+    $("#mList").innerHTML = cfg.metrics.map((m, i) => `
       <div class="ce-row" data-i="${i}">
-        <input class="n" value="${esc(c.name)}"><input class="w" type="number" min="0" step="0.5" value="${c.weight}" title="Weight"><button title="Remove">x</button>
-      </div>`).join("");
-    $("#cList").querySelectorAll(".ce-row").forEach(row => {
-      const i = Number(row.dataset.i);
-      row.querySelector(".n").oninput = e => work.criteria[pos][i].name = e.target.value;
-      row.querySelector(".w").oninput = e => work.criteria[pos][i].weight = Math.max(0, Number(e.target.value) || 0);
-      row.querySelector("button").onclick = () => { work.criteria[pos].splice(i, 1); draw(); };
+        <div><input class="n" value="${esc(m.name)}" style="width:100%">${m.inputs.length>1?`<div class="hint">Inputs: ${m.inputs.map(x=>esc(x.name)).join(", ")} (averaged)</div>`:""}</div>
+        <select class="d"><option value="1">Higher is better</option><option value="-1">Lower is better</option></select>
+        <input class="w" type="number" min="0" step="0.5" value="${m.weight}" title="Weight">
+        <button title="Remove">x</button>
+      </div>`).join("") || `<p class="hint">No stats yet.</p>`;
+    $("#mList").querySelectorAll(".ce-row").forEach(row => {
+      const m = cfg.metrics[Number(row.dataset.i)];
+      row.querySelector(".d").value = String(m.dir);
+      row.querySelector(".n").oninput = e => { m.name = e.target.value; if (m.inputs.length === 1) m.inputs[0].name = e.target.value; };
+      row.querySelector(".d").onchange = e => m.dir = Number(e.target.value);
+      row.querySelector(".w").oninput = e => m.weight = Math.max(0, Number(e.target.value) || 0);
+      row.querySelector("button").onclick = () => { cfg.metrics.splice(Number(row.dataset.i), 1); draw(); };
     });
+    $("#mAdd").onclick = () => { const id = uid(); cfg.metrics.push(metric(id, "New stat", 1)); draw(); };
+
+    $("#cList").innerHTML = cfg.film.categories.map((c, i) => `
+      <div class="cf-row" data-i="${i}"><input class="n" value="${esc(c.name)}"><input class="p" type="number" min="0" step="1" value="${c.pts}" title="Points"><button title="Remove">x</button></div>`).join("");
+    $("#cList").querySelectorAll(".cf-row").forEach(row => {
+      const c = cfg.film.categories[Number(row.dataset.i)];
+      row.querySelector(".n").oninput = e => c.name = e.target.value;
+      row.querySelector(".p").oninput = e => { c.pts = Math.max(0, Number(e.target.value) || 0); $("#ptsTotal").textContent = cfg.film.categories.reduce((a,x) => a + x.pts, 0); };
+      row.querySelector("button").onclick = () => { cfg.film.categories.splice(Number(row.dataset.i), 1); draw(); };
+    });
+    $("#cAdd").onclick = () => { cfg.film.categories.push(cat(uid(), "New category", 10)); draw(); };
   }
   function drawTiers() {
     $("#tierList").innerHTML = work.tiers.map((t, i) => `
       <div class="field"><label>${esc(t.label)}</label><input type="number" min="0" max="100" data-i="${i}" value="${t.min}"></div>`).join("");
     $("#tierList").querySelectorAll("input").forEach(inp => inp.oninput = () => work.tiers[inp.dataset.i].min = Number(inp.value) || 0);
   }
-  $("#cPos").onchange = e => { pos = e.target.value; draw(); };
-  $("#cAdd").onclick = () => { work.criteria[pos].push({id:uid(), name:"New criterion", weight:1}); draw(); };
-  $("#cCancel").onclick = closeModal;
-  $("#cSave").onclick = () => {
-    for (const p of POSITIONS) work.criteria[p] = work.criteria[p].filter(c => c.name.trim());
-    state.criteria = work.criteria; state.tiers = work.tiers;
-    // drop scores for removed criteria
+  $("#sPos").onchange = e => { pos = e.target.value; draw(); };
+  $("#sCancel").onclick = closeModal;
+  $("#sSave").onclick = () => {
+    for (const p of POSITIONS) {
+      const cfg = work.config[p];
+      cfg.metrics = cfg.metrics.filter(m => m.name.trim());
+      cfg.film.categories = cfg.film.categories.filter(c => c.name.trim());
+    }
+    if (!confirm("Saving regrades every player at the affected positions, including past players. Removed stats and film categories delete their scores. Continue?")) return;
+    state.config = work.config; state.tiers = work.tiers;
     for (const pl of state.players) {
-      const ids = new Set(state.criteria[pl.pos].map(c => c.id));
-      for (const k of Object.keys(pl.scores || {})) if (!ids.has(k)) delete pl.scores[k];
+      const cfg = state.config[pl.pos];
+      const inputs = new Set(cfg.metrics.flatMap(m => m.inputs.map(x => x.id)));
+      const cats = new Set(cfg.film.categories.map(c => c.id));
+      for (const k of Object.keys(pl.stats || {})) if (!inputs.has(k)) delete pl.stats[k];
+      for (const k of Object.keys(pl.film || {})) if (!cats.has(k)) delete pl.film[k];
     }
     save(); closeModal(); renderAll();
   };
@@ -356,18 +579,19 @@ function download(name, text, type) {
   a.download = name; a.click(); URL.revokeObjectURL(a.href);
 }
 function exportCsv() {
-  const rows = [["Name","Position","School","Class","Evaluated","Grade","Tier","Scored","Pick","Outcome","Notes","Criteria scores"]];
+  const results = computeAll();
+  const rows = [["Name","Position","School","Class","Evaluated","Pick","Grade","Tier","Film grade","Stats (raw)","Film categories","Outcome","Notes"]];
   for (const p of state.players) {
-    const g = gradeOf(p);
-    const detail = (state.criteria[p.pos]||[]).map(c => `${c.name}=${p.scores?.[c.id] ?? ""}`).join("; ");
-    rows.push([p.name,p.pos,p.school,p.year,p.evalDate,g.grade===null?"":g.grade.toFixed(1),tierOf(g.grade),`${g.scored}/${g.total}`,p.pick,p.outcome,p.notes,detail]);
+    const cfg = state.config[p.pos], r = results[p.pos].res.get(p.id);
+    const stats = cfg.metrics.flatMap(m => m.inputs.map(inp => `${inp.name}=${fmt(num(p.stats?.[inp.id]))}`)).join("; ");
+    const film = cfg.film.categories.map(c => `${c.name}=${p.film?.[c.id] ?? ""}`).join("; ");
+    rows.push([p.name,p.pos,p.school,p.year,p.evalDate,p.pick,r.grade===null?"":r.grade.toFixed(1),tierOf(r.grade),r.film.raw===null?"":r.film.raw.toFixed(1),stats,film,p.outcome,p.notes]);
   }
-  const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
-  download("scouting-grades.csv", csv, "text/csv");
+  download("scouting-grades.csv", rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n"), "text/csv");
 }
 
 document.getElementById("btnAdd").onclick = () => openPlayer(null);
-document.getElementById("btnCrit").onclick = openCriteria;
+document.getElementById("btnCfg").onclick = openSettings;
 document.getElementById("btnCsv").onclick = exportCsv;
 document.getElementById("btnExport").onclick = () => download(`scouting-backup-${today()}.json`, JSON.stringify(state, null, 2), "application/json");
 document.getElementById("btnImport").onclick = () => document.getElementById("fileImport").click();
@@ -375,15 +599,16 @@ document.getElementById("fileImport").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const s = JSON.parse(await f.text());
-    if (!s.criteria || !Array.isArray(s.players)) throw new Error("bad shape");
+    if (!(s.config || s.criteria) || !Array.isArray(s.players)) throw new Error("bad shape");
     if (!confirm("Replace all current data with this backup?")) return;
-    state = s; save(); renderAll();
+    state = migrate(s); save(); renderAll();
   } catch (err) { alert("Could not read that file as a scouting backup."); }
   e.target.value = "";
 };
-document.getElementById("fClass").onchange = e => { ui.year = e.target.value; renderBoard(); };
-document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(); };
-document.getElementById("fIncomplete").onchange = e => { ui.incomplete = e.target.checked; renderBoard(); };
+document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
+document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
+document.getElementById("fClass").onchange = e => { ui.year = e.target.value; renderBoard(computeAll()); };
+document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(computeAll()); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
 renderAll();
