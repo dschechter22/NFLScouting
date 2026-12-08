@@ -290,6 +290,10 @@
     .frow { grid-template-columns:120px 1fr 60px 30px; }
     .dbody, .dhead, .dfoot { padding-left:16px; padding-right:16px; }
   }
+  .sync { font-size:12px; color:var(--bar-muted); margin-right:4px; white-space:nowrap; }
+  .sync.err { color:#ff8a80; }
+  #auth { position:fixed; inset:0; z-index:60; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .auth-card { width:100%; max-width:380px; background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--accent); border-radius:4px; padding:28px; box-shadow:var(--shadow); }
 </style>
 </head>
 <body>
@@ -297,12 +301,14 @@
   <div class="topbar-in">
     <div class="brand">Scouting<b>Board</b></div>
     <span class="spacer"></span>
+    <span class="sync" id="sync"></span>
     <button class="btn" id="btnTheme" title="Switch light / dark"></button>
     <button class="btn" id="btnCfg">Settings</button>
     <div class="menu-wrap">
       <button class="btn icon" id="btnMore" title="More">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       <div class="menu" id="menu">
+        <button id="btnAuth">Sign in</button>
         <button id="btnSample">Load sample QB data</button>
         <button id="btnPff">Import PFF CSV</button>
         <button id="btnCsv">Export CSV</button>
@@ -340,7 +346,19 @@
   <div id="glossary" style="display:none"></div>
 </main>
 <div id="layer"></div>
+<div id="auth" style="display:none">
+  <form class="auth-card" id="authForm">
+    <div class="brand" style="font-size:30px">Scouting<b>Board</b></div>
+    <p class="note" style="margin:6px 0 18px">Sign in to load your board and the PFF data.</p>
+    <div class="f"><label>Email</label><input id="aEmail" type="email" autocomplete="username" required></div>
+    <div class="f" style="margin-top:12px"><label>Password</label><input id="aPass" type="password" autocomplete="current-password" required></div>
+    <p class="note" id="aErr" style="color:var(--f0);min-height:18px"></p>
+    <button class="btn primary" id="aGo" type="submit" style="width:100%;justify-content:center">Sign in</button>
+    <button class="btn ghost" id="aLocal" type="button" style="width:100%;justify-content:center;margin-top:8px">Use without signing in (this browser only)</button>
+  </form>
+</div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 const POSITIONS = ["QB","RB","WR","TE","OT","IOL","EDGE","DT","LB","CB","S"];
@@ -382,7 +400,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function qbConfig() {
   return {
-    population: "all", minStartsForMax: 1, breakoutQbr: 50,
+    population: "all", minStartsForMax: 1, breakoutQbr: 50, minDropbacks: 100,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
@@ -476,7 +494,8 @@ function load() {
   return defaultState();
 }
 let state = load();
-const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+function save() { if (cloud) queueSync(); else localStorage.setItem(STORE, JSON.stringify(state)); }
+let cloud = false;
 let ui = { pos:"QB", view:"stats", basis:"final", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1} };
 
 // ---------- grading engine ----------
@@ -489,6 +508,8 @@ function meanSd(values) {
 }
 function inputsByScope(cfg, scope) { return cfg.metrics.filter(m => m.scope === scope).flatMap(m => m.inputs.map(i => ({...i, dir:m.dir}))); }
 function seasonsOf(p) { return [...(p.seasons||[])].sort((a,b) => (num(a.year)??0) - (num(b.year)??0)); }
+// Seasons that count for grading: PFF seasons need the minimum dropbacks (Settings); seasons entered by hand always count.
+function gradedSeasons(p, cfg) { const m = cfg.minDropbacks ?? 0; return seasonsOf(p).filter(s => num(s.pff?.dropbacks) === null || num(s.pff.dropbacks) >= m); }
 function sumStarts(list) { const xs = list.map(s => num(s.starts)).filter(x => x !== null); return xs.length ? xs.reduce((a,b) => a+b, 0) : null; }
 function isDrafted(p) { return num(p.pick) !== null; }
 const inPopFn = cfg => p => cfg.population === "all" || isDrafted(p);
@@ -507,7 +528,7 @@ function filmOf(p, cfg) {
 function rowFor(p, cfg, sel) {
   const v = {};
   for (const inp of inputsByScope(cfg, "career")) v[inp.id] = num(p.career?.[inp.id]);
-  const ss = seasonsOf(p), sIn = inputsByScope(cfg, "season");
+  const ss = gradedSeasons(p, cfg), sIn = inputsByScope(cfg, "season");
   let starts = null, season = null;
   if (sel === "max") {
     const minS = cfg.minStartsForMax ?? 1;
@@ -579,7 +600,7 @@ function computePos(pos, players, basis, cfgOverride) {
 function computeSeason(player, players, seasonId) {
   const cfg = state.config[player.pos], inPop = inPopFn(cfg);
   const pop = players.filter(p => p.pos === player.pos && inPop(p));
-  const popRows = pop.flatMap(p => seasonsOf(p).map(s => rowFor(p, cfg, s.id)));
+  const popRows = pop.flatMap(p => gradedSeasons(p, cfg).map(s => rowFor(p, cfg, s.id)));
   const [r] = scoreRows(cfg, popRows, [rowFor(player, cfg, seasonId)]);
   return { r, popN: popRows.length, cfg };
 }
@@ -877,8 +898,8 @@ function openPlayer(id, tab = "overview") {
       if (!ss.length) return "";
       const cols = (cfg.seasonFields || []).map(f => ({ id:f.id, label:f.short || f.name, title:f.name }))
         .concat(cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({ id:i.id, label:i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), title:`${m.name}: ${i.name}` }))));
-      return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th>${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
-        ${ss.slice().reverse().map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td>${cols.map(c => `<td${se.src?.[c.id] ? ` title="${esc(se.src[c.id])}"` : ""}>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`).join("")}
+      return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th><th title="PFF dropbacks. Seasons under the minimum in Settings are shown but not graded.">DB</th>${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
+        ${ss.slice().reverse().map(se => { const low = num(se.pff?.dropbacks) !== null && num(se.pff.dropbacks) < (cfg.minDropbacks ?? 0); return `<tr${low ? ` style="opacity:.5" title="Under the dropback minimum, not graded"` : ""}><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td><td>${se.pff?.dropbacks ?? ""}</td>${cols.map(c => `<td${se.src?.[c.id] ? ` title="${esc(se.src[c.id])}"` : ""}>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`; }).join("")}
       </tbody></table></div>${ss.some(se => se.src && Object.keys(se.src).length) ? `<p class="note">Hover a value to see where it came from.</p>` : ""}`;
     }
     $("#tOverview").innerHTML = `
@@ -1061,6 +1082,7 @@ function openSettings() {
       <div class="fgrid">
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
+        ${cfg.minDropbacks !== undefined ? `<div class="f"><label>Min dropbacks for a PFF season to count</label><input id="sDb" type="number" min="0" value="${cfg.minDropbacks}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
       </div>
       <div class="section-title">Stats</div>
@@ -1079,6 +1101,7 @@ function openSettings() {
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
+    if ($("#sDb")) $("#sDb").oninput = e => cfg.minDropbacks = Math.max(0, num(e.target.value) ?? 0);
     if ($("#sBko")) $("#sBko").oninput = e => cfg.breakoutQbr = num(e.target.value) ?? 50;
     $("#fInc").value = cfg.film.include ? "1" : "0";
     $("#fInc").onchange = e => cfg.film.include = e.target.value === "1";
@@ -1339,7 +1362,7 @@ function renderGlossary() {
     <div class="method">
       <p><b>The curve.</b> Each stat is converted to a z-score against the population (drafted ${pos}s unless changed in Settings): how many standard deviations above or below the population average it is. The score is 50 + 16.7 x z, capped at 0 and 100. So 50 is average, 66.7 is one standard deviation above, and 83.3 is two above.</p>
       <p><b>Overall grade.</b> The weighted average of the stat z-scores (and film, when included), placed back on the same curve. A stat with no data is skipped and the grade shows an asterisk.</p>
-      <p><b>Seasons.</b> Final season uses his last starting season. Best season takes each stat's best value across seasons with at least ${cfg.minStartsForMax ?? 1} start(s). A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
+      <p><b>Seasons.</b> Final season uses the player's last starting season. Best season takes each stat's best value across seasons with at least ${cfg.minStartsForMax ?? 1} start(s). A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
       <p><b>Tiers.</b> ${ts}.</p>
       <p><b>Weight Lab.</b> Fit is a Spearman rank correlation between the grade and the NFL outcome score (or draft pick), from -1 to +1. +1 means the grade orders players exactly the same way. The test-year split checks whether weights tuned on older classes still hold up on newer ones.</p>
     </div>`;
@@ -1462,6 +1485,25 @@ function parseCsv(text) {
 }
 const normName = s => String(s || "").toLowerCase().replace(/[.'’`-]/g, " ").replace(/\b(jr|sr|ii|iii|iv|v)\b/g, " ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
 
+// Write one PFF row into a player's season (creates the season if missing). Shared by the file import and the Supabase load.
+function applyPffRow(p, key, season, r, overwrite = true) {
+  const t = PFF_TABLES[key]; if (!t) return;
+  p.seasons ||= [];
+  let se = p.seasons.find(x => num(x.year) === season);
+  if (!se) { se = { id: "y" + season, year: season, school: r.team_name, starts: "", stats: {} }; p.seasons.push(se); }
+  se.school ||= r.team_name; se.stats ||= {}; se.src ||= {};
+  for (const [k, val] of Object.entries(t.map(r))) {
+    if (val === null) continue;
+    if (!overwrite && num(se.stats[k]) !== null) continue;
+    se.stats[k] = val; se.src[k] = `PFF ${t.label.toLowerCase()}, ${season}`;
+  }
+  se.pff = { ...(se.pff || {}), ...Object.fromEntries(t.keep.map(k => [k, num(r[k])])) };
+}
+function newPffPlayer(pid, latest) {
+  return { id: "pff-" + pid, name: latest.player, pos: "QB", school: latest.team_name, year: "", pick: "", evalDate: "", dob: "",
+    career: {}, seasons: [], film: {}, outcomeScore: "", outcome: "", notes: "", pff: { id: String(pid) } };
+}
+
 async function openPffImport(fileList) {
   const files = [];
   for (const file of fileList) {
@@ -1470,12 +1512,13 @@ async function openPffImport(fileList) {
     const ym = file.name.match(/(?:^|[^0-9])((?:19|20)\d\d)(?![0-9])/);
     files.push({ name: file.name, key, recs, year: ym ? ym[1] : "" });
   }
-  const opts = { minDb: 100, mode: "board", names: "", overwrite: true, dropSample: state.players.some(p => p.sample) };
+  const minDb = state.config.QB.minDropbacks ?? 0;
+  const opts = { mode: "all", names: "", overwrite: true, dropSample: state.players.some(p => p.sample) };
   const thisYear = new Date().getFullYear(), yearOpts = ["<option value=''>Choose season</option>"];
   for (let y = thisYear; y >= 2014; y--) yearOpts.push(`<option>${y}</option>`);
   const root = openDrawer(`
     <div class="dhead" style="padding-bottom:16px"><div class="dtop"><div style="flex:1"><div class="dtitle">Import PFF data</div>
-      <div class="dmeta">Nothing is saved until you press Import</div></div><button class="close" id="pClose">${CLOSE_SVG}</button></div></div>
+      <div class="dmeta">Nothing is saved until you press Import${cloud ? ". Imported files are stored in your database." : ""}</div></div><button class="close" id="pClose">${CLOSE_SVG}</button></div></div>
     <div class="dbody">
       <div class="section-title" style="margin-top:0">Files</div>
       <p class="note" style="margin-top:0">Recognized so far: passing summary (fills EPA, pressure-to-sack, Y/A, AY/A computed from totals, and aDOT). PFF exports do not include the season. Pick it for each file, or put the year in the file name (for example pff_passing_2021.csv) and it fills in on its own.</p>
@@ -1485,12 +1528,12 @@ async function openPffImport(fileList) {
       </tbody></table>
       <div class="section-title">Options</div>
       <div class="fgrid">
-        <div class="f"><label>Minimum dropbacks for a season to count</label><input id="pMin" type="number" min="0" value="${opts.minDb}"></div>
         <div class="f"><label>Players to fill</label><select id="pMode">
-          <option value="board">Only QBs already on the board</option>
-          <option value="list">Board QBs plus the names I list</option>
-          <option value="all">Every QB in the files who meets the dropback minimum</option></select></div>
+          <option value="all">Every QB in the files</option>
+          <option value="list">QBs on the board plus the names I list</option>
+          <option value="board">Only QBs already on the board</option></select></div>
       </div>
+      <p class="note">A QB is added only if they have a season with at least ${minDb} dropbacks. Every season is kept, but seasons under that minimum are not graded. Change the minimum in Settings.</p>
       <div class="f" id="pNamesWrap" style="display:none;margin-top:12px"><label>Names to add (one per line or comma separated)</label><textarea id="pNames" rows="4"></textarea></div>
       <label class="check" style="margin-top:12px"><input type="checkbox" id="pOver" checked>Replace values already entered for the same season</label>
       ${opts.dropSample ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="pDrop" checked>Remove the sample QBs (they would otherwise stay in the curve)</label>` : ""}
@@ -1500,7 +1543,6 @@ async function openPffImport(fileList) {
     <div class="dfoot"><span class="spacer"></span><button class="btn ghost" id="pCancel">Cancel</button><button class="btn primary" id="pGo">Import</button></div>`);
   const $ = s => root.querySelector(s);
   root.querySelectorAll(".pYear").forEach(sel => { sel.value = files[sel.dataset.i].year; sel.onchange = () => { files[sel.dataset.i].year = sel.value; draw(); }; });
-  $("#pMin").oninput = e => { opts.minDb = num(e.target.value) ?? 0; draw(); };
   $("#pMode").onchange = e => { opts.mode = e.target.value; $("#pNamesWrap").style.display = opts.mode === "list" ? "" : "none"; draw(); };
   $("#pNames").oninput = e => { opts.names = e.target.value; draw(); };
   $("#pOver").onchange = e => { opts.overwrite = e.target.checked; };
@@ -1516,7 +1558,7 @@ async function openPffImport(fileList) {
     const byPf = new Map(board.filter(p => p.pff?.id).map(p => [String(p.pff.id), p]));
     const byName = new Map(); for (const p of board) { const n = normName(p.name); if (!byName.has(n)) byName.set(n, []); byName.get(n).push(p); }
     const listed = new Set(opts.mode === "list" ? opts.names.split(/[\n,]/).map(normName).filter(Boolean) : []);
-    const out = { updates: [], ambiguous: [], notFound: [...listed].filter(n => !nameIds.has(n)), low: 0, usable: usable.length,
+    const out = { updates: [], ambiguous: [], notFound: [...listed].filter(n => !nameIds.has(n)), low: 0, usable,
       dupes: usable.filter((f, i) => usable.findIndex(g => g.key === f.key && g.year === f.year) !== i).map(f => `${f.name} (${f.year})`) };
     for (const [id, xs] of byId) {
       const n = normName(xs[0].r.player), sameName = nameIds.get(n).size > 1;
@@ -1526,12 +1568,11 @@ async function openPffImport(fileList) {
         if (c.length === 1 && !sameName) target = c[0];
         else if (c.length || (listed.has(n) && sameName)) { if (!out.ambiguous.includes(xs[0].r.player)) out.ambiguous.push(xs[0].r.player); continue; }
       }
-      const isNew = !target && (opts.mode === "all" || (opts.mode === "list" && listed.has(n)));
+      const seasons = xs.slice().sort((a, b) => a.year - b.year), qualifies = seasons.some(x => x.db >= minDb);
+      const isNew = !target && qualifies && xs.some(x => x.r.position === "QB") && (opts.mode === "all" || (opts.mode === "list" && listed.has(n)));
       if (!target && !isNew) continue;
-      const good = xs.filter(x => x.db >= opts.minDb).sort((a, b) => a.year - b.year);
-      out.low += xs.length - good.length;
-      if (!good.length) continue;
-      out.updates.push({ target, isNew, id, name: xs[0].r.player, seasons: good });
+      out.low += seasons.filter(x => x.db < minDb).length;
+      out.updates.push({ target, isNew, id, name: seasons[seasons.length - 1].r.player, seasons });
     }
     out.updates.sort((a, b) => (a.isNew - b.isNew) || a.name.localeCompare(b.name));
     return out;
@@ -1541,49 +1582,139 @@ async function openPffImport(fileList) {
     const seasons = pl.updates.reduce((a, u) => a + u.seasons.length, 0);
     const v = (x, k) => { const m = PFF_TABLES[x.f.key].map(x.r)[k]; return m === null || m === undefined ? "-" : fmt(m); };
     const shown = pl.updates.slice(0, 80);
-    $("#pPrev").innerHTML = !pl.usable ? `<p class="note" style="margin-top:0">Choose a season for at least one file to see what will change.</p>` : `
-      <p class="note" style="margin-top:0"><b>${upd}</b> QBs on the board updated, <b>${nw}</b> new QBs added, <b>${seasons}</b> seasons written.
-        ${pl.low ? `${pl.low} season rows skipped for having fewer than ${opts.minDb} dropbacks.` : ""}</p>
+    $("#pPrev").innerHTML = !pl.usable.length ? `<p class="note" style="margin-top:0">Choose a season for at least one file to see what will change.</p>` : `
+      <p class="note" style="margin-top:0"><b>${upd}</b> QBs on the board updated, <b>${nw}</b> new QBs added, <b>${seasons}</b> seasons written${pl.low ? `, ${pl.low} of them under ${minDb} dropbacks (kept, not graded)` : ""}.</p>
       ${pl.dupes.length ? `<p class="note" style="color:var(--f0)">Same table and season chosen twice: ${esc(pl.dupes.join(", "))}. The later file wins.</p>` : ""}
       ${pl.ambiguous.length ? `<p class="note" style="color:var(--f0)">Skipped, name matches more than one player: ${esc(pl.ambiguous.join(", "))}. Add these by hand or rename to match.</p>` : ""}
-      ${pl.notFound.length ? `<p class="note" style="color:var(--f0)">Listed but not in these files: ${esc(pl.notFound.join(", "))}. Check spelling, or they may be under the dropback minimum or in a season you did not upload.</p>` : ""}
+      ${pl.notFound.length ? `<p class="note" style="color:var(--f0)">Listed but not in these files: ${esc(pl.notFound.join(", "))}. Check spelling, or they may be in a season or division you did not upload.</p>` : ""}
       ${shown.length ? `<div class="scroll"><table class="etable"><thead><tr><th>Player</th><th></th><th>Season</th><th>Team</th><th style="text-align:right">Dropbacks</th><th style="text-align:right">EPA</th><th style="text-align:right">P2S%</th><th style="text-align:right">aDOT</th><th style="text-align:right">Y/A</th><th style="text-align:right">AY/A</th></tr></thead><tbody>
-        ${shown.map(u => u.seasons.slice().reverse().map((x, i) => `<tr><td style="font-weight:600">${i ? "" : esc(u.name)}</td><td>${i ? "" : u.isNew ? "New" : "Update"}</td><td>${x.year}</td><td>${esc(x.r.team_name)}</td><td style="text-align:right">${x.db}</td>
+        ${shown.map(u => u.seasons.slice().reverse().map((x, i) => `<tr${x.db < minDb ? ` style="opacity:.5"` : ""}><td style="font-weight:600">${i ? "" : esc(u.name)}</td><td>${i ? "" : u.isNew ? "New" : "Update"}</td><td>${x.year}</td><td>${esc(x.r.team_name)}</td><td style="text-align:right">${x.db}</td>
           ${["epa","p2s","adot","ypa","aypa"].map(k => `<td style="text-align:right">${v(x, k)}</td>`).join("")}</tr>`).join("")).join("")}
       </tbody></table></div>${pl.updates.length > shown.length ? `<p class="note">And ${pl.updates.length - shown.length} more players.</p>` : ""}` : ""}`;
     $("#pGo").disabled = !pl.updates.length;
     return pl;
   }
   draw();
-  $("#pGo").onclick = () => {
+  $("#pGo").onclick = async () => {
     const pl = plan(); if (!pl.updates.length) return;
+    $("#pGo").disabled = true;
+    if (cloud) {   // keep the raw rows so the site can rebuild stats from them on every load
+      try {
+        $("#pGo").textContent = "Uploading";
+        const raw = []; const seen = new Set();
+        for (const f of pl.usable) for (const r of f.recs) { if (!r.player_id) continue; const k = f.key + "|" + f.year + "|" + r.player_id; if (seen.has(k)) continue; seen.add(k);
+          raw.push({ table_key: f.key, season: num(f.year), pff_id: String(r.player_id), row: r }); }
+        for (let i = 0; i < raw.length; i += 500) {
+          const { error } = await sb.from("pff_rows").upsert(raw.slice(i, i + 500), { onConflict: "table_key,season,pff_id" });
+          if (error) throw error;
+        }
+      } catch (err) { alert("Upload to the database failed: " + (err.message || err) + ". Nothing was imported."); $("#pGo").disabled = false; $("#pGo").textContent = "Import"; return; }
+    }
     if (opts.dropSample) { state.players = state.players.filter(p => !p.sample); state.sampleDismissed = true; }
-    const stamp = today();
     for (const u of pl.updates) {
       let p = u.target;
-      if (u.isNew) {
-        p = { id: uid(), name: u.name, pos: "QB", school: u.seasons[u.seasons.length - 1].r.team_name, year: "", pick: "", evalDate: today(), dob: "",
-          career: {}, seasons: [], film: {}, outcomeScore: "", outcome: "", notes: "" };
-        state.players.push(p);
-      }
-      p.pff = { ...(p.pff || {}), id: u.id };
-      p.seasons ||= [];
-      for (const x of u.seasons) {
-        const t = PFF_TABLES[x.f.key];
-        let se = p.seasons.find(s => num(s.year) === x.year);
-        if (!se) { se = { id: uid(), year: x.year, school: x.r.team_name, starts: "", stats: {} }; p.seasons.push(se); }
-        se.school ||= x.r.team_name; se.stats ||= {}; se.src ||= {};
-        for (const [k, val] of Object.entries(t.map(x.r))) {
-          if (val === null) continue;
-          if (!opts.overwrite && num(se.stats[k]) !== null) continue;
-          se.stats[k] = val; se.src[k] = `PFF ${t.label.toLowerCase()} ${x.year}, imported ${stamp}`;
-        }
-        se.pff = { ...(se.pff || {}), ...Object.fromEntries(t.keep.map(k => [k, num(x.r[k])])) };
-      }
+      if (u.isNew) { p = newPffPlayer(u.id, u.seasons[u.seasons.length - 1].r); state.players.push(p); }
+      p.pff = { ...(p.pff || {}), id: String(u.id) };
+      for (const x of u.seasons) applyPffRow(p, x.f.key, x.year, x.r, opts.overwrite);
     }
     save(); closeDrawer(true); ui.pos = "QB"; renderAll();
   };
 }
+
+// ---------- Supabase: sign in, load, save ----------
+// The publishable key is meant to be public; row level security only lets signed-in users read or write.
+const SB_URL = "https://tuebvfjeipyvpavwkmzy.supabase.co", SB_KEY = "sb_publishable_H0HFhyPQadEWjW-5_SrAIg__ix0wmW0";
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+let pffCache = [], synced = new Map(), syncedApp = "", dbIds = new Set(), syncTimer = null, syncing = false, syncAgain = false;
+function setSync(text, err) { const el = document.getElementById("sync"); el.textContent = text; el.classList.toggle("err", !!err); }
+const appDoc = () => { const { players, ...rest } = state; return rest; };
+
+async function fetchAll(table, select) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from(table).select(select).range(from, from + 999);
+    if (error) throw error;
+    out.push(...data); if (data.length < 1000) break;
+  }
+  return out;
+}
+// Build QB seasons from the stored PFF rows. QBs not on the board are added (id "pff-<PFF id>") when they have a season
+// with enough dropbacks. Returns the ids of players it created.
+function mergePff(rows) {
+  const minDb = state.config.QB.minDropbacks ?? 0, hidden = new Set(state.hiddenPff || []);
+  const byId = new Map(); for (const r of rows) { if (!PFF_TABLES[r.table_key]) continue; if (!byId.has(r.pff_id)) byId.set(r.pff_id, []); byId.get(r.pff_id).push(r); }
+  const byPf = new Map(state.players.filter(p => p.pff?.id).map(p => [String(p.pff.id), p]));
+  const nameIds = new Map(); for (const [id, rs] of byId) { const n = normName(rs[0].row.player); nameIds.set(n, (nameIds.get(n) || 0) + 1); }
+  const byName = new Map(); for (const p of state.players) if (p.pos === "QB" && !p.pff?.id && !p.sample) { const n = normName(p.name); if (!byName.has(n)) byName.set(n, []); byName.get(n).push(p); }
+  const created = [];
+  for (const [pid, rs] of byId) {
+    if (hidden.has(pid)) continue;
+    rs.sort((a, b) => a.season - b.season);
+    let p = byPf.get(pid);
+    if (!p) { const n = normName(rs[0].row.player), c = byName.get(n) || []; if (c.length === 1 && nameIds.get(n) === 1) { p = c[0]; p.pff = { ...(p.pff || {}), id: pid }; } }
+    if (!p) {
+      if (!rs.some(r => (num(r.row.dropbacks) ?? 0) >= minDb) || !rs.some(r => r.row.position === "QB")) continue;
+      p = newPffPlayer(pid, rs[rs.length - 1].row); state.players.push(p); created.push(p.id);
+    }
+    for (const r of rs) applyPffRow(p, r.table_key, r.season, r.row, true);
+  }
+  return created;
+}
+async function loadCloud() {
+  setSync("Loading");
+  const [app, players, rows] = await Promise.all([
+    sb.from("app_state").select("data").eq("id", "main").maybeSingle(),
+    fetchAll("players", "id,data"), fetchAll("pff_rows", "table_key,season,pff_id,row")]);
+  if (app.error) throw app.error;
+  const first = !app.data;
+  if (first) {   // first sign-in: bring this browser's board over, without the sample QBs
+    const local = load(); state = { ...local, players: local.players.filter(p => !p.sample), sampleDismissed: true };
+  } else {
+    state = migrate({ ...app.data.data, players: players.map(r => r.data) });
+  }
+  dbIds = new Set(first ? [] : players.map(r => r.id));
+  pffCache = rows;
+  const created = new Set(mergePff(rows));
+  // snapshot what the database already has, so only real edits are written back
+  synced = new Map(state.players.filter(p => !first || created.has(p.id)).map(p => [p.id, JSON.stringify(p)]));
+  syncedApp = first ? "" : JSON.stringify(appDoc());
+  cloud = true;
+  if (first) await sync(); else setSync("Saved");
+}
+function queueSync() { setSync("Unsaved"); clearTimeout(syncTimer); syncTimer = setTimeout(sync, 700); }
+async function sync() {
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; setSync("Saving");
+  try {
+    const now = new Date().toISOString(), ids = new Set(), ups = [];
+    for (const p of state.players) {
+      ids.add(p.id);
+      const j = JSON.stringify(p);
+      if (synced.get(p.id) !== j) ups.push({ row: { id: p.id, pos: p.pos, pff_id: p.pff?.id ? String(p.pff.id) : null, data: p, updated_at: now }, j });
+    }
+    const gone = [...synced.keys()].filter(id => !ids.has(id));
+    // a deleted PFF player would come back from the PFF rows on the next load, so remember to hide him
+    for (const id of gone) { const pf = JSON.parse(synced.get(id)).pff?.id; if (pf) { state.hiddenPff ||= []; if (!state.hiddenPff.includes(String(pf))) state.hiddenPff.push(String(pf)); } }
+    for (let i = 0; i < ups.length; i += 300) {
+      const part = ups.slice(i, i + 300);
+      const { error } = await sb.from("players").upsert(part.map(u => u.row), { onConflict: "id" });
+      if (error) throw error;
+      for (const u of part) { synced.set(u.row.id, u.j); dbIds.add(u.row.id); }
+    }
+    const del = gone.filter(id => dbIds.has(id));
+    if (del.length) { const { error } = await sb.from("players").delete().in("id", del); if (error) throw error; }
+    for (const id of gone) { synced.delete(id); dbIds.delete(id); }
+    const a = JSON.stringify(appDoc());
+    if (a !== syncedApp) { const { error } = await sb.from("app_state").upsert({ id: "main", data: appDoc(), updated_at: now }); if (error) throw error; syncedApp = a; }
+    setSync("Saved");
+  } catch (err) {
+    console.error(err); setSync("Save failed, retrying", true); clearTimeout(syncTimer); syncTimer = setTimeout(sync, 8000);
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; queueSync(); }
+  }
+}
+window.addEventListener("beforeunload", e => { if (cloud && document.getElementById("sync").textContent !== "Saved") { e.preventDefault(); e.returnValue = ""; } });
 
 // ---------- wiring ----------
 const menu = document.getElementById("menu");
@@ -1614,7 +1745,9 @@ document.getElementById("fileImport").onchange = async e => {
     const s = JSON.parse(await f.text());
     if (!(s.config || s.criteria) || !Array.isArray(s.players)) throw new Error("bad shape");
     if (!confirm("Replace all current data with this backup?")) return;
-    state = migrate(s); save(); renderAll();
+    state = migrate(s);
+    if (cloud) { state.players = state.players.filter(p => !p.sample); mergePff(pffCache); }
+    save(); renderAll();
   } catch (err) { alert("Could not read that file as a scouting backup."); }
   e.target.value = "";
 };
@@ -1627,6 +1760,7 @@ document.getElementById("fStatus").onchange = e => { ui.status = e.target.value;
 document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(computeAll()); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
 document.getElementById("btnSample").onclick = () => {
+  if (cloud) { alert("Sample data is only for the browser-only mode, so fake players never reach your database."); return; }
   if (state.players.some(p => p.sample) && !confirm("Reload the sample QBs? Your own players are not affected.")) return;
   loadSample();
 };
@@ -1635,13 +1769,57 @@ document.getElementById("btnRemoveSample").onclick = () => {
   state.players = state.players.filter(p => !p.sample); state.sampleDismissed = true; save(); renderAll();
 };
 
-// empty board and sample never removed: show sample QBs so the board is not empty
+// ---------- startup ----------
 const SAMPLE_VERSION = 2;
-if (!state.players.length && !state.sampleDismissed) { state.players = sampleQBs(); state.sampleVersion = SAMPLE_VERSION; save(); }
-else if (state.players.some(p => p.sample) && state.sampleVersion !== SAMPLE_VERSION) {
-  state.players = state.players.filter(p => !p.sample).concat(sampleQBs()); state.sampleVersion = SAMPLE_VERSION; save();
+const LOCAL_ONLY = "nflScoutingLocalOnly";
+function startLocal() {
+  cloud = false; state = load();
+  // empty board and sample never removed: show sample QBs so the board is not empty
+  if (!state.players.length && !state.sampleDismissed) { state.players = sampleQBs(); state.sampleVersion = SAMPLE_VERSION; save(); }
+  else if (state.players.some(p => p.sample) && state.sampleVersion !== SAMPLE_VERSION) {
+    state.players = state.players.filter(p => !p.sample).concat(sampleQBs()); state.sampleVersion = SAMPLE_VERSION; save();
+  }
+  setSync(sb ? "This browser only" : "Offline, this browser only");
+  document.getElementById("btnAuth").textContent = "Sign in";
+  document.getElementById("auth").style.display = "none";
+  renderAll();
 }
-renderAll();
+async function startCloud() {
+  document.getElementById("auth").style.display = "none";
+  document.getElementById("btnAuth").textContent = "Sign out";
+  try { await loadCloud(); renderAll(); }
+  catch (err) {
+    console.error(err); cloud = false;
+    document.getElementById("auth").style.display = "";
+    document.getElementById("aErr").textContent = "Signed in, but loading data failed: " + (err.message || err);
+  }
+}
+document.getElementById("authForm").onsubmit = async e => {
+  e.preventDefault();
+  const err = document.getElementById("aErr"), go = document.getElementById("aGo");
+  err.textContent = ""; go.disabled = true; go.textContent = "Signing in";
+  const { error } = await sb.auth.signInWithPassword({ email: document.getElementById("aEmail").value.trim(), password: document.getElementById("aPass").value });
+  go.disabled = false; go.textContent = "Sign in";
+  if (error) { err.textContent = error.message; return; }
+  localStorage.removeItem(LOCAL_ONLY);
+  startCloud();
+};
+document.getElementById("aLocal").onclick = () => { localStorage.setItem(LOCAL_ONLY, "1"); startLocal(); };
+document.getElementById("btnAuth").onclick = async () => {
+  if (cloud) {
+    if (document.getElementById("sync").textContent !== "Saved" && !confirm("Some changes have not saved yet. Sign out anyway?")) return;
+    await sb.auth.signOut(); location.reload();
+  } else if (sb) { document.getElementById("aErr").textContent = ""; document.getElementById("auth").style.display = ""; }
+  else alert("The sign-in library did not load. Check your connection and reload.");
+};
+(async () => {
+  if (sb) {
+    const { data } = await sb.auth.getSession();
+    if (data.session) return startCloud();
+    if (localStorage.getItem(LOCAL_ONLY) !== "1") { renderAll(); document.getElementById("auth").style.display = ""; return; }
+  }
+  startLocal();
+})();
 </script>
 </body>
 </html>
