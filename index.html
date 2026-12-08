@@ -142,7 +142,8 @@
   .htags .newtag { height:26px; width:110px; font-size:12px; }
   .htags .addb { height:26px; font-size:12px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; }
   .bst { margin-left:4px; font-size:11px; font-weight:700; color:var(--label); }
-  .selbox { width:15px; height:15px; border:2px solid var(--line2); border-radius:3px; margin-right:8px; flex:none; display:inline-block; vertical-align:middle; }
+  .selbox { width:15px; height:15px; border:2px solid var(--line2); border-radius:3px; margin-right:8px; flex:none; display:inline-block; vertical-align:middle; cursor:pointer; }
+  .selbox:hover { border-color:var(--accent); }
   .selbox.on { background:var(--accent); border-color:var(--accent); }
   tr.picked td, .mcard.picked { background:color-mix(in srgb, var(--accent) 14%, var(--surface)) !important; }
   .selbar { align-items:center; gap:10px; flex-wrap:wrap; }
@@ -503,7 +504,7 @@
     <input id="fSearch" placeholder="Search players or schools"></div>
   <button class="btn mf" id="btnCmp">Compare</button>
   <button class="btn mf" id="btnLab">Weight Lab</button>
-  <button class="btn mf" id="btnSel" title="Pick players to add to a draft board, favorite or tag">Select</button>
+  <button class="btn mf" id="btnSel" title="Pick players to add to a draft board, favorite or tag">Select players</button>
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
@@ -1518,7 +1519,7 @@ function renderBoard(results) {
   const sc = (cls, s, text, title = "") => `<td class="${cls}" title="${esc(title)}"><span class="sc ${scoreCls(s)}">${text}</span></td>`;
   col("", c => `<th class="rank left ${c}">Rk</th>`, (p, r, c, i) => `<td class="rank ${c}">${i + 1}</td>`);
   col("", c => th("name", "Player", "sticky left " + c), (p, r, c) =>
-    `<td class="sticky ${c}"><div class="pcell">${ui.selMode ? `<span class="selbox${sel.has(p.id) ? " on" : ""}"></span>` : starBtn(p.id)}<div><div class="pname">${esc(p.name)}${tagChips(p.id)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
+    `<td class="sticky ${c}"><div class="pcell"><span class="selbox${sel.has(p.id) ? " on" : ""}" data-sel="${esc(p.id)}" title="Select to add to a board, favorite or tag"></span>${starBtn(p.id)}<div><div class="pname">${esc(p.name)}${tagChips(p.id)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
   col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Grey = estimated from the high school recruiting class; enter a date of birth for the exact age."), (p, r, c) => { const a = ageOf(p, r);
     return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.est ? `<span class="dimt" title="Estimated from high school class of ${esc(p.hsClass)}">${a.age.toFixed(1)}</span>` : a.age.toFixed(1)}</td>`; });
   if (film) {
@@ -1560,8 +1561,10 @@ function renderBoard(results) {
     renderBoard(computeAll());
   });
   el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => ui.selMode ? pickRow(tr) : openPlayer(tr.dataset.id, film ? "film" : "overview"));
-  wireStars(el);
+  wireStars(el); wireSel(el);
 }
+// a row's checkbox starts select mode; in select mode a click anywhere on the row picks it
+function wireSel(root) { root.querySelectorAll("[data-sel]").forEach(x => x.onclick = e => { e.stopPropagation(); ui.selMode = true; pickRow(x.closest("[data-id]")); }); }
 function pickRow(r) { const id = r.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); r.classList.toggle("picked", sel.has(id));
   r.querySelector(".selbox")?.classList.toggle("on", sel.has(id)); renderSelBar(); }
 // Age multiplier: linear around the center (younger = higher), full effect at +/- span years, then an extra penalty
@@ -1597,13 +1600,13 @@ function renderBoardMobile(el, rows, all, film, cfg) {
   el.innerHTML = `<div class="msort"><span>Sort</span><select id="mSort">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
       <button id="mDir" title="Reverse order">${dir < 0 ? "High" : "Low"}</button></div>`
     + rows.map(({p, r}, i) => `<div class="mcard" data-id="${p.id}"><div class="mtop"><div class="mrk">${i + 1}</div>
-        <div><div class="mname">${ui.selMode ? `<span class="selbox${sel.has(p.id) ? " on" : ""}"></span>` : starBtn(p.id)}${esc(p.name)}${tagChips(p.id)}</div><div class="msub">${subline(p)}${age(p) ? SEP + age(p) : ""}</div></div>
+        <div><div class="mname"><span class="selbox${sel.has(p.id) ? " on" : ""}" data-sel="${esc(p.id)}" title="Select to add to a board, favorite or tag"></span>${starBtn(p.id)}${esc(p.name)}${tagChips(p.id)}</div><div class="msub">${subline(p)}${age(p) ? SEP + age(p) : ""}</div></div>
         <div class="mgrade"><span class="gnum">${g(r) === null ? "-" : g(r).toFixed(1)}</span>${film ? "" : chipHtml(r.grade)}</div></div>
         ${comps(p, r) ? `<div class="mcomps">${comps(p, r)}</div>` : ""}</div>`).join("");
   el.querySelector("#mSort").onchange = e => { const k = e.target.value; ui.sort = {key:k, dir:["name","pick","pos"].includes(k) ? 1 : -1}; renderBoard(computeAll()); };
   el.querySelector("#mDir").onclick = () => { ui.sort = {key, dir:-dir}; renderBoard(computeAll()); };
   el.querySelectorAll(".mcard").forEach(c => { if (sel.has(c.dataset.id)) c.classList.add("picked"); c.onclick = () => ui.selMode ? pickRow(c) : openPlayer(c.dataset.id, film ? "film" : "overview"); });
-  wireStars(el);
+  wireStars(el); wireSel(el);
 }
 function renderAll() {
   renderNav();
@@ -1684,7 +1687,7 @@ function renderSelBar() {
   const bar = document.getElementById("selBar"); if (!bar) return;
   bar.style.display = ui.selMode ? "" : "none"; if (!ui.selMode) return;
   const opts = mine.boards.map(b => `<option value="${esc(b.id)}"${b.id === curBoard()?.id ? " selected" : ""}>${esc(b.name)}</option>`).join("");
-  bar.innerHTML = `<b>${sel.size} selected</b><span class="note">Click rows to select.</span>
+  bar.innerHTML = `<b>${sel.size} selected</b><span class="note">Tick more rows, or click anywhere on a row.</span>
     <div class="ctrl"><span>Board</span><select id="selBoard">${opts}<option value="__new">New board...</option></select></div>
     <button class="btn" id="selAdd"${sel.size ? "" : " disabled"}>Add to board</button>
     <button class="btn" id="selFav"${sel.size ? "" : " disabled"}>Favorite</button>
@@ -1735,10 +1738,10 @@ function renderMine() {
       <div class="ctrl"><span>Draft class</span><select id="mClass">${classes.map(c => `<option>${c}</option>`).join("")}</select></div><div class="ctrl"><span>Top</span><input id="mTop" type="number" min="1" value="32" style="width:52px"></div><button class="btn" id="mClassGo">Import class</button>
       <div class="ctrl"><span>Favorites</span><select id="mFav"><option value="">All</option>${favYears.map(c => `<option>${c}</option>`).join("")}</select></div><button class="btn" id="mFavGo">Import favorites</button>
       <button class="btn" id="mTier">Add tier break</button>
-      <span class="note">Or use Select on the main board to add several at once.</span>
+      <span class="note">To add several at once, tick the boxes next to their names on the main board.</span>
     </div>
     <div class="card"><table class="board mtable"><thead><tr><th></th><th class="rank">Rk</th><th class="left">Player</th><th>Grade</th><th>Tier</th><th>Your tags</th><th></th></tr></thead>
-      <tbody id="mBody">${rows || `<tr><td colspan="7" class="empty">This board is empty. Add players by name, import a draft class or your favorites, or use Select on the main board.</td></tr>`}</tbody></table></div>`
+      <tbody id="mBody">${rows || `<tr><td colspan="7" class="empty">This board is empty. Add players by name, import a draft class or your favorites, or tick the boxes next to names on the main board.</td></tr>`}</tbody></table></div>`
     : `<div class="card empty"><h3>No draft boards yet</h3>Make a board, then drag players into your own order and add tier breaks.<div style="margin-top:14px"><button class="btn primary" id="mNew2">New board</button></div></div>`}
   </div><div>
     <div class="card side"><h4>Favorites <span class="n">${mine.favs.length}</span></h4>
