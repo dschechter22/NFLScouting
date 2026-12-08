@@ -395,12 +395,14 @@ const fmt = v => v === null || v === undefined ? "-" : String(Math.round(v * 100
 const QB_GROUPS = { epa:"Passing", p2s:"Passing", ypa:"Passing", aypa:"Passing", adot:"Passing", offt:"Passing",
   rush:"Rushing", comp:"Schedule", exp:"Profile", bko:"Profile", size:"Profile" };
 function groupOf(m) { return m.group || QB_GROUPS[m.id] || (m.scope === "season" ? "Production" : "Profile"); }
-function metric(id, name, short, dir, scope, inputs) { return {id, name, short, dir, weight:1, scope, inputs: inputs || [{id, name}]}; }
+function metric(id, name, short, dir, scope, inputs) { return {id, name, short, dir, weight:50, scope, inputs: inputs || [{id, name}]}; }
 function cat(id, name, pts) { return {id, name, pts}; }
 
 function qbConfig() {
   return {
     population: "all", minStartsForMax: 1, breakoutQbr: 50, minAttempts: 150,
+    // competition multiplier: the overall grade is scaled up or down by up to this many percent, by schedule strength
+    compMult: 10,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
@@ -416,13 +418,14 @@ function qbConfig() {
         {id:"rBtk", name:"Broken tackle rate %", short:"BTkl%"},
         {id:"rYac", name:"Yards after contact/attempt", short:"YACo/A"},
         {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]),
-      metric("comp", "Competition", "COMP", 1, "season", [{id:"comp", name:"Avg opp. SRS (starts)"}]),
+      // weight 0 by default: schedule strength is applied through the competition multiplier instead
+      {...metric("comp", "Competition", "COMP", 1, "season", [{id:"comp", name:"Avg opp. SRS (starts)"}]), weight:0},
       metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
       metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age"}]),
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
       metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}])
     ],
-    film: { include:true, weight:1, categories: [
+    film: { include:true, weight:50, categories: [
       cat("accS","Accuracy: short",10), cat("accM","Accuracy: middle",10), cat("accD","Accuracy: deep",10),
       cat("arm","Arm talent",15), cat("proc","Processing",15), cat("pocket","Pocket presence",15),
       cat("clutch","Clutch",9), cat("it","It factor",8), cat("lead","Leadership",8)
@@ -430,13 +433,13 @@ function qbConfig() {
   };
 }
 function placeholderConfig(pos) {
-  return { population:"drafted", minStartsForMax:1, breakoutQbr:50, seasonFields:[], metrics:[], film:{ include:true, weight:1,
+  return { population:"drafted", minStartsForMax:1, breakoutQbr:50, seasonFields:[], metrics:[], film:{ include:true, weight:50,
     categories: PLACEHOLDER_FILM[pos].map(n => cat(uid(), n, 10)) } };
 }
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:6, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:7, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -480,6 +483,18 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v7: weights move to a 0-100 scale (old weight x 50, default 50). Competition becomes a grade multiplier;
+// its weight drops to 0 if it was still at the default, so schedule strength is not counted twice.
+function v6to7(s) {
+  for (const p of POSITIONS) {
+    const cfg = s.config?.[p]; if (!cfg) continue;
+    for (const m of cfg.metrics || []) m.weight = Math.min(100, Math.round((m.weight ?? 1) * 50));
+    if (cfg.film) cfg.film.weight = Math.min(100, Math.round((cfg.film.weight ?? 1) * 50));
+    const c = (cfg.metrics || []).find(m => m.id === "comp");
+    if (c) { if (c.weight === 50) c.weight = 0; cfg.compMult ??= 10; }
+  }
+  s.version = 7; return s;
+}
 // v6: competition is the average opponent SRS (CFBD) in games started
 function v5to6(s) { const c = s.config?.QB?.metrics?.find(m => m.id === "comp"); if (c?.inputs?.[0]) c.inputs[0].name = "Avg opp. SRS (starts)"; s.version = 6; return s; }
 // v5: QBs are graded against every QB in the model, not only drafted ones
@@ -490,6 +505,7 @@ function migrate(s) {
   if (s.version === 3) s = v3to4(s);
   if (s.version === 4) s = v4to5(s);
   if (s.version === 5) s = v5to6(s);
+  if (s.version === 6) s = v6to7(s);
   return s;
 }
 function load() {
@@ -577,7 +593,11 @@ function scoreRows(cfg, popRows, rows) {
     return { mz, fz, wz: w ? s / w : null, used, total };
   };
   const comp = meanSd(popRows.map(r => one(r).wz));
-  return rows.map(r => { const o = one(r); o.grade = (o.wz !== null && comp) ? curve((o.wz - comp.mean) / comp.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
+  // Competition multiplier: schedule 2 SD tougher than the population average scales the grade up by compMult %,
+  // 2 SD easier scales it down by the same, linear in between. Players with no schedule data are left as is.
+  const cIn = cfg.metrics.find(m => m.id === "comp")?.inputs[0]?.id, cSt = cIn && st[cIn], cMax = (cfg.compMult ?? 0) / 100;
+  const multOf = r => { const x = cIn ? r.v[cIn] : null; return cMax && cSt && x !== null && x !== undefined ? 1 + cMax * clamp((x - cSt.mean) / cSt.sd / 2, -1, 1) : 1; };
+  return rows.map(r => { const o = one(r); o.mult = multOf(r); o.grade = (o.wz !== null && comp) ? clamp(curve((o.wz - comp.mean) / comp.sd) * o.mult, 0, 100) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
 }
 // Age on Sept 1 of the season year (roughly season start)
 function ageInSeason(dob, year) {
@@ -723,7 +743,7 @@ function renderBoard(results) {
   } else {
     col("Overall", c => th("grade", "Grade", c), (p, r, c) => {
       const partial = r.grade !== null && r.used < r.total;
-      return `<td class="${c}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
+      return `<td class="${c}" title="${r.mult && r.mult !== 1 ? `Competition multiplier x${r.mult.toFixed(3)}` : ""}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
     });
     col("Overall", c => `<th class="${c}">Tier</th>`, (p, r, c) => `<td class="${c}">${chipHtml(r.grade)}</td>`);
     if (!all) {
@@ -936,7 +956,7 @@ function openPlayer(id, tab = "overview") {
     $("#tOverview").innerHTML = `
       <div class="section-title">${esc(draft.name || "Player")} grade</div>
       <div class="gradeblock">
-        <div class="scorebox"><div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="bar"></div><div class="l">${t ? esc(t.label) : "Overall grade"}</div></div>
+        <div class="scorebox"><div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="bar"></div><div class="l">${t ? esc(t.label) : "Overall grade"}</div>${r.mult && r.mult !== 1 ? `<div class="note" style="margin-top:6px" title="Competition multiplier from schedule strength">Competition x${r.mult.toFixed(3)}</div>` : ""}</div>
         ${rings}
       </div>
       ${seasonTable()}
@@ -1114,6 +1134,7 @@ function openSettings() {
       <div class="fgrid">
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
+        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier, max +/- % (0 = off)</label><input id="sCm" type="number" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
         ${pos === "QB" ? `<div class="f"><label>Min pass attempts for a season to count</label><input id="sDb" type="number" min="0" value="${minAtt(cfg)}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
       </div>
@@ -1125,7 +1146,7 @@ function openSettings() {
       <div class="section-title">Film</div>
       <div class="fgrid">
         <div class="f"><label>Include in overall grade</label><select id="fInc"><option value="1">Yes</option><option value="0">No</option></select></div>
-        <div class="f"><label>Weight in overall grade</label><input id="fW" type="number" min="0" step="0.5" value="${cfg.film.weight}"></div>
+        <div class="f"><label>Weight in overall grade</label><input id="fW" type="number" min="0" max="100" step="5" value="${cfg.film.weight}"></div>
       </div>
       <p class="note">Category points (total <b id="ptsTotal">${totalPts}</b>). The film grade is rescaled to 0 to 100 either way.</p>
       <div class="crow srow-h"><div>Category</div><div>Points</div><div></div></div>
@@ -1133,11 +1154,12 @@ function openSettings() {
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
+    if ($("#sCm")) $("#sCm").oninput = e => cfg.compMult = clamp(num(e.target.value) ?? 0, 0, 50);
     if ($("#sDb")) $("#sDb").oninput = e => cfg.minAttempts = Math.max(0, num(e.target.value) ?? 0);
     if ($("#sBko")) $("#sBko").oninput = e => cfg.breakoutQbr = num(e.target.value) ?? 50;
     $("#fInc").value = cfg.film.include ? "1" : "0";
     $("#fInc").onchange = e => cfg.film.include = e.target.value === "1";
-    $("#fW").oninput = e => cfg.film.weight = Math.max(0, Number(e.target.value) || 0);
+    $("#fW").oninput = e => cfg.film.weight = clamp(Number(e.target.value) || 0, 0, 100);
 
     $("#mList").innerHTML = cfg.metrics.map((m, i) => `
       <div class="srow" data-i="${i}">
@@ -1146,7 +1168,7 @@ function openSettings() {
         <input class="in gr" value="${esc(groupOf(m))}" title="Column group on the board">
         ${m.scope === "starts" || m.scope === "breakout" ? `<div class="fixed">${SCOPES[m.scope]}</div>` : `<select class="in sc"><option value="season">${SCOPES.season}</option><option value="career">${SCOPES.career}</option></select>`}
         <select class="in d"><option value="1">Higher is better</option><option value="-1">Lower is better</option></select>
-        <input class="in w" type="number" min="0" step="0.5" value="${m.weight}">
+        <input class="in w" type="number" min="0" max="100" step="5" value="${m.weight}">
         <button class="x" title="Remove">${CLOSE_SVG}</button>
       </div>`).join("") || `<p class="note">No stats yet.</p>`;
     $("#mList").querySelectorAll(".srow").forEach(row => {
@@ -1157,7 +1179,7 @@ function openSettings() {
       row.querySelector(".sh").oninput = e => m.short = e.target.value;
       row.querySelector(".gr").oninput = e => m.group = e.target.value.trim();
       row.querySelector(".d").onchange = e => m.dir = Number(e.target.value);
-      row.querySelector(".w").oninput = e => m.weight = Math.max(0, Number(e.target.value) || 0);
+      row.querySelector(".w").oninput = e => m.weight = clamp(Number(e.target.value) || 0, 0, 100);
       row.querySelector("button").onclick = () => { cfg.metrics.splice(Number(row.dataset.i), 1); draw(); };
     });
     $("#mAdd").onclick = () => { cfg.metrics.push(metric(uid(), "New stat", "NEW", 1, "season")); draw(); };
@@ -1256,7 +1278,7 @@ function openLab() {
   function sliders() {
     const row = (key, name, w, extra = "") => `
       <div class="wrow" data-k="${key}"><div><b style="font-weight:600">${esc(name)}</b>${extra}</div>
-        <input type="range" min="0" max="5" step="0.25" value="${w}"><span class="wv">${w}</span></div>`;
+        <input type="range" min="0" max="100" step="5" value="${w}"><span class="wv">${w}</span></div>`;
     $("#lSliders").innerHTML = work.metrics.map(m => row("m:" + m.id, m.name, m.weight)).join("") +
       row("film", "Film grade", work.film.weight, `<label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px;cursor:pointer"><input type="checkbox" id="lFilmInc" style="accent-color:var(--accent)" ${work.film.include ? "checked" : ""}>Included in grade</label>`);
     $("#lSliders").querySelectorAll(".wrow").forEach(r => {
@@ -1314,7 +1336,7 @@ function openLab() {
   $("#lTarget").onchange = e => { target = e.target.value; results(); };
   $("#lBasis").onchange = e => { basis = e.target.value; results(); };
   $("#lSplit").oninput = e => { split = e.target.value; results(); };
-  $("#lEven").onclick = () => { for (const m of work.metrics) m.weight = 1; work.film.weight = 1; sliders(); results(); };
+  $("#lEven").onclick = () => { for (const m of work.metrics) m.weight = 50; work.film.weight = 50; sliders(); results(); };
   $("#lRevert").onclick = () => { Object.assign(work, structuredClone(original)); sliders(); results(); };
   $("#lClose").onclick = $("#lCancel").onclick = () => closeDrawer(true);
   $("#lApply").onclick = () => {
