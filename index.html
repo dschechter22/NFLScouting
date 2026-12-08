@@ -557,7 +557,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function twoPathDefaults() {
   return { minDb:100, compW:0.5, eliteFrom:80, eliteW:0.3, multiW:0.4, multiCap:2, g5Disc:0.5, g5Credit:0.25,
-    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1, wpnW:0.15, wpnFrom:1, wpnCap:1, wpnWaiveLo:82, wpnWaiveHi:86, badW:0.3, badFrom:70, badExempt:89, blosEliteLo:0, blosEliteHi:0, sizeLo:0, sizeHi:0, sizeLowX:1, sizeHighX:1, dbPen:0, dbZ:-1.5, dbElite:90, zBoostFrom:2, zBoostW:0,
+    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0, blosW:0.8, blosWaive:1, blosCap:1, wpnW:0.15, wpnFrom:1, wpnCap:1, wpnWaiveLo:82, wpnWaiveHi:86, badW:0.3, badFrom:70, badExempt:89, blosEliteLo:0, blosEliteHi:0, sizeLo:85, sizeHi:89, sizeLowX:3, sizeHighX:0.5, dbPen:0, dbZ:-1.5, dbElite:90, zBoostFrom:2, zBoostW:0,
     mods:["size","blos","bko"] };
 }
 function qbConfig() {
@@ -610,12 +610,12 @@ function qbConfig() {
       {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (starts)"}, {id:"tgap", name:"Team strength edge over opponents, SRS (starts)"}]), weight:0},
       // shown for reference only (weight 0): experience is a draft consideration, not part of the prospect grade
       {...metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]), weight:0},
-      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first PFF pass grade of 80+)"}]), weight:25},
+      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first PFF pass grade of 80+)"}]), weight:50},
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
       // Size is scored against NFL starters, not college QBs: 50 = the combine size of an average NFL starting QB
       // (QBs with a 250+ attempt season since 2016, nflverse combine data: 75.0 in, SD 1.77; 223 lb, SD 9.8),
       // stretched 1.6x. Most college QBs land below 50.
-      {...metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}]), spread:1.6, baseline:NFL_QB_SIZE, zmap:SIZE_ZMAP, weight:60}
+      {...metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}]), spread:1.6, baseline:NFL_QB_SIZE, zmap:SIZE_ZMAP, weight:90}
     ],
     film: { include:true, weight:50, categories: [
       cat("accS","Accuracy: short",10), cat("accM","Accuracy: middle",10), cat("accD","Accuracy: deep",10),
@@ -631,7 +631,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:45, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:46, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -677,6 +677,12 @@ function v3to4(s) {
 }
 // v44: team strength share of competition back to 0 (it rewarded weak teams in strong conferences and lowered the fit).
 // v45: optional elite-season behind-LOS waiver, size scaling by production and deal-breaker penalty, all off
+// v46: no age penalty (breakout age carries it), breakout weight 50, size weight 90 and scaled by the grade: a below-average
+// size counts 3 times at a grade of 85 or less and half at 89 or more (draft fit AUC 0.916 to 0.928, rho 0.525 to 0.559)
+function v45to46(s) { const q = s.config?.QB, t = q?.twoPath; if (t) { if (t.oldW === 0.8) t.oldW = 0;
+    if (!t.sizeHi) Object.assign(t, { sizeLo:85, sizeHi:89, sizeLowX:3, sizeHighX:0.5 }); }
+  const w = (id, a, b) => { const m = q?.metrics?.find(x => x.id === id); if (m && m.weight === a) m.weight = b; }; w("bko", 25, 50); w("size", 60, 90);
+  s.version = 46; return s; }
 function v44to45(s) { const t = s.config?.QB?.twoPath; if (t) for (const [k, v] of Object.entries({ blosEliteLo:0, blosEliteHi:0, sizeLo:0, sizeHi:0, sizeLowX:1, sizeHighX:1, dbPen:0, dbZ:-1.5, dbElite:90 })) t[k] ??= v; s.version = 45; return s; }
 function v43to44(s) { const q = s.config?.QB; if (q && q.compTalentShare === 0.33) q.compTalentShare = 0; s.version = 44; return s; }
 // v43: off-target % weighted 140 (was 70); new medium-depth pass grade (weight 30); offense grade, clean-pocket grade and
@@ -926,6 +932,7 @@ function migrate(s) {
   if (s.version === 42) s = v42to43(s);
   if (s.version === 43) s = v43to44(s);
   if (s.version === 44) s = v44to45(s);
+  if (s.version === 45) s = v45to46(s);
   return s;
 }
 function load() {
@@ -1166,7 +1173,7 @@ const TP_FIELDS = [
   ["wpnW","Weapons penalty per SD of receiver talent",0.05], ["wpnFrom","Weapons penalty starts at (SD above average)",0.1], ["wpnCap","Weapons penalty cap",0.05], ["wpnWaiveLo","Weapons penalty fades out from grade",0.5], ["wpnWaiveHi","Weapons penalty gone at grade",0.5],
   ["badW","Peak path: penalty per 10 pass-grade points below the bad-season line",0.05], ["badFrom","Bad-season line (pass grade)",1], ["badExempt","No bad-season penalty once a QB reaches (pass or offense grade)",0.5],
   ["blosEliteLo","Behind-LOS waiver by best pass grade: starts at (0 = off)",0.5], ["blosEliteHi","Behind-LOS waiver by best pass grade: full at",0.5],
-  ["sizeLo","Size scaling: best pass grade at or under (0 = off)",0.5], ["sizeHi","Size scaling: best pass grade at or over",0.5], ["sizeLowX","Below-average size counts this many times for the lower producer",0.1], ["sizeHighX","... and this many times for the elite producer",0.1],
+  ["sizeLo","Size scaling: overall grade at or under (0 = off)",0.5], ["sizeHi","Size scaling: overall grade at or over",0.5], ["sizeLowX","Below-average size counts this many times at the lower grade",0.1], ["sizeHighX","... and this many times at the higher grade",0.1],
   ["dbPen","Deal-breaker penalty per trait (size or behind-LOS z at or below the line), 0 = off",0.05], ["dbZ","Deal-breaker line (z)",0.1], ["dbElite","No deal-breaker penalty with a best pass grade of",0.5],
   ["zBoostFrom","Outlier boost starts at (SD)",0.1], ["zBoostW","Outlier boost weight (0 = off)",0.05]];
 function twoPathNote(r) {
@@ -1232,20 +1239,20 @@ function computeTwoPath(pos, players, cfgOverride) {
     // deal-breakers: without an elite season (best pass grade under dbElite), each of size and behind-LOS at or below dbZ costs dbPen
     const dbN = tp.dbPen && (best.pg ?? 0) < (tp.dbElite ?? 90) ? ["size", "blos"].filter(id => (best.o.mz?.[id] ?? 0) <= (tp.dbZ ?? -1.5)).length : 0;
     const prod = Math.max(peak, sust) - blosPen - dbN * (tp.dbPen ?? 0);
-    // a below-average size counts sizeLowX times for a best pass grade at or under sizeLo, sizeHighX times at or over sizeHi
-    const sT = tp.sizeHi > tp.sizeLo && best.pg !== null ? clamp((best.pg - tp.sizeLo) / (tp.sizeHi - tp.sizeLo), 0, 1) : null;
-    const sizeX = sT === null ? 1 : (tp.sizeLowX ?? 1) + sT * ((tp.sizeHighX ?? 1) - (tp.sizeLowX ?? 1));
-    let modT = 0; for (const m of modMs) { let z = best.o.mz?.[m.id]; if (z === null || z === undefined) continue;
-      if (m.id === "size" && z < 0) z *= sizeX;
-      modT += m.weight * (m.zmap ? zmapPull(m.zmap, clamp(50 + z * CURVE_SD, 0, 100)) : z); }
-    score.set(p.id, { s: wAll ? (prod * wProd + modT) / wAll : prod, info: { path: peak >= sust ? "peak" : "sustained", peak, sust, best, fin, topAvg, youth, multiS, low, old, badPen, blosPen, waive, modT: wAll ? modT / wAll : 0, wpnZ, wpnRaw, wpnK: wAll ? wProd / wAll : 1 } });
+    let modT = 0, sizeC = 0; for (const m of modMs) { const z = best.o.mz?.[m.id]; if (z === null || z === undefined) continue;
+      const c = m.weight * (m.zmap ? zmapPull(m.zmap, clamp(50 + z * CURVE_SD, 0, 100)) : z); modT += c; if (m.id === "size" && c < 0) sizeC = c; }
+    score.set(p.id, { s: wAll ? (prod * wProd + modT) / wAll : prod, info: { path: peak >= sust ? "peak" : "sustained", peak, sust, best, fin, topAvg, youth, multiS, low, old, badPen, blosPen, waive, dbN, modT: wAll ? modT / wAll : 0, sizeC: wAll ? sizeC / wAll : 0, wpnZ, wpnRaw, wpnK: wAll ? wProd / wAll : 1 } });
   }
   const st = meanSd(pop.map(p => score.get(p.id)?.s).filter(x => x !== undefined));
   // weapons penalty fades out between two grades (before the penalty), so elite QBs are not marked down for their receivers;
   // the curve keeps the pre-penalty scale, so the penalty lowers only the QBs it hits
   if (st && st.sd) for (const x of score.values()) { const i = x.info, g0 = curveG((x.s - st.mean) / st.sd, cfg.gradeSd ?? GRADE_SD, cfg.gradeShift);
     const lo = tp.wpnWaiveLo ?? 82, hi = tp.wpnWaiveHi ?? 86; i.wpnWaive = hi > lo ? clamp((g0 - lo) / (hi - lo), 0, 1) : g0 >= hi ? 1 : 0;
-    i.wpnPen = i.wpnRaw * (1 - i.wpnWaive); x.s -= i.wpnPen * i.wpnK; }
+    i.wpnPen = i.wpnRaw * (1 - i.wpnWaive); x.s -= i.wpnPen * i.wpnK;
+    // size scaled by the grade itself (before this step): a below-average size counts sizeLowX times at a grade of sizeLo or
+    // less and sizeHighX times at sizeHi or more, so a small QB needs a first-round grade to keep the size penalty small
+    if (tp.sizeHi > tp.sizeLo && i.sizeC < 0) { const t = clamp((g0 - tp.sizeLo) / (tp.sizeHi - tp.sizeLo), 0, 1);
+      i.sizeAdj = ((tp.sizeLowX ?? 1) + t * ((tp.sizeHighX ?? 1) - (tp.sizeLowX ?? 1)) - 1) * i.sizeC; x.s += i.sizeAdj; } }
   const res = new Map();
   for (const p of list) { const b = base.res.get(p.id), x = score.get(p.id);
     if (!x || !st || !st.sd) { res.set(p.id, b); continue; }

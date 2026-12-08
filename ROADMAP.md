@@ -29,13 +29,13 @@ Requests recorded 2026-12-08. Status is updated as items ship.
 - [x] Filter wording: "greater than" and "less than" instead of "at least" and "at most"
 
 ## Model
-- [ ] Bo Nix and Jaxson Dart grade too low for their production: find why (age?) and fix
-  - Found: Nix loses about 1 SD to the behind-LOS penalty (Oregon screens) and 0.5 to the age-23 penalty. Removing the age penalty raises draft fit (AUC 0.916 to 0.927); awaiting approval. Dart is 12th of all QBs at 87.7, close to his pick.
-- [ ] Size: bigger penalty for small QBs who are not elite producers (Lopez, Mensah, Sayin); smaller for elite producers (Kyler Murray)
-  - Size scaling by best pass grade added in Settings (off). It barely moves Mensah or Sayin, because each had a 92 pass-grade season; fit gain is small (rho +0.005).
-- [ ] Breakout age: weigh it more, together with the other stats
-  - Weight 50 (from 25) raises rho 0.537 to 0.545 alongside the age change; awaiting approval. Fixed a bug: breakout age counted tiny samples (Sellers' 4-pass 2023 season).
-- [ ] Deal-breakers: a non-elite producer with a deal-breaker stat (for example 0 size, very high behind-LOS share) should not climb on other strengths; a QB with no deal-breakers and elite traits should stand out
+- [x] Bo Nix and Jaxson Dart grade too low for their production: find why (age?) and fix
+  - Found: Nix loses about 1 SD to the behind-LOS penalty (Oregon screens) and 0.5 to the age-23 penalty. Age penalty removed (v46); behind-LOS penalty kept in full by choice. Nix 72 to 75. Dart is 12th of all QBs at 87.7, close to his pick.
+- [x] Size: bigger penalty for small QBs who are not elite producers (Lopez, Mensah, Sayin); smaller for elite producers (Kyler Murray)
+  - Shipped in v46: size weight 90, scaled by the overall grade (3x at 85 or less, 0.5x at 89+). Mensah 84 to 82, Sayin 80 to 77, Lopez 83 to 80, Young 92, Murray 90 to 87.
+- [x] Breakout age: weigh it more, together with the other stats
+  - Weight 50 (from 25), shipped in v46. Fixed a bug: breakout age counted tiny samples (Sellers' 4-pass 2023 season).
+- [ ] (Discussing) Deal-breakers: a non-elite producer with a deal-breaker stat (for example 0 size, very high behind-LOS share) should not climb on other strengths; a QB with no deal-breakers and elite traits should stand out
   - Deal-breaker penalty added in Settings (off): it lowers draft fit at every setting tested (AUC 0.927 to 0.918 or lower).
 - [ ] Rushing floor relative to passing ability, with credit for rushing production against strong competition (SEC)
 - [ ] Specific cases to check: Arch Manning (elite Y/A, AY/A, EPA, good breakout age and size) below Jared Curtis; Drew Mestemaker below Tyree Davis (West Florida); LaNorris Sellers (elite breakout age and rushing)
