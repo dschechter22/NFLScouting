@@ -20,6 +20,7 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
   - Plus arm and Plus athleticism give a grade boost (size to be agreed) (set: Elite arm and Elite athleticism +5, Plus +3, Weak arm and Poor athleticism -5, creation OOS +/-3; one tag per tool; editable on My Board)
 - [x] Automatic "Not draft eligible" tag (fewer than 3 years since high school from high school class or date of birth; otherwise fewer than 3 seasons logged by PFF)
 - [x] Filter on tags (+ Filter, "has" or "does not have")
+- [x] Weight Lab: tag grade boosts, included in its fit and ranking, saved with Apply
 
 ## Look and feel
 - [x] Rename "Scouting Board" to "My Scout"

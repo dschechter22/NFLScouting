@@ -169,8 +169,8 @@
   .side .note { margin:0 0 8px; } .frow, .brow { display:flex; align-items:center; gap:8px; padding:4px 0; } .frow span:first-of-type { cursor:pointer; flex:1; }
   .brow > span { flex:1; } .brow input { height:28px; } .brow input[type=number] { width:64px; } .brow input:not([type]) { flex:1; }
   .warnline { color:var(--f0); }
-  .side input, .mbar input, .htags input { background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; padding:0 8px; font:inherit; }
-  .side input:focus, .mbar input:focus, .htags input:focus { outline:none; border-color:var(--accent); }
+  #lTags input, .side input, .mbar input, .htags input { background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; padding:0 8px; font:inherit; }
+  #lTags input { height:30px; } #lTags input:focus, .side input:focus, .mbar input:focus, .htags input:focus { outline:none; border-color:var(--accent); }
   .seg { display:inline-flex; border:1px solid var(--line2); border-radius:4px; overflow:hidden; background:var(--surface); }
   .seg button { border:none; background:none; height:32px; padding:0 16px; color:var(--muted); font-family:var(--font-cond); font-weight:700; font-size:14px; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
   .seg button + button { border-left:1px solid var(--line2); }
@@ -1752,8 +1752,8 @@ function autoTags(p) {
 const tagsAll = p => [...tagsOf(p.id), ...autoTags(p)];
 const tagBoost = id => tagsOf(id).reduce((a, t) => a + (num(mine.boost[t]) ?? 0), 0);
 // your tag boosts add grade points on top of the model grade (yours only; the model and the draft-fit tests ignore them)
-function applyBoost(o) {
-  for (const [id, r] of o.res) { const b = tagBoost(id); if (b && r && r.grade !== null && r.grade !== undefined) o.res.set(id, { ...r, grade: clamp(r.grade + b, 0, 100), boost: b }); }
+function applyBoost(o, boost = mine.boost) {
+  for (const [id, r] of o.res) { const b = tagsOf(id).reduce((a, t) => a + (num(boost[t]) ?? 0), 0); if (b && r && r.grade !== null && r.grade !== undefined) o.res.set(id, { ...r, grade: clamp(r.grade + b, 0, 100), boost: b }); }
   return o;
 }
 const curBoard = () => mine.boards.find(b => b.id === mine.cur) || mine.boards[0] || null;
@@ -2439,6 +2439,7 @@ function openLab() {
   const pos = ui.pos;
   const original = structuredClone(state.config[pos]);
   const work = structuredClone(state.config[pos]);
+  const boostOrig = { ...mine.boost }, workBoost = { ...mine.boost };   // your tag boosts, tried out here and saved on Apply
   let target = "outcome", basis = ui.basis, split = "";
   const root = openDrawer(`
     <div class="dhead" style="padding-bottom:16px">
@@ -2452,7 +2453,8 @@ function openLab() {
       </div>
     </div>
     <div class="dbody"><div class="lab">
-      <div><div class="section-title" style="margin-top:0">Weights</div><div class="bars" id="lSliders"></div></div>
+      <div><div class="section-title" style="margin-top:0">Weights</div><div class="bars" id="lSliders"></div>
+        <div class="section-title">Tag grade boosts</div><div class="bars" id="lTags"></div></div>
       <div id="lResults"></div>
     </div></div>
     <div class="dfoot"><button class="btn" id="lEven">Reset to even</button><button class="btn ghost" id="lRevert">Revert</button>
@@ -2485,8 +2487,17 @@ function openLab() {
     }
   }
 
+  function tagRows() {
+    const here = new Set(state.players.filter(p => p.pos === pos).map(p => p.id));
+    const n = t => Object.entries(mine.tags).filter(([id, ts]) => here.has(id) && ts.includes(t)).length;
+    $("#lTags").innerHTML = `<p class="note" style="margin:0 0 6px">Grade points for each of your tags (yours only). The fit and ranking here include them.</p>`
+      + allTags().map(t => `<div class="wrow"><div><b style="font-weight:600">${esc(t)}</b><div class="muted" style="font-size:12px;margin-top:2px">${n(t)} ${pos}${n(t) === 1 ? "" : "s"} tagged</div></div>
+        <input type="number" step="0.5" min="-20" max="20" data-tb="${esc(t)}" value="${esc(workBoost[t] ?? 0)}" style="width:70px"><span class="wv"></span></div>`).join("");
+    $("#lTags").querySelectorAll("[data-tb]").forEach(i => i.oninput = () => { const v = num(i.value); if (v === null || v === 0) delete workBoost[i.dataset.tb]; else workBoost[i.dataset.tb] = v; results(); });
+  }
+
   function results() {
-    const out = computePos(pos, state.players, basis, work), inPop = inPopFn(work);
+    const out = applyBoost(computePos(pos, state.players, basis, work), workBoost), inPop = inPopFn(work);
     const tv = p => target === "pick" ? (num(p.pick) === null ? null : -num(p.pick)) : num(p.outcomeScore);
     const pop = state.players.filter(p => p.pos === pos && inPop(p));
     const withT = pop.filter(p => tv(p) !== null);
@@ -2530,15 +2541,17 @@ function openLab() {
   $("#lBasis").onchange = e => { basis = e.target.value; results(); };
   $("#lSplit").oninput = e => { split = e.target.value; results(); };
   $("#lEven").onclick = () => { for (const m of work.metrics) m.weight = 50; work.film.weight = 50; sliders(); results(); };
-  $("#lRevert").onclick = () => { Object.assign(work, structuredClone(original)); sliders(); results(); };
+  $("#lRevert").onclick = () => { Object.assign(work, structuredClone(original));
+    for (const k of Object.keys(workBoost)) delete workBoost[k]; Object.assign(workBoost, boostOrig); sliders(); tagRows(); results(); };
   $("#lClose").onclick = $("#lCancel").onclick = () => closeDrawer(true);
   $("#lApply").onclick = () => {
     state.config[pos].metrics.forEach(m => { const w = work.metrics.find(x => x.id === m.id); if (w) m.weight = w.weight; });
     state.config[pos].film.weight = work.film.weight; state.config[pos].film.include = work.film.include;
     if (work.compTalentShare !== undefined) state.config[pos].compTalentShare = work.compTalentShare;
+    mine.boost = { ...workBoost }; saveMine();
     save(); closeDrawer(true); renderAll();
   };
-  sliders(); results();
+  sliders(); tagRows(); results();
 }
 
 // ---------- glossary ----------
