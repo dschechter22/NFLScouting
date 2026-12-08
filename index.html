@@ -3087,7 +3087,7 @@ async function fetchAll(table, select) {
   for (let from = 0; ; from += 1000) {
     // a stable sort is required: without one, page boundaries shift between requests and rows come back duplicated or missing
     let q = sb.from(table).select(select);
-    q = table === "pff_rows" ? q.neq("table_key", "receiving_summary").order("table_key").order("season").order("pff_id") : q.order("id");
+    q = table === "pff_rows" ? q.not("table_key", "in", "(receiving_summary,receiving_depth)").order("table_key").order("season").order("pff_id") : q.order("id");
     const { data, error } = await q.range(from, from + 999);
     if (error) throw error;
     out.push(...data); if (data.length < 1000) break;
