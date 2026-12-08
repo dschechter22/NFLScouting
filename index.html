@@ -417,6 +417,7 @@
   <button class="btn mobile-only" id="btnFilters">Filters</button>
   <label class="check mf" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
   <div class="ctrl mf"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
+  <div class="ctrl mf"><span>Tier</span><select id="fTier"></select></div>
   <div class="ctrl mf"><span>Conference</span><select id="fConf"></select></div>
   <div class="ctrl mf"><span>School</span><select id="fSchool"></select></div>
   <div class="ctrl mf"><span>Min att</span><input id="fMinAtt" type="number" min="0" step="10" placeholder="Any" style="width:62px"></div>
@@ -836,9 +837,9 @@ function load() {
 let state = load();
 function save() { if (cloud) queueSync(); else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
-let ui = { pos:"QB", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", cmp:[], cmpOn:false };
-try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; } catch (e) {}
-const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, cmp: ui.cmp, cmpOn: ui.cmpOn }));
+let ui = { pos:"QB", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", tier:"", cmp:[], cmpOn:false };
+try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; } catch (e) {}
+const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, tier: ui.tier, cmp: ui.cmp, cmpOn: ui.cmpOn }));
 
 // ---------- grading engine ----------
 function meanSd(values) {
@@ -1240,6 +1241,12 @@ function renderPlaceFilters(results) {
     + `<optgroup label="FBS">${[...fbsC].sort().map(c => opt(c, c)).join("")}</optgroup><optgroup label="FCS / other">${[...fcsC].filter(c => !fbsC.has(c)).sort().map(c => opt(c, c)).join("")}</optgroup>`;
   if (ui.conf && ![...cs.options].some(o => o.value === ui.conf)) ui.conf = "";
   cs.value = ui.conf;
+  // tier: "eq:<label>" = exactly that tier, "ge:<label>" = that tier or better
+  const ts = [...state.tiers].sort((a, b) => b.min - a.min), tsel = document.getElementById("fTier");
+  tsel.innerHTML = opt("", "All") + `<optgroup label="Or better">${ts.slice(1).map(t => opt("ge:" + t.label, t.label + " or better")).join("")}</optgroup>`
+    + `<optgroup label="Exactly">${ts.map(t => opt("eq:" + t.label, t.label)).join("")}</optgroup>`;
+  if (ui.tier && ![...tsel.options].some(o => o.value === ui.tier)) ui.tier = "";
+  tsel.value = ui.tier;
   const ss = document.getElementById("fSchool");
   ss.innerHTML = opt("", "All") + schools.map(x => opt(x, x)).join("");
   if (ui.school && !schools.includes(ui.school)) ui.school = "";
@@ -1282,6 +1289,9 @@ function renderBoard(results) {
     if (ui.cmpOn) return true;   // comparison shows exactly the chosen players
     if (ui.school && schoolOf(p, r) !== ui.school) return false;
     if (ui.conf) { const c = ui.conf === "FBS" || ui.conf === "FCS" ? divOf(p, r) : confOf(p, r); if (c !== ui.conf) return false; }
+    if (ui.tier) { const [op, lab] = [ui.tier.slice(0, 2), ui.tier.slice(3)], t = state.tiers.find(t => t.label === lab);
+      if (t) { const g = r?.grade; if (g === null || g === undefined) return false;
+        if (op === "ge" ? g < t.min : tierInfo(g)?.label !== lab) return false; } }
     if (num(ui.minAtt) !== null) { const a = filterVal("att", p, r); if (a !== null && a < num(ui.minAtt)) return false; }
     if (num(ui.minGrade) !== null && !((r.grade ?? -1) >= num(ui.minGrade))) return false;
     for (const f of ui.vf) { const t = num(f.val); if (t === null || (!all && !filterKeys(cfg).some(k => k[0] === f.key))) continue;
@@ -2592,6 +2602,7 @@ document.getElementById("fileImport").onchange = async e => {
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
 document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
+document.getElementById("fTier").onchange = e => { ui.tier = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fConf").onchange = e => { ui.conf = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fSchool").onchange = e => { ui.school = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("btnCmp").onclick = () => { if (ui.cmpOn) { ui.cmpEdit = true; } else { ui.cmpEdit = !ui.cmpEdit; if (ui.cmp.length) ui.cmpOn = true; } saveFilters(); renderAll(); if (ui.cmpEdit || ui.cmpOn) document.getElementById("cmpAdd")?.focus(); };
