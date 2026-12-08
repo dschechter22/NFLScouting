@@ -570,7 +570,10 @@ function rowFor(p, cfg, sel) {
   const bko = breakoutOf(p, cfg), force = {};
   for (const inp of inputsByScope(cfg, "breakout")) v[inp.id] = bko.age;
   if (bko.neverBrokeOut) for (const m of cfg.metrics) if (m.scope === "breakout") force[m.id] = -3;  // curve(-3) = 0
-  return { v, film: filmOf(p, cfg).raw, season, force };
+  // FBS or FCS for the competition multiplier: the graded season's division; for best season, FBS if any qualifying season was
+  const fb = list => list.some(x => x.cfbd?.fbs === true) ? true : list.some(x => x.cfbd?.fbs === false) ? false : null;
+  const fbs = sel === "max" ? fb(ss.filter(s => num(s.starts) === null || num(s.starts) >= (cfg.minStartsForMax ?? 1))) : season ? fb([season]) : null;
+  return { v, film: filmOf(p, cfg).raw, season, force, fbs };
 }
 
 // Score rows against a population of rows: z-score each stat, weight, then re-curve the composite.
@@ -594,10 +597,17 @@ function scoreRows(cfg, popRows, rows) {
   };
   const comp = meanSd(popRows.map(r => one(r).wz));
   // Competition multiplier, applied before the curve: each player's uncapped grade (50 + z x 16.7) is scaled by
-  // the multiplier (schedule 2 SD tougher than average = +compMult %, 2 SD easier = -compMult %, linear in between),
-  // then the scaled grades are curved again over the population. Players with no schedule data get x1.
-  const cIn = cfg.metrics.find(m => m.id === "comp")?.inputs[0]?.id, cSt = cIn && st[cIn], cMax = (cfg.compMult ?? 0) / 100;
-  const multOf = r => { const x = cIn ? r.v[cIn] : null; return cMax && cSt && x !== null && x !== undefined ? 1 + cMax * clamp((x - cSt.mean) / cSt.sd / 2, -1, 1) : 1; };
+  // the multiplier, then the scaled grades are curved again over the population.
+  // FCS seasons get the minimum (1 - compMult %). FBS seasons are compared with FBS schedules only: 2 SD tougher than
+  // the FBS average = +compMult %, 2 SD easier = -compMult %, linear in between. No schedule data = x1.
+  const cIn = cfg.metrics.find(m => m.id === "comp")?.inputs[0]?.id, cMax = (cfg.compMult ?? 0) / 100;
+  const cSt = cIn ? meanSd(popRows.filter(r => r.fbs !== false).map(r => r.v[cIn])) : null;
+  const multOf = r => {
+    if (!cMax) return 1;
+    if (r.fbs === false) return 1 - cMax;
+    const x = cIn ? r.v[cIn] : null;
+    return cSt && x !== null && x !== undefined ? 1 + cMax * clamp((x - cSt.mean) / cSt.sd / 2, -1, 1) : 1;
+  };
   const adjOf = r => { const o = one(r); return o.wz === null || !comp ? null : (50 + (o.wz - comp.mean) / comp.sd * CURVE_SD) * multOf(r); };
   const adjSt = meanSd(popRows.map(adjOf));
   return rows.map(r => { const o = one(r); o.mult = multOf(r); const a = adjOf(r); o.grade = a !== null && adjSt ? curve((a - adjSt.mean) / adjSt.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
@@ -1137,7 +1147,7 @@ function openSettings() {
       <div class="fgrid">
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
-        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier, max +/- % (0 = off)</label><input id="sCm" type="number" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
+        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier, max +/- % (FCS gets the minimum; 0 = off)</label><input id="sCm" type="number" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
         ${pos === "QB" ? `<div class="f"><label>Min pass attempts for a season to count</label><input id="sDb" type="number" min="0" value="${minAtt(cfg)}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
       </div>
@@ -1531,7 +1541,7 @@ const PFF_TABLES = {
     map: r => ({ rYds: num(r.rush_yds), rYpa: num(r.rush_ypc), rTd: num(r.rush_td), comp: num(r.opp_srs) }),
     keep: [],
     apply(p, se, r, season) {
-      se.cfbd = { starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
+      se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
       if (num(se.starts) === null && num(r.starts) !== null) se.starts = num(r.starts);
       // roster height and weight: the latest season wins, unless you typed your own
       p.career ||= {}; p.csrc ||= {};
