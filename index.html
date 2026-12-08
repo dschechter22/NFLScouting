@@ -497,7 +497,9 @@ const GRADE_SD = 50 / 4;
 // games of evidence the competition value is blended with: a QB with this many starts keeps half of his own schedule value
 const COMP_SHRINK = 6;
 // combine height and weight of NFL starting QBs (250+ attempts in a season, 2016-2024; 77 players with combine data)
-const NFL_QB_SIZE = { ht: { mean: 75.04, sd: 1.77 }, wt: { mean: 223.0, sd: 9.8 } };
+// Size midpoint (scores 50): set a little under the average NFL starter (75.0 in, 223 lb) so QBs of 6'2"-6'3" and
+// about 218 lb sit at average; the spread (SDs) is the NFL starters' own.
+const NFL_QB_SIZE = { ht: { mean: 74.5, sd: 1.77 }, wt: { mean: 218.0, sd: 9.8 } };
 const curveG = (z, sd = GRADE_SD) => clamp(50 + z * sd, 0, 100);
 const fmt = v => v === null || v === undefined ? "-" : String(Math.round(v * 1000) / 1000);
 
@@ -568,7 +570,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:26, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:27, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -611,6 +613,12 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v27: size midpoint lowered to 74.5 in / 218 lb.
+function v26to27(s) {
+  const z = s.config?.QB?.metrics.find(m => m.id === "size");
+  if (z && z.baseline?.ht?.mean === 75.04 && z.baseline?.wt?.mean === 223) z.baseline = NFL_QB_SIZE;
+  s.version = 27; return s;
 }
 // v26: adds the overall PFF pass grade (weight 80) and raises TWP% to 80; the pressure stats (sack rate, pressured grade,
 // pressured TWP%) drop to 30 each so pressure is not counted three times.
@@ -776,6 +784,7 @@ function migrate(s) {
   if (s.version === 23) s = v23to24(s);
   if (s.version === 24) s = v24to25(s);
   if (s.version === 25) s = v25to26(s);
+  if (s.version === 26) s = v26to27(s);
   return s;
 }
 function load() {
@@ -1896,7 +1905,7 @@ const DEFAULT_GLOSSARY = {
     comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; that is why it gets a minority share (default 33%, slider in Settings and the Weight Lab). A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
     exp:  { desc:"Shown for reference, weight 0 by default: experience is a draft consideration, not part of the prospect grade. Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
     bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
-    size: { desc:"Height and weight against an average NFL starting QB, averaged, so taller and heavier both score higher. 50 = NFL starter size (6'3\", 223 lb at the combine), so most college QBs score below 50. Stretched 1.6x: 6'4\" 252 scores about 97, 6'4\" 210 about 40, 6'0\" 207 about 5. The stretch also gives size more pull on the overall grade; lower its weight to offset. In the overall grade, size above 50 is barely a plus (100 counts like +0.3 SD), while below 50 the penalty grows faster than the score drops: 30 counts as -1.4 SD, 10 as -3.4, 0 as -5.", source:"Player size: school roster listings via CollegeFootballData (latest season); type combine or pro day numbers on the Stats tab and they are kept. Baseline: nflverse combine data for the 77 QBs with a 250+ attempt NFL season since 2016 (height 75.0 in, SD 1.77; weight 223 lb, SD 9.8). College listings are often a few pounds generous, so roster weights may score slightly high.", coverage:"Players with no listed height or weight are graded without size." },
+    size: { desc:"Height and weight against an average NFL starting QB, averaged, so taller and heavier both score higher. 50 = 6'2.5\" and 218 lb, a little under the average NFL starter (6'3\", 223 lb at the combine), so most college QBs still score below 50. Stretched 1.6x, so for example Bryce Young (6'0\" 194) scores 0, Jayden Daniels (6'4\" 210) 50, Fernando Mendoza (6'5\" 225) 78. The stretch also gives size more pull on the overall grade; lower its weight to offset. In the overall grade, size above 50 is barely a plus (100 counts like +0.3 SD), while below 50 the penalty grows faster than the score drops: 30 counts as -1.4 SD, 10 as -3.4, 0 as -5.", source:"Player size: school roster listings via CollegeFootballData (latest season); type combine or pro day numbers on the Stats tab and they are kept. Baseline: nflverse combine data for the 77 QBs with a 250+ attempt NFL season since 2016 (height 75.0 in, SD 1.77; weight 223 lb, SD 9.8). College listings are often a few pounds generous, so roster weights may score slightly high.", coverage:"Players with no listed height or weight are graded without size." },
     qbr:  { desc:"ESPN Total QBR, 0 to 100, where 50 is roughly average. Adjusted for the strength of opposing defenses. Used only to find the breakout season; not graded directly.", source:"ESPN college football QBR pages.", coverage:"ESPN's all-time college QBR leaderboard includes seasons from 2004; earlier seasons not confirmed." }
   }
 };
