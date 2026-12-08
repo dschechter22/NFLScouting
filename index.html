@@ -125,6 +125,7 @@
   .tagmenu .tq { display:flex; gap:6px; margin-bottom:6px; } .tagmenu .tq button.btn { display:inline-flex; align-items:center; width:auto; height:28px; padding:0 12px; font-size:13px; border:1px solid var(--line2); background:var(--surface); }
   .tagmenu .tq button.btn.ghost { border-color:transparent; background:none; }
   .tagmenu label { display:flex; align-items:center; gap:8px; margin:0; padding:3px 4px; border-radius:3px; cursor:pointer; font-weight:500; font-size:14px; text-transform:none; letter-spacing:0; color:var(--text); }
+  .tagmenu .tqhead { position:sticky; top:-10px; margin:-10px -10px 4px; padding:10px 10px 2px; background:var(--surface); z-index:1; border-bottom:1px solid var(--line2); }
   .tagmenu label:hover { background:var(--surface2); }
   .menu button { display:block; width:100%; text-align:left; background:none; border:none; padding:9px 12px; border-radius:3px; cursor:pointer; font-weight:500; }
   .menu button:hover { background:var(--surface2); }
@@ -3191,16 +3192,17 @@ function renderTagFilter() {
   const same = f => { const g = list.filter(f); return g.length === n && g.every(t => ui.tags.includes(t)); };
   btn.textContent = !n ? "Any" : n === 1 ? (ui.tagMode === "none" ? "Not " : ui.tagMode === "only" ? "Only " : "") + ui.tags[0] : `${{ all: "All", any: "Any", only: "Only", none: "No" }[ui.tagMode]} ${same(POS_TAG) ? "positive" : same(NEG_TAG) ? "negative" : `of ${n} tags`}`;
   const m = document.getElementById("tagMenu");
-  m.innerHTML = `<div class="seg">${[["all", "Has all"], ["any", "Has any"], ["only", "Only these"], ["none", "Has none"]].map(([k, l]) => `<button data-tm="${k}" class="${ui.tagMode === k ? "on" : ""}">${l}</button>`).join("")}</div>`
-    + `<div class="tq"><button class="btn" data-tq="pos">Positive</button><button class="btn" data-tq="neg">Negative</button><button class="btn ghost" data-tq="clr">Clear</button></div>`
+  m.innerHTML = `<div class="tqhead"><div class="seg">${[["all", "Has all"], ["any", "Has any"], ["only", "Only these"], ["none", "Has none"]].map(([k, l]) => `<button data-tm="${k}" class="${ui.tagMode === k ? "on" : ""}">${l}</button>`).join("")}</div>`
+    + `<div class="tq"><button class="btn" data-tq="pos">Positive</button><button class="btn" data-tq="neg">Negative</button><button class="btn ghost" data-tq="clr">Clear</button></div></div>`
     + list.map(t => `<label><input type="checkbox" data-tg="${esc(t)}"${ui.tags.includes(t) ? " checked" : ""}>${esc(t)}</label>`).join("");
-  const done = () => { saveFilters(); renderTagFilter(); renderBoard(computeAll()); };
+  const done = () => { saveFilters(); renderTagFilter(); placeTagMenu(); renderBoard(computeAll()); };
   m.querySelectorAll("[data-tm]").forEach(b => b.onclick = () => { ui.tagMode = b.dataset.tm; done(); });
   m.querySelectorAll("[data-tq]").forEach(b => b.onclick = () => { const q = b.dataset.tq; ui.tags = q === "clr" ? [] : list.filter(q === "pos" ? POS_TAG : NEG_TAG); if (q !== "clr" && ui.tagMode === "all") ui.tagMode = "any"; done(); });
   m.querySelectorAll("[data-tg]").forEach(c => c.onchange = () => { const t = c.dataset.tg; ui.tags = c.checked ? [...ui.tags, t] : ui.tags.filter(x => x !== t); done(); });
 }
-document.getElementById("fTagsBtn").onclick = e => { e.stopPropagation(); renderTagFilter(); const m = document.getElementById("tagMenu"), r = document.getElementById("tagCtrl").getBoundingClientRect();
-  const right = r.left + 380 > innerWidth; m.style.left = right ? "auto" : "0"; m.style.right = right ? "0" : "auto"; m.classList.toggle("open"); };
+function placeTagMenu() { const m = document.getElementById("tagMenu"), r = document.getElementById("tagCtrl").getBoundingClientRect();
+  const right = r.left + 380 > innerWidth; m.style.left = right ? "auto" : "0"; m.style.right = right ? "0" : "auto"; }
+document.getElementById("fTagsBtn").onclick = e => { e.stopPropagation(); renderTagFilter(); placeTagMenu(); document.getElementById("tagMenu").classList.toggle("open"); };
 document.getElementById("tagMenu").onclick = e => e.stopPropagation();
 document.addEventListener("click", () => document.getElementById("tagMenu").classList.remove("open"));
 renderTagFilter();
