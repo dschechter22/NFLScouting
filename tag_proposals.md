@@ -157,9 +157,9 @@ Keelon Russell and Kamario Taylor are not draft eligible for 2027 but carry defa
 
 # Pocket awareness and processing (loaded)
 
-Pocket awareness is set by rule: career pressure-to-sack rate (college seasons with 100+ dropbacks, 500+ career dropbacks) at least 1 SD better than the mean of 884 FBS QBs (mean 18.9%, SD 5.2%): Plus at 13.7% or lower, Poor at 24.1% or higher. Boost 0 for both, since pressure-to-sack is already in the model; the tags are for display and filters.
+Pocket awareness is set by rule: career pressure-to-sack rate (college seasons with 100+ dropbacks; no career minimum beyond the 300 dropbacks needed to be in the pool) at least 1 SD better than the mean of 884 FBS QBs (mean 18.9%, SD 5.2%): Plus at 13.7% or lower, Poor at 24.1% or higher. Boost 0 for both, since pressure-to-sack is already in the model; the tags are for display and filters.
 
-Plus pocket awareness: Finley, Minshew, Tua, Jordan Love, James Morgan, Mac Jones, Purdy, Stroud, Bennett, Penix, Nix, Will Howard, Riley Leonard, Mellott, Allar, Nussmeier, CJ Carr, Chambliss, Dampier, Mestemaker, Maiava, Avery Johnson.
+Plus pocket awareness: Lock, Finley, Minshew, Tua, Jordan Love, James Morgan, Mac Jones, Oladokun, Purdy, Stroud, Richardson, Bennett, Penix, Nix, Will Howard, Riley Leonard, Mellott, Allar, Nussmeier, CJ Carr, Simmons, Chambliss, Dampier, Mestemaker, Maiava, Avery Johnson.
 Poor pocket awareness: Ridder, Howell, Hooker, McKee, Jayden Daniels, Milroe.
 
 Plus processing (+2): Burrow, Tua, Stroud, Bryce Young, Mendoza, Mac Jones.
