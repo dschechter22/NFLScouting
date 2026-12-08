@@ -527,7 +527,7 @@ function qbConfig() {
     // competition multiplier: the overall grade is scaled up or down by up to this many percent, by schedule strength
     compMult: 15,
     // share of the competition blend that comes from the team talent edge (the rest is opponent pass defense)
-    compTalentShare: 0.33,
+    compTalentShare: 0,
     gradeShift: 0,
     gradeSd: 13.5,
     // age multiplier: younger than average in the graded season scales the grade up, older scales it down
@@ -590,7 +590,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:43, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:44, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -634,6 +634,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v44: team strength share of competition back to 0 (it rewarded weak teams in strong conferences and lowered the fit).
+function v43to44(s) { const q = s.config?.QB; if (q && q.compTalentShare === 0.33) q.compTalentShare = 0; s.version = 44; return s; }
 // v43: off-target % weighted 140 (was 70); new medium-depth pass grade (weight 30); offense grade, clean-pocket grade and
 // sack % added for reference at weight 0 (no added draft signal in testing).
 function v42to43(s) { const q = s.config?.QB; if (!q) { s.version = 43; return s; }
@@ -879,6 +881,7 @@ function migrate(s) {
   if (s.version === 40) s = v40to41(s);
   if (s.version === 41) s = v41to42(s);
   if (s.version === 42) s = v42to43(s);
+  if (s.version === 43) s = v43to44(s);
   return s;
 }
 function load() {
@@ -2157,7 +2160,7 @@ const DEFAULT_GLOSSARY = {
     blos: { desc:"Share of passing yards gained on throws caught at or behind the line of scrimmage (screens, swings, flares). A high share means the yardage came from scheme and receivers rather than from throwing. Lower is better. Blended with the average by attempts (100-attempt weight). Weight 30: a high share often says more about the offense (Clemson, Lincoln Riley) than the QB.", source:"PFF passing depth report (behind_los_yards over total yards).", coverage:"2022-2026, FBS and FCS." },
     ptwp: { desc:"Turnover-worthy play rate on pressured dropbacks: whether he protects the ball or forces it under duress. Lower is better. Blended with the average by pressured dropbacks, the same way as the pressured grade.", source:"PFF passing pressure report (pressure_twp_rate).", coverage:PFF_COV },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate (missed tackles forced per carry) and yards after contact per attempt: PFF rushing summary.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: loaded for 2026 so far; seasons without them are graded on the other three inputs." },
-    comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; that is why it gets a minority share (default 33%, slider in Settings and the Weight Lab). A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
+    comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; so its share defaults to 0% (it rewarded weak teams in strong conferences and lowered the fit to past drafts); the slider is in Settings and the Weight Lab. A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
     exp:  { desc:"Shown for reference, weight 0 by default: experience is a draft consideration, not part of the prospect grade. Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
     bko:  { desc:"Age on September 1 of the first season with the minimum pass attempts and a PFF pass grade of 80 or higher. Younger is better: early production is one of the strongest prospect signals. A QB whose PFF seasons never reach 80 never broke out and scores 0. Seasons before the first one loaded (2018 for now) are not seen, so an earlier breakout reads later than it was.", source:"Calculated from the PFF passing summary and date of birth (or the high school class estimate).", coverage:PFF_COV },
     size: { desc:"Height and weight against an average NFL starting QB, averaged, so taller and heavier both score higher. 50 = 6'2.5\" and 218 lb, a little under the average NFL starter (6'3\", 223 lb at the combine), so most college QBs still score below 50. Stretched 1.6x, so for example Bryce Young (6'0\" 194) scores 0, Jayden Daniels (6'4\" 210) 50, Fernando Mendoza (6'5\" 225) 78. The stretch also gives size more pull on the overall grade; lower its weight to offset. In the overall grade, size above 50 is barely a plus (100 counts like +0.3 SD), while below 50 the penalty grows faster than the score drops: 30 counts as -1.2 SD, 10 as -2.7, 0 as -3.8.", source:"Player size: school roster listings via CollegeFootballData (latest season); type combine or pro day numbers on the Stats tab and they are kept. Baseline: nflverse combine data for the 77 QBs with a 250+ attempt NFL season since 2016 (height 75.0 in, SD 1.77; weight 223 lb, SD 9.8). College listings are often a few pounds generous, so roster weights may score slightly high.", coverage:"Players with no listed height or weight are graded without size." },
