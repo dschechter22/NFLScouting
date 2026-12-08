@@ -500,7 +500,7 @@
   <div class="ctrl mf"><span>Conference</span><select id="fConf"></select></div>
   <div class="ctrl mf"><span>School</span><select id="fSchool"></select></div>
   <div class="ctrl mf"><span>Min att</span><input id="fMinAtt" type="number" min="0" step="10" placeholder="Any" style="width:62px"></div>
-  <div class="ctrl mf"><span>Min grade</span><input id="fMinGrade" type="number" min="0" max="100" step="1" placeholder="Any" style="width:52px"></div>
+  <div class="ctrl mf"><span>Min grade</span><input id="fMinGrade" type="number" min="0" max="120" step="1" placeholder="Any" style="width:52px"></div>
   <button class="btn mf" id="btnAddF">+ Filter</button>
   <button class="btn ghost mf" id="btnClrF">Clear filters</button>
   <div class="ctrl mf"><span>Status</span><select id="fStatus"><option value="all">All</option><option value="drafted">Drafted</option><option value="prospect">Prospects</option></select></div>
@@ -560,10 +560,13 @@ const PLACEHOLDER_FILM = {
   CB:  ["Man Coverage","Zone Coverage","Ball Skills","Speed","Press","Tackling","Hips/Fluidity"],
   S:   ["Range","Coverage","Run Support","Ball Skills","Tackling","Instincts"]
 };
+// grades with tag boosts can pass 100, so the top tiers sit above it
 const DEFAULT_TIERS = [
-  {label:"Generational", min:95}, {label:"Elite", min:90}, {label:"Round 1", min:85}, {label:"Round 2", min:80},
-  {label:"Day 2", min:70}, {label:"Day 3", min:60}, {label:"UDFA", min:0}
+  {label:"Generational", min:102}, {label:"Elite", min:98}, {label:"Top 10 pick", min:90}, {label:"Round 1", min:85},
+  {label:"Round 2", min:80}, {label:"Day 2", min:70}, {label:"Day 3", min:55}, {label:"UDFA", min:0}
 ];
+// the v36-v46 default cutoffs, replaced in v47 when unedited
+const V36_TIERS = [95, 90, 85, 80, 70, 60, 0];
 // the v20-v35 default cutoffs, replaced in v36 when unedited
 const PREV_TIERS = [95, 90, 85, 75, 60, 55, 50, 0];
 // How a size score counts in the overall grade: [score, pull in SD]. Above NFL starter size (50) is barely a plus;
@@ -571,8 +574,8 @@ const PREV_TIERS = [95, 90, 85, 75, 60, 55, 50, 0];
 const SIZE_ZMAP = [[0, -3.8], [10, -2.7], [30, -1.2], [50, 0], [100, 0.3]];
 const OLD_SIZE_ZMAP = [[0, -5], [10, -3.4], [30, -1.4], [50, 0], [100, 0.3]];
 const OLD_TIERS = [76.3, 68.8, 61.3, 53.8, 46.3, 0];
-// one hue per tier (purple, gold, green, blue, orange, brown, gray), each dark enough for white chip text
-const TIER_COLORS = ["#6d3fa8","#8f6b00","#13804a","#2563eb","#c2570c","#8a5a2b","#6b7280"];
+// one hue per tier (purple, gold, teal, green, blue, orange, brown, gray), each dark enough for white chip text
+const TIER_COLORS = ["#6d3fa8","#8f6b00","#0e7490","#13804a","#2563eb","#c2570c","#8a5a2b","#6b7280"];
 const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts", breakout:"Auto: breakout age" };
 
 const uid = () => Math.random().toString(36).slice(2,10);
@@ -675,7 +678,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:46, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:47, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -723,6 +726,10 @@ function v3to4(s) {
 // v45: optional elite-season behind-LOS waiver, size scaling by production and deal-breaker penalty, all off
 // v46: no age penalty (breakout age carries it), breakout weight 50, size weight 90 and scaled by the grade: a below-average
 // size counts 3 times at a grade of 85 or less and half at 89 or more (draft fit AUC 0.916 to 0.928, rho 0.525 to 0.559)
+// v47: tiers for grades that can pass 100 (tag boosts are no longer capped): Generational 102, Elite 98, Top 10 pick 90,
+// Round 1 85, Round 2 80, Day 2 70, Day 3 55. Tiers you edited are kept.
+function v46to47(s) { const mins = (s.tiers || []).map(t => t.min).sort((a, b) => b - a);
+  if (!s.tiers || JSON.stringify(mins) === JSON.stringify(V36_TIERS)) s.tiers = structuredClone(DEFAULT_TIERS); s.version = 47; return s; }
 function v45to46(s) { const q = s.config?.QB, t = q?.twoPath; if (t) { if (t.oldW === 0.8) t.oldW = 0;
     if (!t.sizeHi) Object.assign(t, { sizeLo:85, sizeHi:89, sizeLowX:3, sizeHighX:0.5 }); }
   const w = (id, a, b) => { const m = q?.metrics?.find(x => x.id === id); if (m && m.weight === a) m.weight = b; }; w("bko", 25, 50); w("size", 60, 90);
@@ -977,6 +984,7 @@ function migrate(s) {
   if (s.version === 43) s = v43to44(s);
   if (s.version === 44) s = v44to45(s);
   if (s.version === 45) s = v45to46(s);
+  if (s.version === 46) s = v46to47(s);
   return s;
 }
 function load() {
@@ -1762,7 +1770,7 @@ const tagsAll = p => [...tagsOf(p.id), ...autoTags(p)];
 const tagBoost = id => tagsOf(id).reduce((a, t) => a + (num(mine.boost[t]) ?? 0), 0);
 // your tag boosts add grade points on top of the model grade (yours only; the model and the draft-fit tests ignore them)
 function applyBoost(o, boost = mine.boost) {
-  for (const [id, r] of o.res) { const b = tagsOf(id).reduce((a, t) => a + (num(boost[t]) ?? 0), 0); if (b && r && r.grade !== null && r.grade !== undefined) o.res.set(id, { ...r, grade: clamp(r.grade + b, 0, 100), boost: b }); }
+  for (const [id, r] of o.res) { const b = tagsOf(id).reduce((a, t) => a + (num(boost[t]) ?? 0), 0); if (b && r && r.grade !== null && r.grade !== undefined) o.res.set(id, { ...r, grade: Math.max(0, r.grade + b), boost: b }); }
   return o;
 }
 const curBoard = () => mine.boards.find(b => b.id === mine.cur) || mine.boards[0] || null;
@@ -2391,7 +2399,7 @@ function openSettings() {
     });
     $("#cAdd").onclick = () => { cfg.film.categories.push(cat(uid(), "New category", 10)); draw(); };
   }
-  $("#tierList").innerHTML = work.tiers.map((t, i) => `<div class="f"><label style="color:${TIER_COLORS[i] || "inherit"}">${esc(t.label)}</label><input type="number" min="0" max="100" data-i="${i}" value="${t.min}"></div>`).join("");
+  $("#tierList").innerHTML = work.tiers.map((t, i) => `<div class="f"><label style="color:${TIER_COLORS[i] || "inherit"}">${esc(t.label)}</label><input type="number" min="0" max="120" data-i="${i}" value="${t.min}"></div>`).join("");
   $("#tierList").querySelectorAll("input").forEach(inp => inp.oninput = () => work.tiers[inp.dataset.i].min = Number(inp.value) || 0);
   $("#sPos").onchange = e => { pos = e.target.value; draw(); };
   $("#sClose").onclick = $("#sCancel").onclick = () => closeDrawer(true);
