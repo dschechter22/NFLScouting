@@ -170,6 +170,9 @@
   .method p:last-child { margin-bottom:0; }
 
   /* ---------- drawer ---------- */
+  .scrim { overscroll-behavior:contain; touch-action:pan-y; }
+  .drawer { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  body.drawer-open { overflow:hidden; }
   .scrim { position:fixed; inset:0; background:rgba(3,10,22,.6); z-index:20; display:flex; justify-content:flex-end; }
   .drawer { width:100%; max-width:1080px; height:100%; background:var(--bg); border-left:1px solid var(--line); display:flex; flex-direction:column; box-shadow:var(--shadow); }
   .dhead { padding:20px 28px 0; background:var(--bar-bg); color:var(--bar-text); border-bottom:3px solid var(--accent); }
@@ -342,7 +345,8 @@
   .msort { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--head); color:var(--head-t); font-family:var(--font-cond); font-weight:700; font-size:13px; letter-spacing:.05em; text-transform:uppercase; }
   .msort select { flex:1; height:30px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; padding:0 6px; font-weight:600; text-transform:none; letter-spacing:0; }
   .msort button { height:30px; min-width:44px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; font-family:var(--font-cond); font-weight:700; cursor:pointer; }
-  .mcard { padding:12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .mcard { padding:12px; border-bottom:1px solid var(--line); cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 150px; -webkit-tap-highlight-color:transparent; }
+  [data-layout="mobile"] #board { overflow:visible; }
   .mcard:last-child { border-bottom:none; }
   .mcard:nth-child(even) { background-image:linear-gradient(var(--stripe), var(--stripe)); }
   .mtop { display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; }
@@ -352,8 +356,7 @@
   .mgrade { text-align:right; }
   .mgrade .gnum { font-size:26px; display:block; line-height:1; }
   .mgrade .chip { margin-top:4px; }
-  .mcomps { display:flex; gap:6px; margin-top:10px; padding-left:38px; overflow-x:auto; scrollbar-width:none; }
-  .mcomps::-webkit-scrollbar { display:none; }
+  .mcomps { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; padding-left:38px; }
   .mcomp { flex:none; text-align:center; }
   .mcomp .sc { min-width:38px; font-size:14px; padding:3px 0; }
   .mcomp .ml { font-family:var(--font-cond); font-size:11px; font-weight:700; letter-spacing:.04em; color:var(--muted); margin-top:2px; text-transform:uppercase; }
@@ -781,7 +784,7 @@ function ppHtml(pos) { return `<span class="pp">${esc(pos)}</span>`; }
 const SEP = `<span class="sep"></span>`;
 const CLOSE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 function subline(p) {
-  const bits = [esc(p.school), p.year ? esc(p.year) : "", isDrafted(p) ? `Pick ${esc(p.pick)}` : `<i>Prospect</i>`].filter(Boolean);
+  const bits = [esc(p.school), p.year ? esc(p.year) : "", isDrafted(p) ? `Pick ${esc(p.pick)}` : ""].filter(Boolean);
   return ppHtml(p.pos) + " " + bits.join(SEP);
 }
 
@@ -959,11 +962,12 @@ function renderAll() {
 let drawerGuard = null;
 function closeDrawer(force) {
   if (!force && drawerGuard && !drawerGuard()) return;
-  drawerGuard = null; document.getElementById("layer").innerHTML = "";
+  drawerGuard = null; document.getElementById("layer").innerHTML = ""; document.body.classList.remove("drawer-open");
 }
 function openDrawer(html, guard) {
   const layer = document.getElementById("layer");
   layer.innerHTML = `<div class="scrim"><aside class="drawer">${html}</aside></div>`;
+  document.body.classList.add("drawer-open");   // stop the board behind from scrolling under the drawer
   drawerGuard = guard || null;
   layer.querySelector(".scrim").addEventListener("mousedown", e => { if (e.target.classList.contains("scrim")) closeDrawer(); });
   return layer;
@@ -1043,7 +1047,7 @@ function openPlayer(id, tab = "overview") {
     const fact = (k, v, sm = "") => `<div class="fact"><div class="k">${k}</div><div class="v">${v}${sm ? `<small>${sm}</small>` : ""}</div></div>`;
     $("#hFacts").innerHTML =
       fact("Height", ht === null ? "-" : `${Math.floor(ht / 12)}' ${Math.round(ht % 12)}"`) +
-      fact("Draft pick", isDrafted(draft) ? esc(draft.pick) : "Prospect", draft.year ? `(${esc(draft.year)})` : "") +
+      fact("Draft pick", isDrafted(draft) ? esc(draft.pick) : "-", draft.year ? `(${esc(draft.year)})` : "") +
       fact("Weight", wt === null ? "-" : `${wt} lbs`) +
       fact("College", esc(draft.school) || "-") +
       fact("Draft age", draftAge === null ? "-" : draftAge.toFixed(1)) +
@@ -1248,7 +1252,7 @@ function openPlayer(id, tab = "overview") {
         <div class="f full"><label>Result / career outcome (notes)</label><input id="iOutcome" value="${esc(draft.outcome)}" placeholder="e.g. 3x Pro Bowl, multi-year starter, bust"></div>
         <div class="f full"><label>Notes</label><textarea id="iNotes" rows="6">${esc(draft.notes)}</textarea></div>
       </div>
-      <p class="note">Players with a draft pick form the curve every grade is measured against. Leave pick blank for prospects.</p>`;
+      <p class="note">Optional. Only used by the Status filter (Drafted / Prospects); grades are curved against every qualifying player either way.</p>`;
     const bind = (sel, key, cast = v => v) => $(sel).oninput = e => { draft[key] = cast(e.target.value); touch(); header(); };
     bind("#iName", "name"); bind("#iSchool", "school"); bind("#iYear", "year", v => num(v) ?? "");
     bind("#iPick", "pick"); bind("#iEval", "evalDate"); bind("#iOutcome", "outcome"); bind("#iNotes", "notes");
@@ -1526,7 +1530,7 @@ const BOX_COV = "Box score stats go back decades. Exact Sports Reference start y
 const DEFAULT_GLOSSARY = {
   common: {
     dob:     { desc:"Date of birth. Used only to calculate breakout age.", source:"Pro Football Reference player pages (drafted players); school roster bios.", coverage:"Available for essentially every drafted player; not separately verified." },
-    pick:    { desc:"Overall NFL draft pick. Any player with a pick entered forms the curve population that every grade is measured against. Blank = prospect.", source:"Pro Football Reference draft pages; NFL.com.", coverage:"Every NFL draft." },
+    pick:    { desc:"Overall NFL draft pick. Optional; only used by the Status filter. Grades are curved against every qualifying player.", source:"Pro Football Reference draft pages; NFL.com.", coverage:"Every NFL draft." },
     outcome: { desc:"Your measure of NFL career success (higher = better). Used only by the Weight Lab to test how well the grade predicts careers.", source:"Your choice. Options: an internal 0 to 5 career tier (bust, backup, spot starter, starter, Pro Bowl, elite) or Approximate Value per season from Pro Football Reference. Use one measure for everyone.", coverage:"Leave the most recent draft classes blank until careers play out." },
     film:    { desc:"Your film grade. Each category is scored 0 to 10 and weighted by its points into a 0 to 100 grade, then placed on the curve like any other stat when included.", source:"Internal film evaluation.", coverage:"Any player you have tape on." }
   },
