@@ -17,7 +17,7 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Saved weights: save model weights in named slots, and export or import them as a file
 - [x] Tags: default tags plus your own
   - Defaults: Elite arm, Elite athleticism, Plus arm, Plus athleticism, Weak arm, Poor athleticism, Plus leadership, Plus creation OOS, Poor creation OOS (OOS = out of structure)
-  - Plus arm and Plus athleticism give a grade boost (size to be agreed) (set: Elite arm and Elite athleticism +5, Plus +3, Weak arm and Poor athleticism -3, creation OOS +/-3; one tag per tool; editable on My Board)
+  - Plus arm and Plus athleticism give a grade boost (size to be agreed) (set: Elite arm and Elite athleticism +5, Plus +3, Weak arm and Poor athleticism -3, creation OOS +/-3, Plus leadership +2; one tag per tool; editable on My Board)
 - [x] Automatic "Not draft eligible" tag (fewer than 3 years since high school from high school class or date of birth; otherwise fewer than 3 seasons logged by PFF)
 - [x] Filter on tags (+ Filter, "has" or "does not have")
 - [x] Weight Lab: tag grade boosts, included in its fit and ranking, saved with Apply
