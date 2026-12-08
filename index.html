@@ -1074,7 +1074,8 @@ function computeBlend(pos, players, cfgOverride) {
 // Size, behind-LOS and breakout from the best season are then added at their weights, and the total is curved over the population.
 const P4_CONF = new Set(["SEC","Big Ten","Big 12","ACC"]), G5_CONF = new Set(["American Athletic","Conference USA","Mid-American","Mountain West","Sun Belt","FBS Independents","Pac-12"]);
 function tierOfSeason(s, fbs) { const c = s.cfbd?.conf ?? null, y = num(s.year) ?? 0;
-  if (P4_CONF.has(c) || (c === "Pac-12" && y <= 2023)) return "P4"; if (fbs === false && !G5_CONF.has(c)) return "FCS"; return "G5"; }
+  // Notre Dame is independent but plays a Power 4 schedule
+  if (P4_CONF.has(c) || (c === "Pac-12" && y <= 2023) || /^notre dame$/i.test(String(s.school || s.cfbd?.team || "").trim())) return "P4"; if (fbs === false && !G5_CONF.has(c)) return "FCS"; return "G5"; }
 const TP_FIELDS = [
   ["minDb","Min dropbacks for a season to count",10], ["compW","Schedule weight (x schedule z)",0.05],
   ["eliteFrom","Grade credit starts at PFF pass grade",1], ["eliteW","Grade credit weight (each season)",0.05],
