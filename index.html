@@ -378,8 +378,8 @@ const PLACEHOLDER_FILM = {
   S:   ["Range","Coverage","Run Support","Ball Skills","Tackling","Instincts"]
 };
 const DEFAULT_TIERS = [
-  {label:"Elite", min:85}, {label:"Round 1", min:75}, {label:"Day 2", min:65},
-  {label:"Day 3", min:55}, {label:"UDFA/Camp", min:45}, {label:"Pass", min:0}
+  {label:"Elite", min:76.3}, {label:"Round 1", min:68.8}, {label:"Day 2", min:61.3},
+  {label:"Day 3", min:53.8}, {label:"UDFA/Camp", min:46.3}, {label:"Pass", min:0}
 ];
 const TIER_COLORS = ["#c99700","#139a55","#1d8a8a","#4f7a5c","#6b7a72","#c2272d"];
 const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts", breakout:"Auto: breakout age" };
@@ -390,6 +390,9 @@ const today = () => new Date().toISOString().slice(0,10);
 const num = v => (v === "" || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const curve = z => clamp(50 + z * CURVE_SD, 0, 100);
+// The overall grade uses a wider curve (100 = +4 SD) so the very best seasons stay separated instead of tying at 100.
+const GRADE_SD = 50 / 4;
+const curveG = z => clamp(50 + z * GRADE_SD, 0, 100);
 const fmt = v => v === null || v === undefined ? "-" : String(Math.round(v * 1000) / 1000);
 
 const QB_GROUPS = { epa:"Passing", p2s:"Passing", ypa:"Passing", aypa:"Passing", adot:"Passing", offt:"Passing",
@@ -403,6 +406,8 @@ function qbConfig() {
     population: "all", minStartsForMax: 1, breakoutQbr: 50, minAttempts: 150,
     // competition multiplier: the overall grade is scaled up or down by up to this many percent, by schedule strength
     compMult: 10,
+    // age multiplier: younger than average in the graded season scales the grade up, older scales it down
+    ageMult: 10,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
@@ -439,7 +444,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:7, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:8, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -483,6 +488,13 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v8: the overall grade moves to a wider curve (100 = +4 SD). Tier cutoffs are rescaled so the same share of players
+// lands in each tier. Adds the age multiplier.
+function v7to8(s) {
+  for (const t of s.tiers || []) if (t.min > 0) t.min = Math.round((50 + (t.min - 50) * 0.75) * 10) / 10;
+  if (s.config?.QB) s.config.QB.ageMult ??= 10;
+  s.version = 8; return s;
+}
 // v7: weights move to a 0-100 scale (old weight x 50, default 50). Competition becomes a grade multiplier;
 // its weight drops to 0 if it was still at the default, so schedule strength is not counted twice.
 function v6to7(s) {
@@ -506,6 +518,7 @@ function migrate(s) {
   if (s.version === 4) s = v4to5(s);
   if (s.version === 5) s = v5to6(s);
   if (s.version === 6) s = v6to7(s);
+  if (s.version === 7) s = v7to8(s);
   return s;
 }
 function load() {
@@ -573,7 +586,9 @@ function rowFor(p, cfg, sel) {
   // FBS or FCS for the competition multiplier: the graded season's division; for best season, FBS if any qualifying season was
   const fb = list => list.some(x => x.cfbd?.fbs === true) ? true : list.some(x => x.cfbd?.fbs === false) ? false : null;
   const fbs = sel === "max" ? fb(ss.filter(s => num(s.starts) === null || num(s.starts) >= (cfg.minStartsForMax ?? 1))) : season ? fb([season]) : null;
-  return { v, film: filmOf(p, cfg).raw, season, force, fbs };
+  const ageSe = sel === "max" ? ss[ss.length - 1] : season;
+  const age = ageSe ? ageAt(p, ageSe.year)?.age ?? null : null;
+  return { v, film: filmOf(p, cfg).raw, season, force, fbs, age };
 }
 
 // Score rows against a population of rows: z-score each stat, weight, then re-curve the composite.
@@ -608,9 +623,13 @@ function scoreRows(cfg, popRows, rows) {
     const x = cIn ? r.v[cIn] : null;
     return cSt && x !== null && x !== undefined ? 1 + cMax * clamp((x - cSt.mean) / cSt.sd / 2, -1, 1) : 1;
   };
-  const adjOf = r => { const o = one(r); return o.wz === null || !comp ? null : (50 + (o.wz - comp.mean) / comp.sd * CURVE_SD) * multOf(r); };
+  // Age multiplier: 2 SD younger than the population average in the graded season = +ageMult %, 2 SD older = -ageMult %,
+  // linear in between. No age (no date of birth or recruiting class) = x1.
+  const aMax = (cfg.ageMult ?? 0) / 100, aSt = meanSd(popRows.map(r => r.age));
+  const ageMultOf = r => aMax && aSt && r.age !== null && r.age !== undefined ? 1 + aMax * clamp(-(r.age - aSt.mean) / aSt.sd / 2, -1, 1) : 1;
+  const adjOf = r => { const o = one(r); return o.wz === null || !comp ? null : (50 + (o.wz - comp.mean) / comp.sd * CURVE_SD) * multOf(r) * ageMultOf(r); };
   const adjSt = meanSd(popRows.map(adjOf));
-  return rows.map(r => { const o = one(r); o.mult = multOf(r); const a = adjOf(r); o.grade = a !== null && adjSt ? curve((a - adjSt.mean) / adjSt.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
+  return rows.map(r => { const o = one(r); o.mult = multOf(r); o.amult = ageMultOf(r); o.age = r.age; const a = adjOf(r); o.grade = a !== null && adjSt ? curveG((a - adjSt.mean) / adjSt.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
 }
 // Age on Sept 1 of the season year (roughly season start)
 function ageInSeason(dob, year) {
@@ -696,10 +715,16 @@ function renderToolbar(results) {
   note.innerHTML = `<span class="pop ${warn?"warn":""}" title="${warn ? "Grades shift a lot until the population reaches about 20" : ""}">Curve: ${n} ${who}${n < 2 ? " (need 2+)" : warn ? " (20+ recommended)" : ""}</span>`;
 }
 // Age in the season being graded (final graded season for the best-season view)
+// Age in a season: from date of birth when entered, otherwise estimated from the high school recruiting class
+// (about 18.4 on Sept 1 of the first college season). Returns {age, est} or null.
+function ageAt(p, year) {
+  if (p.dob) { const a = ageInSeason(p.dob, year); if (a !== null) return { age: a, est: false }; }
+  if (num(p.hsClass) !== null && num(year) !== null) return { age: 18.4 + (num(year) - num(p.hsClass)), est: true };
+  return null;
+}
 function ageOf(p, r) {
-  if (!p.dob) return null;
   const se = r?.season || gradedSeasons(p, state.config[p.pos]).slice(-1)[0];
-  return se ? ageInSeason(p.dob, se.year) : null;
+  return se ? ageAt(p, se.year) : null;
 }
 function visiblePlayers() {
   const q = ui.search.trim().toLowerCase();
@@ -725,7 +750,7 @@ function renderBoard(results) {
       case "name": return p.name.toLowerCase();
       case "pos": return p.pos;
       case "pick": return num(p.pick) ?? 9999;
-      case "age": return ageOf(p, r) ?? 99;
+      case "age": return ageOf(p, r)?.age ?? 99;
     }
     if (key.startsWith("m:")) { const z = r.mz[key.slice(2)]; return z ?? -99; }
     if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]) ?? -1;
@@ -747,7 +772,8 @@ function renderBoard(results) {
   col("", c => `<th class="rank left ${c}">Rk</th>`, (p, r, c, i) => `<td class="rank ${c}">${i + 1}</td>`);
   col("", c => th("name", "Player", "sticky left " + c), (p, r, c) =>
     `<td class="sticky ${c}"><div class="pcell"><div><div class="pname">${esc(p.name)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
-  col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Needs a date of birth."), (p, r, c) => { const a = ageOf(p, r); return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.toFixed(1)}</td>`; });
+  col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Grey = estimated from the high school recruiting class; enter a date of birth for the exact age."), (p, r, c) => { const a = ageOf(p, r);
+    return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.est ? `<span class="dimt" title="Estimated from high school class of ${esc(p.hsClass)}">${a.age.toFixed(1)}</span>` : a.age.toFixed(1)}</td>`; });
   if (film) {
     col("Film", c => th("film", "Grade", c), (p, r, c) => `<td class="${c}"><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`);
     for (const fc of cfg.film.categories) col("Film", c => th("f:" + fc.id, fc.name, c, `${fc.pts} pts`), (p, r, c) => {
@@ -756,7 +782,7 @@ function renderBoard(results) {
   } else {
     col("Overall", c => th("grade", "Grade", c), (p, r, c) => {
       const partial = r.grade !== null && r.used < r.total;
-      return `<td class="${c}" title="${r.mult && r.mult !== 1 ? `Competition multiplier x${r.mult.toFixed(3)}` : ""}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
+      return `<td class="${c}" title="${[r.mult && r.mult !== 1 ? `Competition x${r.mult.toFixed(3)}` : "", r.amult && r.amult !== 1 ? `Age x${r.amult.toFixed(3)}` : ""].filter(Boolean).join(", ")}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
     });
     col("Overall", c => `<th class="${c}">Tier</th>`, (p, r, c) => `<td class="${c}">${chipHtml(r.grade)}</td>`);
     if (!all) {
@@ -969,7 +995,7 @@ function openPlayer(id, tab = "overview") {
     $("#tOverview").innerHTML = `
       <div class="section-title">${esc(draft.name || "Player")} grade</div>
       <div class="gradeblock">
-        <div class="scorebox"><div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="bar"></div><div class="l">${t ? esc(t.label) : "Overall grade"}</div>${r.mult && r.mult !== 1 ? `<div class="note" style="margin-top:6px" title="Competition multiplier from schedule strength">Competition x${r.mult.toFixed(3)}</div>` : ""}</div>
+        <div class="scorebox"><div class="n">${r.grade === null ? "-" : r.grade.toFixed(1)}</div><div class="bar"></div><div class="l">${t ? esc(t.label) : "Overall grade"}</div>${r.mult && r.mult !== 1 ? `<div class="note" style="margin-top:6px" title="Competition multiplier from schedule strength">Competition x${r.mult.toFixed(3)}</div>` : ""}${r.amult && r.amult !== 1 ? `<div class="note" style="margin-top:2px" title="Age multiplier: younger than average in the graded season scores higher">Age x${r.amult.toFixed(3)}</div>` : ""}</div>
         ${rings}
       </div>
       ${seasonTable()}
@@ -1132,7 +1158,7 @@ function openSettings() {
     </div>
     <div class="dbody"><div id="sBody"></div>
       <div class="section-title">Tier cutoffs (all positions)</div>
-      <p class="note" style="margin-top:0">Minimum overall grade. On the curve, 50 is average, 66.7 is 1 SD above (top ~16%), 83.3 is 2 SD above (top ~2%).</p>
+      <p class="note" style="margin-top:0">Minimum overall grade. The overall grade's curve puts 50 at average, 62.5 at 1 SD above (top ~16%), 75 at 2 SD (top ~2%), 87.5 at 3 SD and 100 at 4 SD.</p>
       <div class="fgrid" id="tierList"></div>
     </div>
     <div class="dfoot"><span class="spacer"></span><button class="btn ghost" id="sCancel">Cancel</button><button class="btn primary" id="sSave">Save settings</button></div>`);
@@ -1148,6 +1174,7 @@ function openSettings() {
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
         ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier, max +/- % (FCS gets the minimum; 0 = off)</label><input id="sCm" type="number" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
+        ${pos === "QB" ? `<div class="f"><label>Age multiplier, max +/- % (0 = off)</label><input id="sAm" type="number" min="0" max="50" step="1" value="${cfg.ageMult ?? 0}"></div>` : ""}
         ${pos === "QB" ? `<div class="f"><label>Min pass attempts for a season to count</label><input id="sDb" type="number" min="0" value="${minAtt(cfg)}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
       </div>
@@ -1167,6 +1194,7 @@ function openSettings() {
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
+    if ($("#sAm")) $("#sAm").oninput = e => cfg.ageMult = clamp(num(e.target.value) ?? 0, 0, 50);
     if ($("#sCm")) $("#sCm").oninput = e => cfg.compMult = clamp(num(e.target.value) ?? 0, 0, 50);
     if ($("#sDb")) $("#sDb").oninput = e => cfg.minAttempts = Math.max(0, num(e.target.value) ?? 0);
     if ($("#sBko")) $("#sBko").oninput = e => cfg.breakoutQbr = num(e.target.value) ?? 50;
@@ -1428,7 +1456,7 @@ function renderGlossary() {
     <div class="section-title">How grades are calculated</div>
     <div class="method">
       <p><b>The curve.</b> Each stat is converted to a z-score against the population (drafted ${pos}s unless changed in Settings): how many standard deviations above or below the population average it is. The score is 50 + 16.7 x z, capped at 0 and 100. So 50 is average, 66.7 is one standard deviation above, and 83.3 is two above.</p>
-      <p><b>Overall grade.</b> The weighted average of the stat z-scores (and film, when included), placed back on the same curve. A stat with no data is skipped and the grade shows an asterisk.</p>
+      <p><b>Overall grade.</b> The weighted average of the stat z-scores (and film, when included), scaled by the competition and age multipliers, then placed on a wider curve: 50 + 12.5 x z, so 100 is four standard deviations above average and the best seasons stay separated. A stat with no data is skipped and the grade shows an asterisk.</p>
       <p><b>Seasons.</b> Final season uses the player's last starting season. Best season takes each stat's best value across seasons with at least ${cfg.minStartsForMax ?? 1} start(s). A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
       <p><b>Tiers.</b> ${ts}.</p>
       <p><b>Weight Lab.</b> Fit is a Spearman rank correlation between the grade and the NFL outcome score (or draft pick), from -1 to +1. +1 means the grade orders players exactly the same way. The test-year split checks whether weights tuned on older classes still hold up on newer ones.</p>
@@ -1543,6 +1571,7 @@ const PFF_TABLES = {
     apply(p, se, r, season) {
       se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
       if (num(se.starts) === null && num(r.starts) !== null) se.starts = num(r.starts);
+      if (num(r.hs_class) !== null) p.hsClass = num(r.hs_class);
       // roster height and weight: the latest season wins, unless you typed your own
       p.career ||= {}; p.csrc ||= {};
       for (const k of ["ht", "wt"]) {
