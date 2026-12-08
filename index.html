@@ -868,10 +868,10 @@ function renderToolbar(results) {
 }
 // Age in the season being graded (final graded season for the best-season view)
 // Age in a season: from date of birth when entered, otherwise estimated from the high school recruiting class
-// (about 18.4 on Sept 1 of the first college season). Returns {age, est} or null.
+// (about 18.8 on Sept 1 of the first college season: the median of 74 QBs with both a recruiting class and a real birth date). Returns {age, est} or null.
 function ageAt(p, year) {
   if (p.dob) { const a = ageInSeason(p.dob, year); if (a !== null) return { age: a, est: false }; }
-  if (num(p.hsClass) !== null && num(year) !== null) return { age: 18.4 + (num(year) - num(p.hsClass)), est: true };
+  if (num(p.hsClass) !== null && num(year) !== null) return { age: 18.8 + (num(year) - num(p.hsClass)), est: true };
   return null;
 }
 function ageOf(p, r) {
@@ -1769,6 +1769,20 @@ const PFF_TABLES = {
         const v = num(r[k]), prev = p.csrc[k], mine = num(p.career[k]) !== null && !(prev && num(p.career[k]) === prev.v);
         if (v !== null && !mine && (!prev || season >= prev.y)) { p.career[k] = v; p.csrc[k] = { y: season, v }; }
       }
+    }
+  },
+  // Loaded once from the nflverse player file, matched by PFF id: date of birth and NFL draft slot. Values you typed win.
+  nfl_bio: {
+    label: "NFL", src: "nflverse",
+    detect: () => false,
+    map: () => ({}),
+    keep: [],
+    apply(p, se, r) {
+      p.nsrc ||= {};
+      const set = (k, v) => { if (v === null || v === undefined || v === "") return; const prev = p.nsrc[k];
+        const mine = p[k] !== "" && p[k] !== null && p[k] !== undefined && String(p[k]) !== String(prev ?? "");
+        if (!mine) { p[k] = v; p.nsrc[k] = v; } };
+      set("dob", r.dob); set("pick", r.draft_pick); set("year", r.draft_year);
     }
   }
 };
