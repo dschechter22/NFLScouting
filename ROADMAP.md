@@ -22,7 +22,7 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Filter on tags (+ Filter, "has" or "does not have")
 - [x] Weight Lab: tag grade boosts, included in its fit and ranking, saved with Apply
 - [x] Default tags for everyone (shared, loaded as default_tags rows), each login can change them; Restore default tags for one player, selected players or the whole board
-- [ ] Load the default tags the user sends, class by class
+- [x] Default tags loaded for 76 drafted QBs (2019 to 2026 classes, tag_proposals.md as confirmed)
 
 ## Look and feel
 - [x] Rename "Scouting Board" to "My Scout"

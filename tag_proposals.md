@@ -1,4 +1,4 @@
-# Proposed default tags: drafted QBs, 2019 to 2026 classes
+# Default tags: drafted QBs, 2019 to 2026 classes (confirmed with the user's edits)
 
 How to read this:
 - Source: my general knowledge of public pre-draft scouting reports (combine numbers, widely repeated strengths and knocks), checked against the site's own data where it applies (best-season rush yards for athleticism). Not film study.
@@ -16,7 +16,7 @@ How to read this:
 | 42 | Drew Lock | Plus arm |
 | 100 | Will Grier | Poor athleticism |
 | 104 | Ryan Finley | Weak arm, Poor athleticism |
-| 133 | Jarrett Stidham | Plus arm (?), Poor creation OOS |
+| 133 | Jarrett Stidham | Poor creation OOS |
 | 166 | Easton Stick | Plus athleticism, Weak arm |
 | 167 | Clayton Thorson | Poor creation OOS (?) |
 | 178 | Gardner Minshew | Weak arm, Plus leadership |
@@ -26,7 +26,7 @@ How to read this:
 | Pick | QB | Proposed tags |
 |---|---|---|
 | 1 | Joe Burrow | Plus creation OOS, Plus leadership |
-| 5 | Tua Tagovailoa | Weak arm (?) |
+| 5 | Tua Tagovailoa | none |
 | 6 | Justin Herbert | Elite arm, Plus athleticism |
 | 26 | Jordan Love | Plus arm, Plus creation OOS |
 | 53 | Jalen Hurts | Elite athleticism, Plus leadership |
@@ -73,7 +73,7 @@ How to read this:
 | 68 | Hendon Hooker | Plus athleticism |
 | 127 | Jake Haener | Weak arm, Poor athleticism |
 | 128 | Stetson Bennett | Weak arm |
-| 135 | Aidan O'Connell | Poor athleticism, Poor creation OOS |
+| 135 | Aidan O'Connell | Poor athleticism, Poor creation OOS, Plus leadership |
 | 139 | Clayton Tune | Plus athleticism (?) |
 | 140 | Dorian Thompson-Robinson | Plus athleticism, Weak arm |
 | 149 | Sean Clifford | Low confidence: none proposed |
@@ -86,11 +86,11 @@ How to read this:
 | 1 | Caleb Williams | Elite arm, Plus athleticism, Plus creation OOS |
 | 2 | Jayden Daniels | Elite athleticism, Plus arm, Plus creation OOS |
 | 3 | Drake Maye | Plus arm, Plus athleticism |
-| 8 | Michael Penix Jr. | Elite arm, Poor athleticism |
-| 10 | J.J. McCarthy | Plus arm, Plus athleticism |
+| 8 | Michael Penix Jr. | Plus arm, Poor athleticism |
+| 10 | J.J. McCarthy | Plus athleticism |
 | 12 | Bo Nix | Plus athleticism |
-| 150 | Spencer Rattler | Plus arm, Plus creation OOS |
-| 171 | Jordan Travis | Plus athleticism, Plus creation OOS |
+| 150 | Spencer Rattler | Plus arm |
+| 171 | Jordan Travis | Plus athleticism |
 | 193 | Joe Milton III | Elite arm, Plus athleticism |
 | 218 | Devin Leary | Weak arm (?), Poor athleticism |
 | 245 | Michael Pratt | Low confidence: none proposed |
@@ -115,8 +115,8 @@ How to read this:
 ## 2026 (least sure: at the edge of what I know)
 | Pick | QB | Proposed tags |
 |---|---|---|
-| 1 | Fernando Mendoza | Plus arm (?) |
-| 13 | Ty Simpson | Low confidence: none proposed |
+| 1 | Fernando Mendoza | Plus arm, Plus leadership |
+| 13 | Ty Simpson | Weak arm |
 | 76 | Drew Allar | Plus arm, Poor creation OOS (?) |
 | 110 | Cade Klubnik | Plus athleticism (?) |
 | 178 | Cole Payton | Plus athleticism |
