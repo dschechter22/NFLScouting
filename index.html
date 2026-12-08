@@ -527,7 +527,7 @@ function qbConfig() {
     // competition multiplier: the overall grade is scaled up or down by up to this many percent, by schedule strength
     compMult: 15,
     // share of the competition blend that comes from the team talent edge (the rest is opponent pass defense)
-    compTalentShare: 0,
+    compTalentShare: 0.33,
     // age multiplier: younger than average in the graded season scales the grade up, older scales it down
     ageMult: 10,
     // extra age penalty: this % per year over ageOldAt, compounding
@@ -568,7 +568,7 @@ function qbConfig() {
       // Size is scored against NFL starters, not college QBs: 50 = the combine size of an average NFL starting QB
       // (QBs with a 250+ attempt season since 2016, nflverse combine data: 75.0 in, SD 1.77; 223 lb, SD 9.8),
       // stretched 1.6x. Most college QBs land below 50.
-      {...metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}]), spread:1.6, baseline:NFL_QB_SIZE, zmap:SIZE_ZMAP, weight:30}
+      {...metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}]), spread:1.6, baseline:NFL_QB_SIZE, zmap:SIZE_ZMAP, weight:60}
     ],
     film: { include:true, weight:50, categories: [
       cat("accS","Accuracy: short",10), cat("accM","Accuracy: middle",10), cat("accD","Accuracy: deep",10),
@@ -584,7 +584,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:37, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:38, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -628,6 +628,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v38: size weight 60 (was 30), team strength 33% of the competition score (was 0).
+function v37to38(s) { const q = s.config?.QB; if (q) { const m = q.metrics?.find(m => m.id === "size"); if (m && m.weight === 30) m.weight = 60; if (!q.compTalentShare) q.compTalentShare = 0.33; } s.version = 38; return s; }
 // v37: PFF pass grade when pressured weighted 60 (was 15).
 function v36to37(s) { const m = s.config?.QB?.metrics?.find(m => m.id === "pgrd"); if (m && m.weight === 15) m.weight = 60; s.version = 37; return s; }
 // v36: tiers by grade: Round 2 80-85, Day 2 70-80, Day 3 60-70, UDFA below 60. Tiers you edited are kept.
@@ -850,6 +852,7 @@ function migrate(s) {
   if (s.version === 34) s = v34to35(s);
   if (s.version === 35) s = v35to36(s);
   if (s.version === 36) s = v36to37(s);
+  if (s.version === 37) s = v37to38(s);
   return s;
 }
 function load() {
