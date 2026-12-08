@@ -1358,10 +1358,23 @@ function computeBlend(pos, players, cfgOverride) {
   items.forEach((x, i) => { const g = sc[i].grade; if (g === null || g === undefined) return; const y = num(x.s.year) ?? -1;
     const b = best.get(x.p.id); if (!b || g > b.grade) best.set(x.p.id, { grade: g, year: x.s.year, o: sc[i] });
     const l = last.get(x.p.id); if (!l || y >= l.y) last.set(x.p.id, { grade: g, y, year: x.s.year }); });
-  const res = new Map();
+  const res = new Map(), bw = cfg.bestW ?? 0.5;   // share of the best season (the rest is the final season)
   for (const p of list) { const r = fin.res.get(p.id), b = best.get(p.id), l = last.get(p.id);
-    res.set(p.id, r && b && l ? { ...r, ...b.o, inPop: r.inPop, filmInfo: r.filmInfo, finalGrade: l.grade, finalYear: l.year, bestGrade: b.grade, bestYear: b.year, grade: (l.grade + b.grade) / 2 } : r); }
+    res.set(p.id, r && b && l ? { ...r, ...b.o, inPop: r.inPop, filmInfo: r.filmInfo, finalGrade: l.grade, finalYear: l.year, bestGrade: b.grade, bestYear: b.year, grade: bw * b.grade + (1 - bw) * l.grade } : r); }
+  applySizeAdj(cfg, list, pop, res);
   return { res, popN: fin.popN, cfg };
+}
+// Size as a limit, not a driver (cfg.sizeAdj = { pts, lo, hi }): below an elite grade, size adds or takes away pts grade
+// points per SD (average of the height and weight z-scores against the population), fully at grade lo or under and fading
+// to nothing at hi. A big WR can carry a role with less production; a small one needs elite production.
+function applySizeAdj(cfg, list, pop, res) {
+  const sa = cfg.sizeAdj; if (!sa?.pts) return;
+  const hw = p => [num(p.career?.ht), num(p.career?.wt)], mh = meanSd(pop.map(p => hw(p)[0]).filter(v => v !== null)), mw = meanSd(pop.map(p => hw(p)[1]).filter(v => v !== null));
+  for (const p of list) { const r = res.get(p.id); if (!r || r.grade === null || r.grade === undefined) continue;
+    const [h, w] = hw(p), zs = [h !== null && mh?.sd ? (h - mh.mean) / mh.sd : null, w !== null && mw?.sd ? (w - mw.mean) / mw.sd : null].filter(z => z !== null);
+    if (!zs.length) continue;
+    const z0 = clamp(zs.reduce((a, b) => a + b, 0) / zs.length, -2.5, 2.5), z = sa.side === "small" ? Math.min(0, z0) : sa.side === "big" ? Math.max(0, z0) : z0, t = clamp((sa.hi - r.grade) / (sa.hi - sa.lo), 0, 1), adj = sa.pts * z * t;
+    if (adj) res.set(p.id, { ...r, grade: clamp(r.grade + adj, 0, 100), sizeAdj: adj, sizeZ: z }); }
 }
 // Two paths to a high grade (fit against draft slot for the 2019-2026 classes; see the glossary):
 //  - Peak: an elite season. Average of the best and final seasons, minus oldW per year the QB was older than oldAt in his best season.
