@@ -124,33 +124,33 @@ How to read this:
 | 234 | Behren Morton | Low confidence: none proposed |
 | 249 | Garrett Nussmeier | Plus arm (?) |
 
-# 2027 class: proposed, not yet confirmed
+# 2027 class: confirmed defaults (loaded)
 
-Same rules as above, but less certain: my knowledge of these players ends before their 2026 season, so these come from pre-2026 scouting talk plus the site's numbers (best-season rush yards in brackets). Draft buzz may have moved since. Ordered by current model grade. Players tagged "Not draft eligible" are left out.
+Keelon Russell and Kamario Taylor are not draft eligible for 2027 but carry default tags for later classes. CJ Carr, Dante Moore, Becht, Osborne and Craig get no tags.
 
-| Grade | QB | School | Proposed tags |
-|---|---|---|---|
-| 81.7 | Darian Mensah | Miami FL | Poor athleticism (192), Weak arm (?) |
-| 80.2 | CJ Carr | Notre Dame | Poor athleticism (100) (?) |
-| 79.9 | Gio Lopez | Wake Forest | Plus athleticism (491) |
-| 77.4 | Julian Sayin | Ohio State | Weak arm, Poor athleticism (24) |
-| 76.8 | Austin Simmons | Missouri | Plus arm |
-| 74.2 | Sam Leavitt | LSU | Plus athleticism (443), Plus creation OOS |
-| 74.0 | Gunner Stockton | Georgia | Plus leadership, Weak arm (?) |
-| 73.2 | Dante Moore | Oregon | Plus arm (?) |
-| 73.1 | Byrum Brown | Auburn | Plus athleticism (1008), Weak arm (?) |
-| 69.6 | Trinidad Chambliss | Ole Miss | Plus athleticism (527), Plus creation OOS |
-| 68.7 | Michael Hawkins Jr. | West Virginia | Plus athleticism (1058) |
-| 68.5 | Devon Dampier | Utah | Elite athleticism (1152), Weak arm (?) |
-| 66.8 | DJ Lagway | Baylor | Elite arm |
-| 66.1 | Nico Iamaleava | UCLA | Plus arm |
-| 66.0 | Arch Manning | Texas | Plus arm, Plus athleticism (399) |
-| 65.6 | Drew Mestemaker | Oklahoma State | Low confidence: none proposed |
-| 64.7 | Noah Fifita | Arizona | Weak arm, Poor athleticism |
-| 64.4 | Josh Hoover | Indiana | Poor athleticism (52) |
-| 62.6 | John Mateer | Oklahoma | Plus athleticism (826), Plus creation OOS |
-| 62.4 | Rocco Becht | Penn State | Low confidence: none proposed |
-| 61.1 | LaNorris Sellers | South Carolina | Elite athleticism (777), Plus arm, Plus creation OOS (?) |
-| 60.7 | Jayden Maiava | USC | Plus arm |
-| 58.5 | Kevin Jennings | SMU | Weak arm |
-| 57.9 | Avery Johnson | Kansas State | Elite athleticism (605), Weak arm (?) |
+| QB | Tags |
+|---|---|
+| Darian Mensah | Weak arm, Poor athleticism, Poor creation OOS |
+| Julian Sayin | Weak arm, Poor athleticism, Poor creation OOS |
+| Gio Lopez | Poor creation OOS |
+| Austin Simmons | Plus arm |
+| Sam Leavitt | Plus athleticism |
+| Gunner Stockton | Weak arm, Plus leadership |
+| Byrum Brown | Plus athleticism |
+| Trinidad Chambliss | Plus athleticism, Plus creation OOS |
+| Michael Hawkins Jr. | Plus athleticism |
+| Devon Dampier | Plus athleticism |
+| DJ Lagway | Plus arm |
+| Nico Iamaleava | Plus arm |
+| Arch Manning | Elite arm, Plus athleticism, Plus creation OOS |
+| Drew Mestemaker | Elite arm, Plus athleticism, Plus creation OOS |
+| Noah Fifita | Poor athleticism |
+| Josh Hoover | Poor athleticism |
+| John Mateer | Plus athleticism |
+| LaNorris Sellers | Elite arm, Elite athleticism, Plus creation OOS |
+| Avery Johnson | Weak arm, Plus athleticism |
+| Lincoln Kienholz | Plus athleticism |
+| Keelon Russell | Plus arm, Elite athleticism, Plus creation OOS |
+| Kamario Taylor | Elite arm, Plus athleticism, Plus creation OOS, Plus leadership |
+| Jayden Maiava | Plus arm |
+| Kevin Jennings | Weak arm |

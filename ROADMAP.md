@@ -7,7 +7,8 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Separate "My Board" tab, apart from the overall stats board
 - [x] Draft boards: create as many as you want, each with a name (for example "Draft board 2026")
 - [x] Draft boards: drag players up and down, not just sort
-- [x] Draft boards: tier breaks
+- [x] Draft boards: tier breaks (defaults: Generational 102, Elite 98, Top 10 pick 90, Round 1 85, Round 2 80, Day 2 70, Day 3 55, UDFA; tag boosts can push grades above 100)
+- [x] Default tags for drafted QBs 2019 to 2026 and the 2027 class
 - [x] Draft boards: choose which players are on them
   - [x] Add one player from his row or profile ("Add to draft board")
   - [x] Select several players and add them at once
