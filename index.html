@@ -593,11 +593,14 @@ function scoreRows(cfg, popRows, rows) {
     return { mz, fz, wz: w ? s / w : null, used, total };
   };
   const comp = meanSd(popRows.map(r => one(r).wz));
-  // Competition multiplier: schedule 2 SD tougher than the population average scales the grade up by compMult %,
-  // 2 SD easier scales it down by the same, linear in between. Players with no schedule data are left as is.
+  // Competition multiplier, applied before the curve: each player's uncapped grade (50 + z x 16.7) is scaled by
+  // the multiplier (schedule 2 SD tougher than average = +compMult %, 2 SD easier = -compMult %, linear in between),
+  // then the scaled grades are curved again over the population. Players with no schedule data get x1.
   const cIn = cfg.metrics.find(m => m.id === "comp")?.inputs[0]?.id, cSt = cIn && st[cIn], cMax = (cfg.compMult ?? 0) / 100;
   const multOf = r => { const x = cIn ? r.v[cIn] : null; return cMax && cSt && x !== null && x !== undefined ? 1 + cMax * clamp((x - cSt.mean) / cSt.sd / 2, -1, 1) : 1; };
-  return rows.map(r => { const o = one(r); o.mult = multOf(r); o.grade = (o.wz !== null && comp) ? clamp(curve((o.wz - comp.mean) / comp.sd) * o.mult, 0, 100) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
+  const adjOf = r => { const o = one(r); return o.wz === null || !comp ? null : (50 + (o.wz - comp.mean) / comp.sd * CURVE_SD) * multOf(r); };
+  const adjSt = meanSd(popRows.map(adjOf));
+  return rows.map(r => { const o = one(r); o.mult = multOf(r); const a = adjOf(r); o.grade = a !== null && adjSt ? curve((a - adjSt.mean) / adjSt.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
 }
 // Age on Sept 1 of the season year (roughly season start)
 function ageInSeason(dob, year) {
