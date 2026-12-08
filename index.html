@@ -502,11 +502,12 @@ function qbConfig() {
         {id:"rYac", name:"Yards after contact/attempt", short:"YACo/A"},
         {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]), weight:30},
       // weight 0 by default: schedule strength is applied through the competition multiplier instead
-      {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (starts)"}, {id:"tgap", name:"Team talent edge over opponents (starts)"}]), weight:0},
+      {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (starts)"}, {id:"tgap", name:"Team strength edge over opponents, SRS (starts)"}]), weight:0},
       metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
       metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age"}]),
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
-      metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}])
+      // spread 1.6: size scores are stretched so a 6'4" 250 QB lands in the 90s and a 6'0" 205 QB in the 30s
+      {...metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}]), spread:1.6}
     ],
     film: { include:true, weight:50, categories: [
       cat("accS","Accuracy: short",10), cat("accM","Accuracy: middle",10), cat("accD","Accuracy: deep",10),
@@ -522,7 +523,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:13, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:14, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -565,6 +566,14 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v14: the team edge in competition is now on-field strength (own SRS minus opponents' SRS) instead of 247 talent;
+// size scores get a wider spread so big and small QBs separate.
+function v13to14(s) {
+  const q = s.config?.QB, c = q?.metrics?.find(m => m.id === "comp"), t = c?.inputs?.find(i => i.id === "tgap");
+  if (t) t.name = "Team strength edge over opponents, SRS (starts)";
+  const z = q?.metrics?.find(m => m.id === "size"); if (z) z.spread ??= 1.6;
+  s.version = 14; return s;
 }
 // v13: competition also counts the team talent edge over opponents (247 composite), averaged with opponent pass defense.
 function v12to13(s) {
@@ -635,6 +644,7 @@ function migrate(s) {
   if (s.version === 10) s = v10to11(s);
   if (s.version === 11) s = v11to12(s);
   if (s.version === 12) s = v12to13(s);
+  if (s.version === 13) s = v13to14(s);
   return s;
 }
 function load() {
@@ -721,7 +731,8 @@ function scoreRows(cfg, popRows, rows) {
     for (const m of cfg.metrics) {
       const zs = [];
       for (const i of m.inputs) { const x = r.v[i.id]; if (x !== null && x !== undefined && st[i.id]) zs.push((x - st[i.id].mean) / st[i.id].sd); }
-      const z = r.force && r.force[m.id] !== undefined ? r.force[m.id] : zs.length ? m.dir * zs.reduce((a,b) => a+b, 0) / zs.length : null;
+      // spread stretches a metric's scores (and its pull on the overall grade); capped at +/-3 SD, which is 0 or 100
+      const z = r.force && r.force[m.id] !== undefined ? r.force[m.id] : zs.length ? clamp(m.dir * zs.reduce((a,b) => a+b, 0) / zs.length * (m.spread ?? 1), -3, 3) : null;
       mz[m.id] = z;
       if (m.weight > 0) { total++; if (z !== null) { s += m.weight * z; w += m.weight; used++; } }
     }
@@ -1138,10 +1149,10 @@ function openPlayer(id, tab = "overview") {
         ${rows.map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td>${cells(se.pff || {}, se.cfbd || {}, se).map(c => `<td>${c === "" ? "-" : c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
       return tbl("Passing", [["G","Games played (PFF)"],["GS","Games started: led the team in pass attempts (CFBD)"],["Cmp"],["Att"],["Cmp%"],["Yds","Passing yards"],["Y/G","Passing yards per game"],["Y/A"],["TD"],["TD%","TD per attempt"],["INT"],["INT%","INT per attempt"],["Sk","Sacks"],["Sk%","Sacks per dropback"],["Rate","Passer rating"]],
           (f, c, se) => [v(f.player_game_count), v(se.starts), v(f.completions), v(f.attempts), v(f.completion_percent, 1), v(f.yards), per(f.yards, f.player_game_count), v(f.ypa, 1), v(f.touchdowns), pct(f.touchdowns, f.attempts), v(f.interceptions), pct(f.interceptions, f.attempts), v(f.sacks), v(f.sack_percent, 1), v(f.qb_rating, 1)])
-        + tbl("Rushing and total", [["Att","Rushing attempts"],["Yds","Rushing yards"],["Y/G","Rushing yards per game"],["Y/A","Yards per carry"],["TD","Rushing TDs"],["Scr","Scrambles (PFF)"],["Tot Y/G","Passing plus rushing yards per game"],["Tot TD","Passing plus rushing TDs"],["Opp SRS","Average opponent SRS in games started"],["Opp Pass D","Average opponent passing yards per attempt allowed, adjusted for strength of opposition, in games started (sports-reference; lower = tougher). This drives the competition multiplier."],["Opp DSRS","Average opponent defensive SRS in games started (sports-reference; higher = tougher)"],["Talent edge","Own 247 team talent composite minus the average of the opponents in games started (CFBD). Drives the talent multiplier."],["Opp SP+ D","Average opponent SP+ defense rating in games started (points per game allowed vs an average offense; lower = tougher)"]],
+        + tbl("Rushing and total", [["Att","Rushing attempts"],["Yds","Rushing yards"],["Y/G","Rushing yards per game"],["Y/A","Yards per carry"],["TD","Rushing TDs"],["Scr","Scrambles (PFF)"],["Tot Y/G","Passing plus rushing yards per game"],["Tot TD","Passing plus rushing TDs"],["Opp SRS","Average opponent SRS in games started"],["Opp Pass D","Average opponent passing yards per attempt allowed, adjusted for strength of opposition, in games started (sports-reference; lower = tougher). This drives the competition multiplier."],["Opp DSRS","Average opponent defensive SRS in games started (sports-reference; higher = tougher)"],["Team edge","Own team SRS minus the average SRS of the opponents in games started (CFBD). Part of competition."],["Opp SP+ D","Average opponent SP+ defense rating in games started (points per game allowed vs an average offense; lower = tougher)"]],
           (f, c) => [v(c.rush_att), v(c.rush_yds), per(c.rush_yds, f.player_game_count), v(c.rush_ypc, 1), v(c.rush_td), v(f.scrambles),
             n(f.yards) !== null && n(f.player_game_count) ? ((n(f.yards) + (n(c.rush_yds) ?? 0)) / n(f.player_game_count)).toFixed(1) : "",
-            n(f.touchdowns) !== null ? String(n(f.touchdowns) + (n(c.rush_td) ?? 0)) : "", v(c.opp_srs, 1), v(c.opp_pdef, 2), v(c.opp_dsrs, 2), c.tal_own != null && c.tal_opp != null ? (c.tal_own - c.tal_opp > 0 ? "+" : "") + Math.round(c.tal_own - c.tal_opp) : "", v(c.opp_def, 1)])
+            n(f.touchdowns) !== null ? String(n(f.touchdowns) + (n(c.rush_td) ?? 0)) : "", v(c.opp_srs, 1), v(c.opp_pdef, 2), v(c.opp_dsrs, 2), c.srs_own != null && c.opp_srs != null && c.fbs !== false ? (c.srs_own - c.opp_srs > 0 ? "+" : "") + (c.srs_own - c.opp_srs).toFixed(1) : "", v(c.opp_def, 1)])
         + tbl("PFF advanced", [["Pass grade","PFF passing grade"],["Off. grade","PFF offense grade"],["Run grade","PFF run grade"],["BTT%","Big-time throw rate"],["TWP%","Turnover-worthy play rate"],["Acc%","Accuracy %: completions plus drops over aimed passes"],["TTT","Average time to throw (seconds)"],["Drop%","Receiver drop rate"],["1st downs","Passing first downs"]],
           f => [v(f.grades_pass, 1), v(f.grades_offense, 1), v(f.grades_run, 1), v(f.btt_rate, 1), v(f.twp_rate, 1), v(f.accuracy_percent, 1), v(f.avg_time_to_throw, 2), v(f.drop_rate, 1), v(f.first_downs)])
         + `<p class="note">Not graded, shown for reference. College rushing totals count sacks as runs, so they understate scrambling.</p>`;
@@ -1336,7 +1347,7 @@ function openSettings() {
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
         ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier, max +/- % (FCS gets the minimum; 0 = off)</label><input id="sCm" type="number" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
-        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Team talent share of competition: <b id="sTsV">${Math.round((cfg.compTalentShare ?? 0.33) * 100)}%</b> (rest = opponent pass defense)</label><input id="sTs" type="range" min="0" max="100" step="1" value="${Math.round((cfg.compTalentShare ?? 0.33) * 100)}"></div>` : ""}
+        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Team strength share of competition: <b id="sTsV">${Math.round((cfg.compTalentShare ?? 0.33) * 100)}%</b> (rest = opponent pass defense)</label><input id="sTs" type="range" min="0" max="100" step="1" value="${Math.round((cfg.compTalentShare ?? 0.33) * 100)}"></div>` : ""}
         ${pos === "QB" ? `<div class="f"><label>Age multiplier, max +/- % (0 = off)</label><input id="sAm" type="number" min="0" max="50" step="1" value="${cfg.ageMult ?? 0}"></div>` : ""}
         ${pos === "QB" ? `<div class="f"><label>Min pass attempts for a season to count</label><input id="sDb" type="number" min="0" value="${minAtt(cfg)}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
@@ -1497,7 +1508,7 @@ function openLab() {
     $("#lFilmInc").onchange = e => { work.film.include = e.target.checked; results(); };
     if (work.metrics.some(m => m.id === "comp")) {
       const ts = Math.round((work.compTalentShare ?? 0.33) * 100);
-      $("#lSliders").insertAdjacentHTML("beforeend", `<div class="wrow" data-k="tshare"><div><b style="font-weight:600">Team talent share of competition</b><div class="muted" style="font-size:12px;margin-top:2px">Rest = opponent pass defense</div></div>
+      $("#lSliders").insertAdjacentHTML("beforeend", `<div class="wrow" data-k="tshare"><div><b style="font-weight:600">Team strength share of competition</b><div class="muted" style="font-size:12px;margin-top:2px">Rest = opponent pass defense</div></div>
         <input type="range" min="0" max="100" step="1" value="${ts}"><span class="wv">${ts}%</span></div>`);
       const r = $("#lSliders").querySelector('[data-k="tshare"]'), rng = r.querySelector("input"), out = r.querySelector(".wv");
       rng.oninput = () => { work.compTalentShare = Number(rng.value) / 100; out.textContent = rng.value + "%"; results(); };
@@ -1580,10 +1591,10 @@ const DEFAULT_GLOSSARY = {
     adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
     offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one. Here it is 100 minus PFF accuracy %, where accuracy % is completions plus drops over aimed passes (throwaways and spikes excluded). That counts every incompletion that was not a drop, including passes broken up, so it runs higher (about 20 to 35%) than off-target rates from other charting services.", source:"PFF passing summary (accuracy_percent).", coverage:PFF_COV + " SIS college start year not found." },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
-    comp: { desc:"How hard it was to produce: the pass defenses faced, and how much more (or less) talent the player's team had than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs, averaged as z-scores. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team talent edge: the team's 247Sports talent composite minus the average of the opponents in games started (CollegeFootballData); a roster far better than its opponents inflates production. A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense and the lowest FBS talent that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), each is capped at 2 SD, then they are blended (team talent gets the share set in Settings, default 33%) and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD talent composite 2022 to 2026 (FBS)." },
+    comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; that is why it gets a minority share (default 33%, slider in Settings and the Weight Lab). A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
     exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
     bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
-    size: { desc:"Height and weight, each placed on the curve and averaged, so taller and heavier both score higher.", source:"School roster listings via CollegeFootballData (latest season). Combine or pro day measurements are more reliable; type them in on the Stats tab and they are kept.", coverage:"Combine data history not verified here." },
+    size: { desc:"Height and weight, each placed on the curve and averaged, so taller and heavier both score higher. The result is stretched 1.6x so size separates clearly: a 6'4\" 250 lb QB scores in the 90s, a 6'0\" 205 lb QB in the 30s. The stretch also gives size more pull on the overall grade; lower its weight to offset.", source:"School roster listings via CollegeFootballData (latest season). Combine or pro day measurements are more reliable; type them in on the Stats tab and they are kept.", coverage:"Combine data history not verified here." },
     qbr:  { desc:"ESPN Total QBR, 0 to 100, where 50 is roughly average. Adjusted for the strength of opposing defenses. Used only to find the breakout season; not graded directly.", source:"ESPN college football QBR pages.", coverage:"ESPN's all-time college QBR leaderboard includes seasons from 2004; earlier seasons not confirmed." }
   }
 };
@@ -1738,10 +1749,10 @@ const PFF_TABLES = {
   cfbd_qb: {
     label: "CFBD", src: "CollegeFootballData",
     detect: () => false,
-    map: r => ({ rYds: num(r.rush_yds), rYpa: num(r.rush_ypc), rTd: num(r.rush_td), comp: num(r.opp_pdef), tgap: num(r.tal_own) !== null && num(r.tal_opp) !== null ? num(r.tal_own) - num(r.tal_opp) : null }),
+    map: r => ({ rYds: num(r.rush_yds), rYpa: num(r.rush_ypc), rTd: num(r.rush_td), comp: num(r.opp_pdef), tgap: r.fbs !== false && num(r.srs_own) !== null && num(r.opp_srs) !== null ? num(r.srs_own) - num(r.opp_srs) : null }),
     keep: [],
     apply(p, se, r, season) {
-      se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), opp_def: num(r.opp_def), opp_dsrs: num(r.opp_dsrs), opp_pdef: num(r.opp_pdef), tal_own: num(r.tal_own), tal_opp: num(r.tal_opp), def_n: num(r.def_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
+      se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), opp_def: num(r.opp_def), opp_dsrs: num(r.opp_dsrs), opp_pdef: num(r.opp_pdef), tal_own: num(r.tal_own), tal_opp: num(r.tal_opp), srs_own: num(r.srs_own), def_n: num(r.def_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
       if (num(se.starts) === null && num(r.starts) !== null) se.starts = num(r.starts);
       if (num(r.hs_class) !== null) p.hsClass = num(r.hs_class);
       // roster height and weight: the latest season wins, unless you typed your own
