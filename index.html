@@ -513,7 +513,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function twoPathDefaults() {
   return { minDb:100, compW:0.5, eliteFrom:80, eliteW:0.3, multiW:0.4, multiCap:2, g5Disc:0.5, g5Credit:0.25,
-    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8,
+    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.4, blosWaive:1,
     mods:["size","blos","bko"] };
 }
 function qbConfig() {
@@ -581,7 +581,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:31, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:32, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -625,6 +625,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v32: behind-LOS penalty on the two-path grade (0.4 per SD below average), waived by repeat high PFF grades.
+function v31to32(s) { const t = s.config?.QB?.twoPath; if (t) { t.blosW ??= 0.4; t.blosWaive ??= 1; } s.version = 32; return s; }
 // v31: two-path grading (elite peak season or sustained great play) becomes the default basis.
 function v30to31(s) { const q = s.config?.QB; if (q) q.twoPath ??= twoPathDefaults(); s.version = 31; return s; }
 // v30: score cap 4 SD, EPA 60, AY/A 90, aDOT 40, age multiplier 10%, breakout 25, minimum attempts 150.
@@ -828,6 +830,7 @@ function migrate(s) {
   if (s.version === 28) s = v28to29(s);
   if (s.version === 29) s = v29to30(s);
   if (s.version === 30) s = v30to31(s);
+  if (s.version === 31) s = v31to32(s);
   return s;
 }
 function load() {
@@ -1062,13 +1065,14 @@ const TP_FIELDS = [
   ["susK","Sustained multiplier on top-season average",0.05], ["topN","Top seasons averaged (sustained)",1],
   ["fill","Value of a missing season",0.05], ["youthAt","Youth bonus: age in first season below",0.1],
   ["youthW","Youth bonus per year",0.05], ["finalW","Peak: final season share (rest = best)",0.05],
-  ["oldAt","Peak: age penalty starts at",0.1], ["oldW","Peak: penalty per year older",0.05]];
+  ["oldAt","Peak: age penalty starts at",0.1], ["oldW","Peak: penalty per year older",0.05],
+  ["blosW","Behind-LOS penalty per SD below average",0.05], ["blosWaive","Repeat-grade credit that waives it",0.1]];
 function twoPathNote(r) {
   const t = r.two, f = x => (x >= 0 ? "+" : "") + x.toFixed(2);
   return ` Grade path: <b>${t.path === "peak" ? "Peak" : "Sustained"}</b> (peak ${t.peak.toFixed(2)}, sustained ${t.sust.toFixed(2)}; the higher counts).`
     + ` Peak = best season ${t.best.year} (${t.best.v.toFixed(2)}) and final season ${t.fin.year} (${t.fin.v.toFixed(2)})${t.old ? `, ${f(-t.old)} for age in the best season` : ""}.`
     + ` Sustained = top-season average ${t.topAvg.toFixed(2)}, youth ${f(t.youth)} yrs, repeat-grade credit ${t.multiS.toFixed(2)}, low-grade seasons ${t.low.toFixed(2)}.`
-    + ` Size, behind-LOS and breakout add ${f(t.modT)}. Scores are in SD units; the bars and stats show the best season.`;
+    + `${t.blosPen ? ` Behind-LOS penalty ${f(-t.blosPen)}.` : t.waive > 0 && (r.two?.best?.o?.mz?.blos ?? 0) < 0 ? ` Behind-LOS penalty waived ${Math.round(t.waive * 100)}% by repeat high grades.` : ""}` + ` Size, behind-LOS and breakout add ${f(t.modT)}. Scores are in SD units; the bars and stats show the best season.`;
 }
 function computeTwoPath(pos, players, cfgOverride) {
   const base = computeBlend(pos, players, cfgOverride), cfg = base.cfg, tp = cfg.twoPath;
@@ -1104,10 +1108,14 @@ function computeTwoPath(pos, players, cfgOverride) {
     const multiS = srt.slice(1).map(z => z.f * z.cred).sort((a, b) => b - a).slice(0, tp.multiCap).reduce((a, b) => a + b, 0);
     const low = ss.reduce((a, z) => a + (z.pg === null ? 0 : Math.max(0, tp.lowFrom - z.pg) / 10), 0);
     const sust = tp.susK * topAvg + tp.youthW * youth + tp.multiW * multiS - tp.lowW * low;
-    const prod = Math.max(peak, sust);
+    // behind-LOS penalty: only a below-average best season counts, and repeat high grades waive it (fully at blosWaive of
+    // repeat-grade credit, about one more 90 season against a Power 4 schedule)
+    const bz = best.o.mz?.blos, waive = tp.blosWaive > 0 ? clamp(multiS / tp.blosWaive, 0, 1) : 0;
+    const blosPen = (tp.blosW ?? 0) * (bz == null ? 0 : Math.max(0, -bz)) * (1 - waive);
+    const prod = Math.max(peak, sust) - blosPen;
     let modT = 0; for (const m of modMs) { const z = best.o.mz?.[m.id]; if (z === null || z === undefined) continue;
       modT += m.weight * (m.zmap ? zmapPull(m.zmap, clamp(50 + z * CURVE_SD, 0, 100)) : z); }
-    score.set(p.id, { s: wAll ? (prod * wProd + modT) / wAll : prod, info: { path: peak >= sust ? "peak" : "sustained", peak, sust, best, fin, topAvg, youth, multiS, low, old, modT: wAll ? modT / wAll : 0 } });
+    score.set(p.id, { s: wAll ? (prod * wProd + modT) / wAll : prod, info: { path: peak >= sust ? "peak" : "sustained", peak, sust, best, fin, topAvg, youth, multiS, low, old, blosPen, waive, modT: wAll ? modT / wAll : 0 } });
   }
   const st = meanSd(pop.map(p => score.get(p.id)?.s).filter(x => x !== undefined));
   const res = new Map();
@@ -2122,7 +2130,7 @@ function renderGlossary() {
     <div class="method">
       <p><b>The curve.</b> Each stat is converted to a z-score against the population (drafted ${pos}s unless changed in Settings): how many standard deviations above or below the population average it is. The score is 50 + 16.7 x z, capped at 0 and 100. So 50 is average, 66.7 is one standard deviation above, and 83.3 is two above.</p>
       <p><b>Overall grade.</b> The weighted average of the stat z-scores (and film, when included), scaled by the competition and age multipliers, then placed on a wider curve: 50 + 12.5 x z, so 100 is four standard deviations above average and the best seasons stay separated. A stat with no data is skipped and the grade shows an asterisk.</p>
-      <p><b>Peak or sustained (default).</b> Two ways to grade high. Peak: the average of the best and final seasons, less a penalty for every year past ${cfg.twoPath?.oldAt ?? 23} in the best season. Sustained: a multiple of the top ${cfg.twoPath?.topN ?? 3} seasons' average, plus a youth bonus for a young first season and credit for repeat high PFF pass grades, minus a penalty for every season graded below ${cfg.twoPath?.lowFrom ?? 80}. The higher path counts. Season scores use the production stats only; PFF pass grades above ${cfg.twoPath?.eliteFrom ?? 80} earn credit that grows faster near the top, Group of 5 seasons are discounted and earn a quarter of that credit, and FCS seasons earn none. Size, behind-LOS and breakout from the best season are added afterward. All settings are under Settings, Peak or sustained.</p>
+      <p><b>Peak or sustained (default).</b> Two ways to grade high. Peak: the average of the best and final seasons, less a penalty for every year past ${cfg.twoPath?.oldAt ?? 23} in the best season. Sustained: a multiple of the top ${cfg.twoPath?.topN ?? 3} seasons' average, plus a youth bonus for a young first season and credit for repeat high PFF pass grades, minus a penalty for every season graded below ${cfg.twoPath?.lowFrom ?? 80}. The higher path counts, less a behind-LOS penalty when the best season leans on throws behind the line; repeat high PFF pass grades waive that penalty (fully at about two 90+ Power 4 seasons). Season scores use the production stats only; PFF pass grades above ${cfg.twoPath?.eliteFrom ?? 80} earn credit that grows faster near the top, Group of 5 seasons are discounted and earn a quarter of that credit, and FCS seasons earn none. Size, behind-LOS and breakout from the best season are added afterward. All settings are under Settings, Peak or sustained.</p>
       <p><b>Seasons.</b> Final season uses the player's last graded season. Final + best season (the default) grades every season on its own against all graded seasons in the population and averages the final-season grade with the best single-season grade; the stats and bars shown are the best season's. A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
       <p><b>Tiers.</b> ${ts}.</p>
       <p><b>Weight Lab.</b> Fit is a Spearman rank correlation between the grade and the NFL outcome score (or draft pick), from -1 to +1. +1 means the grade orders players exactly the same way. The test-year split checks whether weights tuned on older classes still hold up on newer ones.</p>
