@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scouting Board</title>
+<title>My Scout</title>
 <script>
   // apply saved theme before paint
   (function () {
@@ -14,7 +14,41 @@
     var l = localStorage.getItem("nflScoutingLayout");
     if (!l) l = window.matchMedia && window.matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
     document.documentElement.setAttribute("data-layout", l);
+    applyAccent();
   })();
+  // accent color: green is the stylesheet default; other colors rotate the hue of every green-tinted theme color
+  // (backgrounds, headers, labels, accent) and leave the red-to-green stat colors alone
+  function applyAccent() {
+    var hues = { green:null, blue:214, purple:268, yellow:46, orange:24, red:356 };
+    var a = localStorage.getItem("nflScoutingAccent") || "green", h = hues[a], root = document.documentElement;
+    var V = {
+      dark: { "--bg":"#06110c","--bg2":"#0a1a12","--surface":"#0d1f16","--surface2":"#12291d","--surface3":"#1a3727","--head":"#0f3322","--head2":"#0a2418",
+        "--line":"#173324","--line2":"#22462f","--text":"#f1f7f3","--muted":"#8fae9c","--dim":"#567563","--label":"#3ddc84","--accent":"#1fbf6a","--accent-ink":"#03140a",
+        "--bar-bg":"#0a2418","--bar-muted":"#93b7a2","--bar-label":"#3ddc84","--bar-active":"#3ddc84","--group-t":"#7fe0aa","--vbar1":"#34d27f","--vbar2":"#128a4a","--ring-bg":"#1a3727" },
+      light: { "--bg":"#f2f6f3","--bg2":"#e7efea","--surface2":"#f6faf7","--surface3":"#e2ebe5","--head":"#0f3d2a","--head2":"#0b2e20","--line":"#dde7e0","--line2":"#c6d5cb",
+        "--text":"#0c1c13","--muted":"#56695d","--dim":"#9aaba0","--label":"#13804a","--accent":"#13864b","--bar-label":"#13804a","--bar-active":"#13864b",
+        "--bar-btn-h":"#f2f7f3","--panel-bg":"#f4f8f5","--tile-bg":"#eaf3ed","--group-t":"#9fe5bd","--vbar1":"#2fbf72","--vbar2":"#13864b","--ring-bg":"#e2ebe5" } };
+    var all = Object.keys(V.dark).concat(Object.keys(V.light));
+    for (var i = 0; i < all.length; i++) root.style.removeProperty(all[i]);
+    root.setAttribute("data-accent", a);
+    if (h === null || h === undefined) return;
+    var set = V[root.getAttribute("data-theme") === "light" ? "light" : "dark"];
+    for (var k in set) root.style.setProperty(k, hueTo(set[k], h, a, k));
+    // yellow and orange are light colors: keep dark text on accent buttons in light mode too
+    if (a === "yellow" || a === "orange") root.style.setProperty("--accent-ink", "#1a1200");
+  }
+  function hueTo(hex, h, a, k) {
+    var r = parseInt(hex.substr(1, 2), 16) / 255, g = parseInt(hex.substr(3, 2), 16) / 255, b = parseInt(hex.substr(5, 2), 16) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    // yellow and orange read darker than green at the same lightness: lift the bright accents a little
+    var warm = a === "yellow" || a === "orange", bright = { "--accent":1, "--label":1, "--bar-label":1, "--bar-active":1, "--vbar1":1, "--vbar2":1 };
+    if (warm && bright[k]) { l = Math.max(l, a === "yellow" ? .5 : .52); s = Math.max(s, .8); }
+    var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, rr, gg, bb;
+    if (h < 60) { rr = c; gg = x; bb = 0; } else if (h < 120) { rr = x; gg = c; bb = 0; } else if (h < 180) { rr = 0; gg = c; bb = x; }
+    else if (h < 240) { rr = 0; gg = x; bb = c; } else if (h < 300) { rr = x; gg = 0; bb = c; } else { rr = c; gg = 0; bb = x; }
+    var t = function (v) { return ("0" + Math.round((v + m) * 255).toString(16)).slice(-2); };
+    return "#" + t(rr) + t(gg) + t(bb);
+  }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -163,6 +197,11 @@
 
   /* ---------- section headings (PlayerProfiler style) ---------- */
   .section-title { display:flex; align-items:center; gap:10px; font-family:var(--font-cond); font-size:20px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:28px 0 12px; }
+  .swatches { display:flex; gap:8px; flex-wrap:wrap; }
+  .sw { width:30px; height:30px; border-radius:50%; border:2px solid var(--line2); cursor:pointer; padding:0; }
+  .sw.on { outline:3px solid var(--text); outline-offset:2px; }
+  .sw[data-c=green] { background:#1fbf6a; } .sw[data-c=blue] { background:#2a7fd9; } .sw[data-c=purple] { background:#8a4fd8; }
+  .sw[data-c=yellow] { background:#e3b915; } .sw[data-c=orange] { background:#ec7a1f; } .sw[data-c=red] { background:#d93b4a; }
   .section-title::before { content:""; width:4px; height:20px; background:var(--accent); border-radius:2px; }
 
   /* ---------- glossary ---------- */
@@ -385,7 +424,7 @@
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <div class="brand">Scouting<b>Board</b></div>
+    <div class="brand">My<b>Scout</b></div>
     <span class="spacer"></span>
     <span class="sync" id="sync"></span>
     <button class="btn" id="btnLayout" title="Switch between the mobile and desktop layouts"></button>
@@ -423,6 +462,7 @@
   <div class="ctrl mf"><span>Min att</span><input id="fMinAtt" type="number" min="0" step="10" placeholder="Any" style="width:62px"></div>
   <div class="ctrl mf"><span>Min grade</span><input id="fMinGrade" type="number" min="0" max="100" step="1" placeholder="Any" style="width:52px"></div>
   <button class="btn mf" id="btnAddF">+ Filter</button>
+  <button class="btn ghost mf" id="btnClrF">Clear filters</button>
   <div class="ctrl mf"><span>Status</span><select id="fStatus"><option value="all">All</option><option value="drafted">Drafted</option><option value="prospect">Prospects</option></select></div>
   <div class="search">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -446,7 +486,7 @@
 <div id="layer"></div>
 <div id="auth" style="display:none">
   <form class="auth-card" id="authForm">
-    <div class="brand" style="font-size:30px">Scouting<b>Board</b></div>
+    <div class="brand" style="font-size:30px">My<b>Scout</b></div>
     <p class="note" style="margin:6px 0 18px">Sign in to load your board and the PFF data.</p>
     <div class="f"><label>Email</label><input id="aEmail" type="email" autocomplete="username" required></div>
     <div class="f" style="margin-top:12px"><label>Password</label><input id="aPass" type="password" autocomplete="current-password" required></div>
@@ -1357,7 +1397,7 @@ function renderFilterBar() {
   const cfg = ui.pos === "ALL" ? null : state.config[ui.pos], ks = filterKeys(cfg), bar = document.getElementById("fBar");
   ui.vf = ui.vf.filter(f => ui.pos === "ALL" ? true : ks.some(k => k[0] === f.key) || !f.key.includes(":"));
   bar.innerHTML = ui.vf.map((f, i) => `<div class="ctrl"><select data-i="${i}" data-f="key">${ks.map(([k, l]) => `<option value="${esc(k)}" ${k === f.key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
-    <select data-i="${i}" data-f="op"><option value="ge" ${f.op !== "le" ? "selected" : ""}>at least</option><option value="le" ${f.op === "le" ? "selected" : ""}>at most</option></select>
+    <select data-i="${i}" data-f="op"><option value="ge" ${f.op !== "le" ? "selected" : ""}>greater than</option><option value="le" ${f.op === "le" ? "selected" : ""}>less than</option></select>
     <input type="number" data-i="${i}" data-f="val" value="${esc(f.val ?? "")}" placeholder="value"><button class="x" data-i="${i}" title="Remove filter">&times;</button></div>`).join("");
   const redraw = () => { saveFilters(); renderBoard(computeAll()); };
   bar.querySelectorAll("select, input").forEach(el => el[el.tagName === "INPUT" ? "oninput" : "onchange"] = () => { ui.vf[el.dataset.i][el.dataset.f] = el.value; redraw(); });
@@ -1376,7 +1416,7 @@ function renderBoard(results) {
     if (num(ui.minAtt) !== null) { const a = filterVal("att", p, r); if (a !== null && a < num(ui.minAtt)) return false; }
     if (num(ui.minGrade) !== null && !((r.grade ?? -1) >= num(ui.minGrade))) return false;
     for (const f of ui.vf) { const t = num(f.val); if (t === null || (!all && !filterKeys(cfg).some(k => k[0] === f.key))) continue;
-      const v = filterVal(f.key, p, r); if (v === null || (f.op === "le" ? v > t : v < t)) return false; }
+      const v = filterVal(f.key, p, r); if (v === null || (f.op === "le" ? v >= t : v <= t)) return false; }
     return true;
   });
   const val = ({p, r}, key) => {
@@ -1834,7 +1874,12 @@ function openSettings() {
         <div class="ctrl"><span>Position</span><select id="sPos">${POSITIONS.map(p => `<option>${p}</option>`).join("")}</select></div>
         <button class="close" id="sClose">${CLOSE_SVG}</button></div>
     </div>
-    <div class="dbody"><div id="sBody"></div>
+    <div class="dbody">
+      <div class="section-title">Appearance</div>
+      <p class="note" style="margin-top:0">Applies right away on this device.</p>
+      <div class="fgrid"><div class="f"><label>Color</label><div class="swatches" id="sAccent">${["green","blue","purple","yellow","orange","red"].map(c => `<button type="button" class="sw" data-c="${c}" title="${c[0].toUpperCase() + c.slice(1)}" aria-label="${c}"></button>`).join("")}</div></div>
+        <div class="f"><label>Mode</label><select id="sMode"><option value="dark">Dark</option><option value="light">Light</option></select></div></div>
+      <div id="sBody"></div>
       <div class="section-title">Tier cutoffs (all positions)</div>
       <p class="note" style="margin-top:0">Minimum overall grade. The overall grade's curve puts 50 at average, 62.5 at 1 SD above (top ~16%), 75 at 2 SD (top ~2%), 87.5 at 3 SD and 100 at 4 SD.</p>
       <div class="fgrid" id="tierList"></div>
@@ -1972,6 +2017,11 @@ function openSettings() {
   $("#tierList").querySelectorAll("input").forEach(inp => inp.oninput = () => work.tiers[inp.dataset.i].min = Number(inp.value) || 0);
   $("#sPos").onchange = e => { pos = e.target.value; draw(); };
   $("#sClose").onclick = $("#sCancel").onclick = () => closeDrawer(true);
+  const paintSw = () => root.querySelectorAll("#sAccent .sw").forEach(b => b.classList.toggle("on", b.dataset.c === (localStorage.getItem("nflScoutingAccent") || "green")));
+  root.querySelectorAll("#sAccent .sw").forEach(b => b.onclick = () => { localStorage.setItem("nflScoutingAccent", b.dataset.c); applyAccent(); paintSw(); });
+  paintSw();
+  $("#sMode").value = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  $("#sMode").onchange = e => { document.documentElement.setAttribute("data-theme", e.target.value); localStorage.setItem("nflScoutingTheme", e.target.value); applyAccent(); paintThemeBtn(); };
   $("#sSave").onclick = () => {
     for (const p of POSITIONS) {
       const cfg = work.config[p];
@@ -2661,7 +2711,7 @@ document.getElementById("btnTheme").onclick = () => {
   const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", next);
   localStorage.setItem("nflScoutingTheme", next);
-  paintThemeBtn();
+  applyAccent(); paintThemeBtn();
 };
 paintThemeBtn();
 function paintLayoutBtn() { document.getElementById("btnLayout").textContent = isMobile() ? "Desktop view" : "Mobile view"; }
@@ -2703,6 +2753,11 @@ document.getElementById("fMinGrade").oninput = e => { ui.minGrade = e.target.val
 document.getElementById("btnAddF").onclick = () => { ui.vf.push({ key: "m:" + (state.config[ui.pos]?.metrics[0]?.id || "grade"), op: "ge", val: "" }); if (ui.pos === "ALL") ui.vf[ui.vf.length - 1].key = "grade"; renderFilterBar(); };
 document.getElementById("fFrom").onchange = e => { ui.yearFrom = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fTo").onchange = e => { ui.yearTo = e.target.value; renderBoard(computeAll()); };
+document.getElementById("btnClrF").onclick = () => {
+  Object.assign(ui, { vf: [], tier: "", conf: "", school: "", minAtt: "", minGrade: "", status: "all", search: "" });
+  for (const [id, v] of [["fTier", ""], ["fConf", ""], ["fSchool", ""], ["fMinAtt", ""], ["fMinGrade", ""], ["fStatus", "all"], ["fSearch", ""]]) document.getElementById(id).value = v;
+  saveFilters(); renderFilterBar(); renderBoard(computeAll());
+};
 document.getElementById("fStatus").onchange = e => { ui.status = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(computeAll()); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
