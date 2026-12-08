@@ -504,6 +504,9 @@ function qbConfig() {
       // PFF throw-quality rates: graded on the throw itself, so they hold up when the supporting cast inflates the results stats
       metric("btt", "Big-time throw %", "BTT%", 1, "season"),
       metric("twp", "Turnover-worthy play %", "TWP%", -1, "season"),
+      // under pressure: the part of the game the supporting cast helps least
+      {...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}},
+      {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}},
       {...metric("rush", "Rushing ability", "RUSH", 1, "season", [
         {id:"rYds", name:"Rushing yards", short:"Rush Yds"},
         {id:"rYpa", name:"Rushing yards/attempt", short:"Rush Y/A"},
@@ -535,7 +538,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:17, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:18, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -578,6 +581,13 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v18: adds PFF pass grade and turnover-worthy play % when pressured (weight 50 each).
+function v17to18(s) {
+  const q = s.config?.QB; if (!q) { s.version = 18; return s; }
+  const i = q.metrics.findIndex(m => m.id === "twp") + 1 || q.metrics.length;
+  const add = [{...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}}, {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}}].filter(m => !q.metrics.some(x => x.id === m.id));
+  q.metrics.splice(i, 0, ...add); s.version = 18; return s;
 }
 // v17: adds big-time throw % and turnover-worthy play % (weight 50); experience is shown but no longer counted.
 function v16to17(s) {
@@ -673,6 +683,7 @@ function migrate(s) {
   if (s.version === 14) s = v14to15(s);
   if (s.version === 15) s = v15to16(s);
   if (s.version === 16) s = v16to17(s);
+  if (s.version === 17) s = v17to18(s);
   return s;
 }
 function load() {
@@ -745,7 +756,10 @@ function rowFor(p, cfg, sel) {
   const cSe = !cId || v[cId] === null || v[cId] === undefined ? null : season || ss.find(s => num(s.stats?.[cId]) === v[cId]);
   const compN = cSe ? num(cSe.cfbd?.def_n) ?? num(cSe.starts) : null;
   const age = ageSe ? ageAt(p, ageSe.year)?.age ?? null : null;
-  return { v, film: filmOf(p, cfg).raw, season, force, fbs, age, compN };
+  // sample sizes behind small-sample stats (pressured dropbacks), from the graded season (best basis: latest season)
+  const nSe = season || ss[ss.length - 1];
+  const n = { prs: num(nSe?.prs?.dropbacks) };
+  return { v, film: filmOf(p, cfg).raw, season, force, fbs, age, compN, n };
 }
 
 // Score rows against a population of rows: z-score each stat, weight, then re-curve the composite.
@@ -753,13 +767,21 @@ function scoreRows(cfg, popRows, rows) {
   const st = {};
   // a metric can carry a fixed baseline (mean and SD per input) instead of being measured against the population
   for (const m of cfg.metrics) for (const i of m.inputs) st[i.id] = m.baseline?.[i.id] || meanSd(popRows.map(r => r.v[i.id]));
+  // small-sample stats: blend toward the population average by sample size, (n x value + k x average) / (n + k),
+  // then measure the blended values against their own spread
+  const shr = {};
+  for (const m of cfg.metrics) if (m.shrink) for (const i of m.inputs) {
+    const mean = st[i.id]?.mean; if (mean === undefined) continue;
+    const f = r => { const x = r.v[i.id], nn = r.n?.[m.shrink.n] ?? 0; return x === null || x === undefined ? null : (nn * x + m.shrink.k * mean) / (nn + m.shrink.k); };
+    shr[i.id] = f; st[i.id] = meanSd(popRows.map(f));
+  }
   const fs = meanSd(popRows.map(r => r.film));
   const useFilm = cfg.film.include && cfg.film.weight > 0 && cfg.film.categories.length > 0;
   const one = r => {
     const mz = {}; let s = 0, w = 0, used = 0, total = 0;
     for (const m of cfg.metrics) {
       const zs = [];
-      for (const i of m.inputs) { const x = r.v[i.id]; if (x !== null && x !== undefined && st[i.id]) zs.push((x - st[i.id].mean) / st[i.id].sd); }
+      for (const i of m.inputs) { const x = shr[i.id] ? shr[i.id](r) : r.v[i.id]; if (x !== null && x !== undefined && st[i.id]) zs.push((x - st[i.id].mean) / st[i.id].sd); }
       // spread stretches a metric's scores (and its pull on the overall grade); capped at +/-3 SD, which is 0 or 100
       const z = r.force && r.force[m.id] !== undefined ? r.force[m.id] : zs.length ? clamp(m.dir * zs.reduce((a,b) => a+b, 0) / zs.length * (m.spread ?? 1), -3, 3) : null;
       mz[m.id] = z;
@@ -1663,7 +1685,9 @@ const DEFAULT_GLOSSARY = {
     offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one. Here it is 100 minus PFF accuracy %, where accuracy % is completions plus drops over aimed passes (throwaways and spikes excluded). That counts every incompletion that was not a drop, including passes broken up, so it runs higher (about 20 to 35%) than off-target rates from other charting services.", source:"PFF passing summary (accuracy_percent).", coverage:PFF_COV + " SIS college start year not found." },
     btt:  { desc:"Big-time throw rate: share of dropbacks with a PFF-charted big-time throw (a well-placed pass, often downfield or into a tight window). Higher is better. Graded on the throw itself, so it is less inflated by receivers who create yards after the catch.", source:"PFF passing summary (btt_rate).", coverage:PFF_COV },
     twp:  { desc:"Turnover-worthy play rate: share of dropbacks with a PFF-charted turnover-worthy play (a pass or ball-security mistake with a high chance of a turnover, whether or not it was caught). Lower is better. Counts dropped interceptions that the INT column misses.", source:"PFF passing summary (twp_rate).", coverage:PFF_COV },
-    rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
+    pgrd: { desc:"PFF's passing grade on dropbacks where the QB was pressured. PFF grades every throw on its own merit, so this shows how well he plays when the play breaks down, the part of the game the supporting cast helps least. Higher is better. Pressured dropbacks are a small sample (about 90 in a typical season), so the value is blended with the average: (pressured dropbacks x value + 60 x average) / (pressured dropbacks + 60).", source:"PFF passing pressure report (pressure_grades_pass).", coverage:PFF_COV },
+    ptwp: { desc:"Turnover-worthy play rate on pressured dropbacks: whether he protects the ball or forces it under duress. Lower is better. Blended with the average by pressured dropbacks, the same way as the pressured grade.", source:"PFF passing pressure report (pressure_twp_rate).", coverage:PFF_COV },
+    rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate (missed tackles forced per carry) and yards after contact per attempt: PFF rushing summary.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: loaded for 2026 so far; seasons without them are graded on the other three inputs." },
     comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; that is why it gets a minority share (default 33%, slider in Settings and the Weight Lab). A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
     exp:  { desc:"Shown for reference, weight 0 by default: experience is a draft consideration, not part of the prospect grade. Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
     bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
@@ -1836,6 +1860,23 @@ const PFF_TABLES = {
       }
     }
   },
+  // PFF passing pressure report (only the columns the grade uses are stored)
+  passing_pressure: {
+    label: "Passing pressure", attachOnly: true,
+    detect: () => false,
+    map: r => ({ pgrd: num(r.pressure_grades_pass), ptwp: num(r.pressure_twp_rate) }),
+    keep: [],
+    apply(p, se, r) { se.prs = { dropbacks: num(r.pressure_dropbacks), grade: num(r.pressure_grades_pass), twp: num(r.pressure_twp_rate), btt: num(r.pressure_btt_rate), sackPct: num(r.pressure_sack_percent), cleanGrade: num(r.no_pressure_grades_pass) }; }
+  },
+  // PFF rushing summary, QB rows only: broken tackles (missed tackles forced on runs) and yards after contact
+  rushing_summary: {
+    label: "Rushing summary", src: "PFF rushing summary", attachOnly: true,
+    detect: () => false,
+    map: r => { const att = num(r.attempts), mtf = num(r.elu_rush_mtf);
+      return { rBtk: att && mtf !== null ? Math.round(1000 * mtf / att) / 10 : null, rYac: num(r.yco_attempt) }; },
+    keep: [],
+    apply(p, se, r) { se.prush = { att: num(r.attempts), mtf: num(r.elu_rush_mtf), yco: num(r.yards_after_contact), ycoA: num(r.yco_attempt), scr: num(r.scrambles), scrYds: num(r.scramble_yards), designed: num(r.designed_yards), grade: num(r.grades_run), elusive: num(r.elusive_rating) }; }
+  },
   // Loaded once from the nflverse player file, matched by PFF id: date of birth and NFL draft slot. Values you typed win.
   nfl_bio: {
     label: "NFL", src: "nflverse",
@@ -1874,6 +1915,7 @@ function applyPffRow(p, key, season, r, overwrite = true) {
   const t = PFF_TABLES[key]; if (!t) return;
   p.seasons ||= [];
   let se = p.seasons.find(x => num(x.year) === season);
+  if (!se && t.attachOnly) return;   // pressure / rushing rows only add to a season the passing data created
   if (!se) { se = { id: "y" + season, year: season, school: r.team_name || r.team, starts: "", stats: {} }; p.seasons.push(se); }
   se.school ||= r.team_name || r.team; se.stats ||= {}; se.src ||= {};
   for (const [k, val] of Object.entries(t.map(r))) {
