@@ -920,9 +920,14 @@ function scoreRows(cfg, popRows, rows) {
   // seasons, the z-scores are averaged, and the average is standardized again so the multiplier keeps its full range.
   const cM = cfg.metrics.find(m => m.id === "comp"), cIns = (cM?.inputs || []).map(i => i.id), cDir = cM?.dir ?? 1, cMax = (cfg.compMult ?? 0) / 100;
   const fbsRows = popRows.filter(r => r.fbs !== false);
-  const cRaw = Object.fromEntries(cIns.map(id => [id, meanSd(fbsRows.map(r => r.v[id]))]));
-  const shrunk = (r, id) => { const x = r.v[id]; if (x === null || x === undefined || !cRaw[id]) return null;
-    const n = r.compN ?? 0; return (n * x + COMP_SHRINK * cRaw[id].mean) / (n + COMP_SHRINK); };
+  // each input is first standardized within its own season (rating scales drift: Sports-Reference pass defense averages
+  // 7.1 in 2020 but 5.1 in 2026), then shrunk toward that season's average (0) by sample size
+  const yrOf = r => num(r.season?.year);
+  const cRaw = Object.fromEntries(cIns.map(id => { const by = {};
+    for (const y of new Set(fbsRows.map(yrOf))) by[y] = meanSd(fbsRows.filter(r => yrOf(r) === y).map(r => r.v[id]));
+    by.all = meanSd(fbsRows.map(r => r.v[id])); return [id, by]; }));
+  const shrunk = (r, id) => { const x = r.v[id], b = (yrOf(r) !== null && cRaw[id]?.[yrOf(r)]) || cRaw[id]?.all; if (x === null || x === undefined || !b || !b.sd) return null;
+    const n = r.compN ?? 0; return n * ((x - b.mean) / b.sd) / (n + COMP_SHRINK); };
   const cSh = Object.fromEntries(cIns.map(id => [id, meanSd(fbsRows.map(r => shrunk(r, id)))]));
   // input weights: team talent edge gets cfg.compTalentShare of the blend, the other inputs split the rest; each z capped at +/-2
   const tShare = clamp(cfg.compTalentShare ?? 0.33, 0, 1), cW = id => id === "tgap" ? tShare : (1 - tShare) / Math.max(1, cIns.filter(x => x !== "tgap").length);
