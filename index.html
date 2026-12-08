@@ -339,6 +339,8 @@
     #dClose { position:fixed; top:10px; right:10px; z-index:5; background:var(--surface); border:1px solid var(--line2); color:var(--text); }
     .dtabs { overflow-x:auto; scrollbar-width:none; }
   }
+  .f label.acheck { display:flex; gap:6px; align-items:center; margin-top:8px; font-weight:500; color:var(--muted); text-transform:none; letter-spacing:0; cursor:pointer; }
+  .f label.acheck input { width:15px; height:15px; min-height:0; padding:0; margin:0; border:none; accent-color:var(--accent); flex:none; }
   .mobile-only { display:none; }
   [data-layout="mobile"] .mobile-only { display:inline-flex; }
   [data-layout="mobile"] .toolbar:not(.showf) .mf { display:none; }
@@ -487,6 +489,8 @@ function qbConfig() {
     compTalentShare: 0.33,
     // age multiplier: younger than average in the graded season scales the grade up, older scales it down
     ageMult: 10,
+    // extra age penalty: this % per year over ageOldAt, compounding
+    ageOldAt: 24, ageOldPen: 10,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
@@ -527,7 +531,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:15, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:16, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -571,6 +575,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v16: extra age penalty past 24 (10% per year, compounding).
+function v15to16(s) { const q = s.config?.QB; if (q) { q.ageOldAt ??= 24; q.ageOldPen ??= 10; } s.version = 16; return s; }
 // v15: size is scored against the combine size of NFL starting QBs instead of the college population.
 function v14to15(s) { const z = s.config?.QB?.metrics?.find(m => m.id === "size"); if (z) { z.baseline = NFL_QB_SIZE; z.spread ??= 1.6; } s.version = 15; return s; }
 // v14: the team edge in competition is now on-field strength (own SRS minus opponents' SRS) instead of 247 talent;
@@ -652,6 +658,7 @@ function migrate(s) {
   if (s.version === 12) s = v12to13(s);
   if (s.version === 13) s = v13to14(s);
   if (s.version === 14) s = v14to15(s);
+  if (s.version === 15) s = v15to16(s);
   return s;
 }
 function load() {
@@ -778,7 +785,9 @@ function scoreRows(cfg, popRows, rows) {
   // Age multiplier: 2 SD younger than the population average in the graded season = +ageMult %, 2 SD older = -ageMult %,
   // linear in between. No age (no date of birth or recruiting class) = x1.
   const aMax = (cfg.ageMult ?? 0) / 100, aSt = meanSd(popRows.map(r => r.age));
-  const ageMultOf = r => aMax && aSt && r.age !== null && r.age !== undefined ? 1 + aMax * clamp(-(r.age - aSt.mean) / aSt.sd / 2, -1, 1) : 1;
+  // center = cfg.ageCenter (default: population average age); span = years from center to the full effect (default 2 SD)
+  const aC = cfg.ageCenter ?? aSt?.mean, aSpan = cfg.ageSpan ?? (aSt ? 2 * aSt.sd : null);
+  const ageMultOf = r => (aMax || cfg.ageOldPen) ? ageMultiplier(cfg, r.age, aC, aSpan) : 1;
   const adjOf = r => { const o = one(r); return o.wz === null || !comp ? null : (50 + (o.wz - comp.mean) / comp.sd * CURVE_SD) * multOf(r) * ageMultOf(r); };
   const adjSt = meanSd(popRows.map(adjOf));
   return rows.map(r => { const o = one(r); o.mult = multOf(r); o.amult = ageMultOf(r); o.age = r.age; const a = adjOf(r); o.grade = a !== null && adjSt ? curveG((a - adjSt.mean) / adjSt.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
@@ -966,6 +975,19 @@ function renderBoard(results) {
     renderBoard(computeAll());
   });
   el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id, film ? "film" : "overview"));
+}
+// Age multiplier: linear around the center (younger = higher), full effect at +/- span years, then an extra penalty
+// of ageOldPen % for every year over ageOldAt (compounding), floored at x0.5.
+function ageMultiplier(cfg, age, center, span) {
+  if (age === null || age === undefined || center == null || !span) return 1;
+  const base = 1 + (cfg.ageMult ?? 0) / 100 * clamp(-(age - center) / span, -1, 1);
+  const over = Math.max(0, age - (cfg.ageOldAt ?? 24)), pen = (cfg.ageOldPen ?? 0) / 100;
+  return Math.max(0.5, base * Math.pow(1 - pen, over));
+}
+// average age and 2 SD of age among qualifying QBs in their graded (final) season, for the age curve defaults
+function ageAuto(cfg) {
+  const ages = state.players.filter(p => p.pos === "QB" && qualifies(p)).map(p => rowFor(p, cfg, "final").age).filter(a => a !== null && a !== undefined);
+  const st = meanSd(ages); return { mean: st?.mean ?? null, span: st ? 2 * st.sd : null };
 }
 const isMobile = () => document.documentElement.getAttribute("data-layout") === "mobile";
 // Phone layout: one card per player (rank, name, age, grade, tier) with the component scores in a swipeable row.
@@ -1354,9 +1376,16 @@ function openSettings() {
       <div class="fgrid">
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
-        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier, max +/- % (FCS gets the minimum; 0 = off)</label><input id="sCm" type="number" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
+        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier: <b id="sCmV">+/-${cfg.compMult ?? 0}%</b> (FCS gets the minimum; 0 = off)</label><input id="sCm" type="range" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
         ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Team strength share of competition: <b id="sTsV">${Math.round((cfg.compTalentShare ?? 0.33) * 100)}%</b> (rest = opponent pass defense)</label><input id="sTs" type="range" min="0" max="100" step="1" value="${Math.round((cfg.compTalentShare ?? 0.33) * 100)}"></div>` : ""}
-        ${pos === "QB" ? `<div class="f"><label>Age multiplier, max +/- % (0 = off)</label><input id="sAm" type="number" min="0" max="50" step="1" value="${cfg.ageMult ?? 0}"></div>` : ""}
+        ${pos === "QB" ? (() => { const a = ageAuto(cfg); return `<div class="f"><label>Age multiplier: <b id="sAmV">+/-${cfg.ageMult ?? 0}%</b> (younger scores higher; 0 = off)</label><input id="sAm" type="range" min="0" max="30" step="1" value="${cfg.ageMult ?? 0}"></div>
+        <div class="f"><label>Age curve center: <b id="sAcV"></b></label><input id="sAc" type="range" min="18" max="27" step="0.1" value="${(cfg.ageCenter ?? a.mean ?? 22).toFixed(1)}">
+          <label class="acheck"><input type="checkbox" id="sAcAuto" ${cfg.ageCenter == null ? "checked" : ""}>Use the average age (${a.mean == null ? "-" : a.mean.toFixed(1)})</label></div>
+        <div class="f"><label>Years from center to full effect: <b id="sAsV"></b></label><input id="sAs" type="range" min="0.5" max="5" step="0.1" value="${(cfg.ageSpan ?? a.span ?? 3).toFixed(1)}">
+          <label class="acheck"><input type="checkbox" id="sAsAuto" ${cfg.ageSpan == null ? "checked" : ""}>Use 2 SD of age (${a.span == null ? "-" : a.span.toFixed(1)})</label></div>
+        <div class="f"><label>Extra penalty starts at age: <b id="sAoV"></b></label><input id="sAo" type="range" min="21" max="27" step="0.5" value="${cfg.ageOldAt ?? 24}"></div>
+        <div class="f"><label>Extra penalty per year over: <b id="sApV"></b></label><input id="sAp" type="range" min="0" max="30" step="1" value="${cfg.ageOldPen ?? 0}"></div>
+        <div class="f" style="grid-column:1/-1"><div class="note" id="sAgePrev"></div></div>`; })() : ""}
         ${pos === "QB" ? `<div class="f"><label>Min pass attempts for a season to count</label><input id="sDb" type="number" min="0" value="${minAtt(cfg)}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
       </div>
@@ -1377,8 +1406,28 @@ function openSettings() {
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
     if ($("#sTs")) $("#sTs").oninput = e => { cfg.compTalentShare = clamp(num(e.target.value) ?? 0, 0, 100) / 100; $("#sTsV").textContent = Math.round(cfg.compTalentShare * 100) + "%"; };
-    if ($("#sAm")) $("#sAm").oninput = e => cfg.ageMult = clamp(num(e.target.value) ?? 0, 0, 50);
-    if ($("#sCm")) $("#sCm").oninput = e => cfg.compMult = clamp(num(e.target.value) ?? 0, 0, 50);
+    if ($("#sCm")) $("#sCm").oninput = e => { cfg.compMult = clamp(num(e.target.value) ?? 0, 0, 50); $("#sCmV").textContent = "+/-" + cfg.compMult + "%"; };
+    if ($("#sAm")) {
+      const a = ageAuto(cfg);
+      const paint = () => {
+        const c = cfg.ageCenter ?? a.mean, sp = cfg.ageSpan ?? a.span;
+        $("#sAoV").textContent = (cfg.ageOldAt ?? 24).toFixed(1); $("#sApV").textContent = (cfg.ageOldPen ?? 0) + "% (compounding)";
+        $("#sAmV").textContent = "+/-" + (cfg.ageMult ?? 0) + "%";
+        $("#sAcV").textContent = c == null ? "-" : c.toFixed(1) + (cfg.ageCenter == null ? " (average)" : "");
+        $("#sAsV").textContent = sp == null ? "-" : sp.toFixed(1) + " yrs" + (cfg.ageSpan == null ? " (2 SD)" : "");
+        $("#sAc").disabled = cfg.ageCenter == null; $("#sAs").disabled = cfg.ageSpan == null;
+        $("#sAgePrev").textContent = c == null || !sp ? "" : "Multiplier by age in the graded season: " +
+          [18, 19, 20, 21, 22, 23, 24, 25, 26, 27].map(x => `${x}: x${ageMultiplier(cfg, x, c, sp).toFixed(3)}`).join(", ") + ". No age = x1.000.";
+      };
+      $("#sAm").oninput = e => { cfg.ageMult = clamp(num(e.target.value) ?? 0, 0, 30); paint(); };
+      $("#sAc").oninput = e => { cfg.ageCenter = num(e.target.value); paint(); };
+      $("#sAo").oninput = e => { cfg.ageOldAt = num(e.target.value); paint(); };
+      $("#sAp").oninput = e => { cfg.ageOldPen = num(e.target.value); paint(); };
+      $("#sAs").oninput = e => { cfg.ageSpan = num(e.target.value); paint(); };
+      $("#sAcAuto").onchange = e => { cfg.ageCenter = e.target.checked ? null : num($("#sAc").value); paint(); };
+      $("#sAsAuto").onchange = e => { cfg.ageSpan = e.target.checked ? null : num($("#sAs").value); paint(); };
+      paint();
+    }
     if ($("#sDb")) $("#sDb").oninput = e => cfg.minAttempts = Math.max(0, num(e.target.value) ?? 0);
     if ($("#sBko")) $("#sBko").oninput = e => cfg.breakoutQbr = num(e.target.value) ?? 50;
     $("#fInc").value = cfg.film.include ? "1" : "0";
