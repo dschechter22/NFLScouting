@@ -545,7 +545,7 @@ function qbConfig() {
       {...metric("ypa",  "Y/A", "Y/A", 1, "season"), weight:0},
       {...metric("aypa", "AY/A", "AY/A", 1, "season"), weight:90},
       {...metric("adot", "aDOT", "aDOT", 1, "season"), weight:40},
-      {...metric("offt", "Off-target %", "OT%", -1, "season"), weight:70},
+      {...metric("offt", "Off-target %", "OT%", -1, "season"), weight:140},
       // PFF throw-quality rates: graded on the throw itself, so they hold up when the supporting cast inflates the results stats
       {...metric("pgr", "PFF pass grade", "PASS GRD", 1, "season"), weight:120},
       {...metric("btt", "Big-time throw %", "BTT%", 1, "season"), weight:70},
@@ -553,6 +553,10 @@ function qbConfig() {
       // under pressure: the part of the game the supporting cast helps least
       {...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}, weight:60},
       {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}, weight:15},
+      {...metric("ogr", "PFF offense grade", "OFF GRD", 1, "season"), weight:0},
+      {...metric("mgr", "PFF pass grade, medium depth (10 to 19 yds)", "MED GRD", 1, "season"), shrink:{n:"mid", k:40}, weight:30},
+      {...metric("cgr", "PFF pass grade from a clean pocket", "CLN GRD", 1, "season"), weight:0},
+      {...metric("sackp", "Sack %", "SACK%", -1, "season"), weight:0},
       {...metric("blos", "Behind-LOS yards %", "BLOS%", -1, "season"), shrink:{n:"dep", k:100}, weight:30},
       {...metric("palift", "Play-action Y/A lift", "PA LIFT", -1, "season"), weight:0, shrink:{n:"pa", k:80}},
       {...metric("rush", "Rushing ability", "RUSH", 1, "season", [
@@ -586,7 +590,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:42, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:43, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -630,6 +634,13 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v43: off-target % weighted 140 (was 70); new medium-depth pass grade (weight 30); offense grade, clean-pocket grade and
+// sack % added for reference at weight 0 (no added draft signal in testing).
+function v42to43(s) { const q = s.config?.QB; if (!q) { s.version = 43; return s; }
+  const ot = q.metrics.find(m => m.id === "offt"); if (ot && ot.weight === 70) ot.weight = 140;
+  const i = q.metrics.findIndex(m => m.id === "blos"), at = i < 0 ? q.metrics.length : i;
+  const add = qbConfig().metrics.filter(m => ["ogr", "mgr", "cgr", "sackp"].includes(m.id) && !q.metrics.some(x => x.id === m.id));
+  q.metrics.splice(at, 0, ...add); s.version = 43; return s; }
 // v42: bad earlier seasons (pass grade under 70) count against the peak path for QBs who never graded 89+.
 function v41to42(s) { const t = s.config?.QB?.twoPath; if (t) { t.badW ??= 0.3; t.badFrom ??= 70; t.badExempt ??= 89; } s.version = 42; return s; }
 // v41: weapons (receiver talent) penalty in the peak-or-sustained grade.
@@ -867,6 +878,7 @@ function migrate(s) {
   if (s.version === 39) s = v39to40(s);
   if (s.version === 40) s = v40to41(s);
   if (s.version === 41) s = v41to42(s);
+  if (s.version === 42) s = v42to43(s);
   return s;
 }
 function load() {
@@ -945,7 +957,7 @@ function rowFor(p, cfg, sel) {
   const age = ageSe ? ageAt(p, ageSe.year)?.age ?? null : null;
   // sample sizes behind small-sample stats (pressured dropbacks), from the graded season (best basis: latest season)
   const nSe = season || ss[ss.length - 1];
-  const n = { prs: num(nSe?.prs?.dropbacks), dep: num(nSe?.dep?.att), pa: num(nSe?.cpt?.paAtt) };
+  const n = { prs: num(nSe?.prs?.dropbacks), dep: num(nSe?.dep?.att), mid: num(nSe?.dep?.mAtt), pa: num(nSe?.cpt?.paAtt) };
   return { v, film: filmOf(p, cfg).raw, season, force, fbs, age, compN, n };
 }
 
@@ -2132,6 +2144,10 @@ const DEFAULT_GLOSSARY = {
     ypa:  { desc:"Passing yards divided by pass attempts.", source:BOX_SRC, coverage:BOX_COV },
     aypa: { desc:"Adjusted yards per attempt: (passing yards + 20 x TD - 45 x INT) / attempts. Credits touchdowns and penalizes interceptions.", source:"Sports Reference (College Football) lists it; it can also be computed from box score totals.", coverage:BOX_COV },
     adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
+    ogr: { desc:"PFF overall offense grade for the season (passing, running, penalties). Shown for reference at weight 0: in testing it added no draft signal beyond the pass grade.", source:"PFF passing summary (grades_offense).", coverage:"All PFF seasons." },
+    mgr: { desc:"PFF pass grade on throws 10 to 19 yards downfield, the area that translated best to draft position in testing. Shrunk toward average when a QB has few medium attempts (40-attempt prior).", source:"PFF passing depth (medium_grades_pass).", coverage:"PFF seasons 2018 on." },
+    cgr: { desc:"PFF pass grade from a clean pocket. Shown for reference at weight 0: it added no draft signal beyond the overall and pressured pass grades, and a QB who only produces from a clean pocket is already held back by the pressured grade.", source:"PFF passing pressure (no_pressure_grades_pass).", coverage:"PFF seasons 2018 on." },
+    sackp: { desc:"Sacks per dropback. Lower is better. Shown for reference at weight 0: pressure-to-sack % already carries this signal in the model.", source:"PFF passing summary (sack_percent).", coverage:"All PFF seasons." },
     offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one. Here it is 100 minus PFF accuracy %, where accuracy % is completions plus drops over aimed passes (throwaways and spikes excluded). That counts every incompletion that was not a drop, including passes broken up, so it runs higher (about 20 to 35%) than off-target rates from other charting services.", source:"PFF passing summary (accuracy_percent).", coverage:PFF_COV + " SIS college start year not found." },
     btt:  { desc:"Big-time throw rate: share of dropbacks with a PFF-charted big-time throw (a well-placed pass, often downfield or into a tight window). Higher is better. Graded on the throw itself, so it is less inflated by receivers who create yards after the catch.", source:"PFF passing summary (btt_rate).", coverage:PFF_COV },
     twp:  { desc:"Turnover-worthy play rate: share of dropbacks with a PFF-charted turnover-worthy play (a pass or ball-security mistake with a high chance of a turnover, whether or not it was caught). Lower is better. Counts dropped interceptions that the INT column misses.", source:"PFF passing summary (twp_rate).", coverage:PFF_COV },
@@ -2288,7 +2304,7 @@ const PFF_TABLES = {
       return {
         epa: n("epa"), p2s: n("pressure_to_sack_rate"), ypa: n("ypa"), btt: n("btt_rate"), twp: n("twp_rate"), pgr: n("grades_pass"),
         aypa: att && yds !== null && td !== null && int !== null ? r2((yds + 20 * td - 45 * int) / att, 2) : null,
-        adot: n("avg_depth_of_target"),
+        adot: n("avg_depth_of_target"), ogr: n("grades_offense"), sackp: n("sack_percent"),
         // off-target %: 100 minus PFF accuracy % (accuracy = completions plus drops over aimed passes)
         offt: acc === null ? null : r2(100 - acc, 1)
       };
@@ -2318,7 +2334,7 @@ const PFF_TABLES = {
   passing_pressure: {
     label: "Passing pressure", attachOnly: true,
     detect: () => false,
-    map: r => ({ pgrd: num(r.pressure_grades_pass), ptwp: num(r.pressure_twp_rate) }),
+    map: r => ({ pgrd: num(r.pressure_grades_pass), ptwp: num(r.pressure_twp_rate), cgr: num(r.no_pressure_grades_pass) }),
     keep: [],
     apply(p, se, r) { se.prs = { dropbacks: num(r.pressure_dropbacks), grade: num(r.pressure_grades_pass), twp: num(r.pressure_twp_rate), btt: num(r.pressure_btt_rate), sackPct: num(r.pressure_sack_percent), cleanGrade: num(r.no_pressure_grades_pass) }; }
   },
@@ -2326,9 +2342,9 @@ const PFF_TABLES = {
   passing_depth: {
     label: "Passing depth", src: "PFF passing depth", attachOnly: true,
     detect: () => false,
-    map: r => { const y = num(r.yards), b = num(r.behind_los_yards); return { blos: y > 0 && b !== null ? Math.round(1000 * b / y) / 10 : null }; },
+    map: r => { const y = num(r.yards), b = num(r.behind_los_yards); return { blos: y > 0 && b !== null ? Math.round(1000 * b / y) / 10 : null, mgr: num(r.medium_grades_pass) }; },
     keep: [],
-    apply(p, se, r) { se.dep = { att: num(r.base_attempts), yards: num(r.yards), blosYds: num(r.behind_los_yards), blosAtt: num(r.behind_los_attempts) }; }
+    apply(p, se, r) { se.dep = { mAtt: num(r.medium_attempts), att: num(r.base_attempts), yards: num(r.yards), blosYds: num(r.behind_los_yards), blosAtt: num(r.behind_los_attempts) }; }
   },
   // PFF passing concept: play-action vs. straight dropback production, plus screen volume (shown, not graded)
   passing_concept: {
