@@ -1639,6 +1639,7 @@ const DEFAULT_BOOST = { "Plus arm":5, "Weak arm":-5, "Plus athleticism":5, "Poor
 const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ ...DEFAULT_BOOST } });
 // boostV 2: arm and athleticism +/-5, creation out of structure +/-3 (replaces the +1.5 placeholders); other tags kept
 function upMine() { if ((mine.boostV ?? 1) < 2) { mine.boost = { ...mine.boost, ...DEFAULT_BOOST }; mine.boostV = 2; return true; } return false; }
+let minePending = false;   // a My Board / tags / settings change not yet written to user_data
 let mine = mineBlank(), mineCloud = false, mineUid = null, mineTimer = null, mineNote = "";
 const mineLocal = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "null"); } catch (e) { return null; } };
 function loadMineLocal() { mine = { ...mineBlank(), ...(mineLocal() || {}) }; mineCloud = false; if (upMine()) saveMine(); }
@@ -1661,9 +1662,11 @@ async function loadMineCloud() {
 function saveMine() {
   if (!mineCloud) { localStorage.setItem(MINE_KEY, JSON.stringify(mine)); return; }
   clearTimeout(mineTimer);
+  minePending = true;
   mineTimer = setTimeout(async () => {
     const { error } = await sb.from("user_data").upsert({ user_id: mineUid, data: mine, updated_at: new Date().toISOString() });
-    if (error) { console.error(error); setSync("My Board save failed", true); } }, 600);
+    if (error) { console.error(error); setSync("My Board save failed, retrying", true); mineTimer = setTimeout(saveMine, 8000); return; }
+    minePending = false; }, 600);
 }
 let mineCfgJ = "";
 function saveMineCfg() { if (!mineCloud) return; const j = JSON.stringify({ c: state.config, t: state.tiers });
@@ -2997,7 +3000,7 @@ async function sync() {
     if (syncAgain) { syncAgain = false; queueSync(); }
   }
 }
-window.addEventListener("beforeunload", e => { if (cloud && document.getElementById("sync").textContent !== "Saved") { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (minePending || (cloud && document.getElementById("sync").textContent !== "Saved")) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---------- wiring ----------
 const menu = document.getElementById("menu");
