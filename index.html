@@ -507,6 +507,7 @@ function qbConfig() {
       // under pressure: the part of the game the supporting cast helps least
       {...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}},
       {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}},
+      {...metric("blos", "Behind-LOS yards %", "BLOS%", -1, "season"), shrink:{n:"dep", k:100}},
       {...metric("rush", "Rushing ability", "RUSH", 1, "season", [
         {id:"rYds", name:"Rushing yards", short:"Rush Yds"},
         {id:"rYpa", name:"Rushing yards/attempt", short:"Rush Y/A"},
@@ -538,7 +539,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:18, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:19, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -581,6 +582,13 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v19: adds behind-LOS (screen / near-LOS) share of passing yards, lower is better (weight 50).
+function v18to19(s) {
+  const q = s.config?.QB; if (!q) { s.version = 19; return s; }
+  const i = q.metrics.findIndex(m => m.id === "ptwp") + 1 || q.metrics.length;
+  if (!q.metrics.some(m => m.id === "blos")) q.metrics.splice(i, 0, {...metric("blos", "Behind-LOS yards %", "BLOS%", -1, "season"), shrink:{n:"dep", k:100}});
+  s.version = 19; return s;
 }
 // v18: adds PFF pass grade and turnover-worthy play % when pressured (weight 50 each).
 function v17to18(s) {
@@ -684,6 +692,7 @@ function migrate(s) {
   if (s.version === 15) s = v15to16(s);
   if (s.version === 16) s = v16to17(s);
   if (s.version === 17) s = v17to18(s);
+  if (s.version === 18) s = v18to19(s);
   return s;
 }
 function load() {
@@ -758,7 +767,7 @@ function rowFor(p, cfg, sel) {
   const age = ageSe ? ageAt(p, ageSe.year)?.age ?? null : null;
   // sample sizes behind small-sample stats (pressured dropbacks), from the graded season (best basis: latest season)
   const nSe = season || ss[ss.length - 1];
-  const n = { prs: num(nSe?.prs?.dropbacks) };
+  const n = { prs: num(nSe?.prs?.dropbacks), dep: num(nSe?.dep?.att) };
   return { v, film: filmOf(p, cfg).raw, season, force, fbs, age, compN, n };
 }
 
@@ -1686,6 +1695,7 @@ const DEFAULT_GLOSSARY = {
     btt:  { desc:"Big-time throw rate: share of dropbacks with a PFF-charted big-time throw (a well-placed pass, often downfield or into a tight window). Higher is better. Graded on the throw itself, so it is less inflated by receivers who create yards after the catch.", source:"PFF passing summary (btt_rate).", coverage:PFF_COV },
     twp:  { desc:"Turnover-worthy play rate: share of dropbacks with a PFF-charted turnover-worthy play (a pass or ball-security mistake with a high chance of a turnover, whether or not it was caught). Lower is better. Counts dropped interceptions that the INT column misses.", source:"PFF passing summary (twp_rate).", coverage:PFF_COV },
     pgrd: { desc:"PFF's passing grade on dropbacks where the QB was pressured. PFF grades every throw on its own merit, so this shows how well he plays when the play breaks down, the part of the game the supporting cast helps least. Higher is better. Pressured dropbacks are a small sample (about 90 in a typical season), so the value is blended with the average: (pressured dropbacks x value + 60 x average) / (pressured dropbacks + 60).", source:"PFF passing pressure report (pressure_grades_pass).", coverage:PFF_COV },
+    blos: { desc:"Share of passing yards gained on throws caught at or behind the line of scrimmage (screens, swings, flares). A high share means the yardage came from scheme and receivers rather than from throwing. Lower is better. Blended with the average by attempts (100-attempt weight).", source:"PFF passing depth report (behind_los_yards over total yards).", coverage:"2026 only so far; earlier seasons show blank until the 2022-2025 depth reports are loaded." },
     ptwp: { desc:"Turnover-worthy play rate on pressured dropbacks: whether he protects the ball or forces it under duress. Lower is better. Blended with the average by pressured dropbacks, the same way as the pressured grade.", source:"PFF passing pressure report (pressure_twp_rate).", coverage:PFF_COV },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate (missed tackles forced per carry) and yards after contact per attempt: PFF rushing summary.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: loaded for 2026 so far; seasons without them are graded on the other three inputs." },
     comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; that is why it gets a minority share (default 33%, slider in Settings and the Weight Lab). A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
@@ -1867,6 +1877,14 @@ const PFF_TABLES = {
     map: r => ({ pgrd: num(r.pressure_grades_pass), ptwp: num(r.pressure_twp_rate) }),
     keep: [],
     apply(p, se, r) { se.prs = { dropbacks: num(r.pressure_dropbacks), grade: num(r.pressure_grades_pass), twp: num(r.pressure_twp_rate), btt: num(r.pressure_btt_rate), sackPct: num(r.pressure_sack_percent), cleanGrade: num(r.no_pressure_grades_pass) }; }
+  },
+  // PFF passing depth: only the share of passing yards gained on throws at or behind the line (screens, swings)
+  passing_depth: {
+    label: "Passing depth", src: "PFF passing depth", attachOnly: true,
+    detect: () => false,
+    map: r => { const y = num(r.yards), b = num(r.behind_los_yards); return { blos: y > 0 && b !== null ? Math.round(1000 * b / y) / 10 : null }; },
+    keep: [],
+    apply(p, se, r) { se.dep = { att: num(r.base_attempts), yards: num(r.yards), blosYds: num(r.behind_los_yards), blosAtt: num(r.behind_los_attempts) }; }
   },
   // PFF rushing summary, QB rows only: broken tackles (missed tackles forced on runs) and yards after contact
   rushing_summary: {
