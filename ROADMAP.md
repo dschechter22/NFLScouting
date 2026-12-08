@@ -3,7 +3,7 @@
 Requests recorded 2026-12-08. Status is updated as items ship.
 
 ## Accounts and saved views (per login)
-Stored per user in the user_data table (supabase/user_data.sql); this browser only until that table exists.
+Stored per user in the user_data table (supabase/user_data.sql), including each login's own model settings and tier cutoffs; the shared app_state settings are only the starting point for a new login.
 - [x] Separate "My Board" tab, apart from the overall stats board
 - [x] Draft boards: create as many as you want, each with a name (for example "Draft board 2026")
 - [x] Draft boards: drag players up and down, not just sort

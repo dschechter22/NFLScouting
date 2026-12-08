@@ -976,7 +976,7 @@ function load() {
   return defaultState();
 }
 let state = load();
-function save() { if (cloud) queueSync(); else localStorage.setItem(STORE, JSON.stringify(state)); }
+function save() { if (cloud) { saveMineCfg(); queueSync(); } else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
 let ui = { pos:"QB", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", tier:"", cmp:[], cmpOn:false };
 try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; ui.raw = !!f.raw; } catch (e) {}
@@ -1636,6 +1636,10 @@ async function loadMineCloud() {
     const { data, error } = await sb.from("user_data").select("data").eq("user_id", mineUid).maybeSingle();
     if (error) throw error;
     mine = { ...mineBlank(), ...(data?.data || mineLocal() || {}) }; mineCloud = true; mineNote = "";
+    // this login's model settings: bring saved ones up to the current version; none saved yet = start from the shared ones
+    if (mine.config) { const m = migrate({ version: mine.cfgVersion ?? state.version, config: structuredClone(mine.config), tiers: structuredClone(mine.tiers || state.tiers), players: [] });
+      state.config = m.config; state.tiers = m.tiers; }
+    mineCfgJ = ""; saveMineCfg();
     if (!data) saveMine();
   } catch (err) {
     console.warn("user_data not available, keeping My Board in this browser", err);
@@ -1649,6 +1653,9 @@ function saveMine() {
     const { error } = await sb.from("user_data").upsert({ user_id: mineUid, data: mine, updated_at: new Date().toISOString() });
     if (error) { console.error(error); setSync("My Board save failed", true); } }, 600);
 }
+let mineCfgJ = "";
+function saveMineCfg() { if (!mineCloud) return; const j = JSON.stringify({ c: state.config, t: state.tiers });
+  if (j === mineCfgJ) return; mineCfgJ = j; mine.config = structuredClone(state.config); mine.tiers = structuredClone(state.tiers); mine.cfgVersion = state.version; saveMine(); }
 const isFav = id => mine.favs.includes(id);
 function toggleFav(id) { mine.favs = isFav(id) ? mine.favs.filter(x => x !== id) : [...mine.favs, id]; saveMine(); }
 const allTags = () => [...DEFAULT_TAGS, ...mine.custom.filter(t => !DEFAULT_TAGS.includes(t))];
@@ -1739,7 +1746,7 @@ function renderMine() {
     <div class="card side"><h4>Tag grade boosts</h4><p class="note">Grade points added to a player for each of your tags. Yours only; the model is unchanged.</p>
       ${allTags().map(t => `<div class="brow"><span>${esc(t)}</span><input type="number" step="0.5" data-boost="${esc(t)}" value="${esc(mine.boost[t] ?? 0)}">${DEFAULT_TAGS.includes(t) ? "" : `<button class="btn ghost sm" data-rmtag="${esc(t)}">Remove</button>`}</div>`).join("")}
       <div class="brow"><input id="mNewTag" placeholder="New tag"><button class="btn sm" id="mNewTagGo">Add tag</button></div></div>
-    <div class="card side"><h4>Saved weights</h4><p class="note">Snapshots of the QB model settings. Loading one replaces the current settings.</p>
+    <div class="card side"><h4>Saved weights</h4><p class="note">Snapshots of the QB model settings. Loading one replaces your current settings${mineCloud ? " (yours only; other logins keep theirs)" : ""}.</p>
       ${mine.slots.map((s, i) => `<div class="brow"><span><b>${esc(s.name)}</b> <span class="dimt">${esc(s.date)}</span></span><button class="btn sm" data-load="${i}">Load</button><button class="btn ghost sm" data-rmslot="${i}">Delete</button></div>`).join("") || `<p class="note">None saved yet.</p>`}
       <div class="brow"><input id="mSlotName" placeholder="Name"><button class="btn sm" id="mSlotGo">Save current</button></div>
       <div class="brow"><button class="btn ghost sm" id="mSlotExp"${mine.slots.length ? "" : " disabled"}>Export file</button><button class="btn ghost sm" id="mSlotImp">Import file</button><input type="file" id="mSlotFile" accept="application/json" hidden></div></div>
@@ -2860,7 +2867,10 @@ const SB_URL = "https://tuebvfjeipyvpavwkmzy.supabase.co", SB_KEY = "sb_publisha
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 let pffCache = [], synced = new Map(), syncedApp = "", dbIds = new Set(), syncTimer = null, syncing = false, syncAgain = false;
 function setSync(text, err) { const el = document.getElementById("sync"); el.textContent = text; el.classList.toggle("err", !!err); }
-const appDoc = () => { const { players, ...rest } = state; return rest; };
+// signed in with user_data available: model settings and tiers are each user's own (in user_data), so the shared row keeps
+// the settings it was loaded with; they are only the starting point for a user who has none saved yet
+let sharedCfg = null;
+const appDoc = () => { const { players, ...rest } = state; return mineCloud && sharedCfg ? { ...rest, ...JSON.parse(sharedCfg) } : rest; };
 
 async function fetchAll(table, select) {
   const out = [];
@@ -2910,6 +2920,7 @@ async function loadCloud() {
     const local = load(); state = { ...local, players: local.players.filter(p => !p.sample), sampleDismissed: true };
   } else {
     state = migrate({ ...app.data.data, players: players.map(r => r.data) });
+    sharedCfg = JSON.stringify({ config: state.config, tiers: state.tiers });
   }
   dbIds = new Set(first ? [] : players.map(r => r.id));
   pffCache = rows;
