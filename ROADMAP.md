@@ -26,6 +26,9 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Accent color choice in Settings: green, blue, purple, yellow, orange, red (light and dark mode for each)
 
 ## Board and filters
+- [x] Pages of 20, 50, 100 or 200 players with Previous and Next
+- [x] Keyboard: arrows move, space selects, Enter opens
+- [x] Select all (across pages) and Select draft eligible
 - [x] Toggle stats between percentile scores and raw numbers, for passing, production and rushing (rushing shows rush yards)
 - [x] Filters work on raw numbers (for example "Y/A (raw) greater than 8.5"); raw filters are always available
 - [x] "Clear all filters" button
