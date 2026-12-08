@@ -53,3 +53,12 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 
 ## Done
 - [x] Team strength share of competition set to 0
+
+## WR (v1 shipped)
+- [x] PFF receiving 2018 to 2026 loaded as compact WR seasons (50+ routes; 150+ routes to be graded), with team shares from every receiving row
+- [x] WR bio: date of birth and draft slot (nflverse, then CFBD), recruiting class (CFBD), roster height and weight. Age is known for about half of graded WRs
+- [x] Model: yards per route run leads (weight 150), PFF route grade 100, YAC/rec 40, dominator 20, drops 10, contested catch 10, breakout age 10, weight 60; FCS x0.6, Group of 5 x0.8; age multiplier 20. Fit against draft slot (2019 to 2026 classes): drafted AUC 0.94, round 1 AUC 0.985, rank correlation 0.58
+- [x] WR tags (no boost yet): speed, route running, hands, contested catch, YAC, release
+- [ ] WR default tags and tag boosts
+- [ ] Check the WR model against NFL production (nflverse), not only draft slot
+- [ ] Combine testing (40 time) if a source is added

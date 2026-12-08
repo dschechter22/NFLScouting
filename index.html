@@ -681,14 +681,40 @@ function qbConfig() {
     ]}
   };
 }
+// WR: yards per route run leads (the user's call: "YPRR is king"); fit against draft slot for the 2019-2026 classes.
+// A season counts with 150+ routes (minAttempts holds routes for WRs). Breakout = first such season with a dominator of 20%+.
+function wrConfig() {
+  return {
+    population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 20,
+    // level of play, fit against draft slot: FCS seasons x0.6 (compMult 40), Group of 5 seasons x0.8 (g5Mult 20)
+    zCap: 4, compMult: 40, g5Mult: 20, compTalentShare: 0, gradeShift: 0, gradeSd: 12, ageMult: 20, ageOldAt: 24, ageOldPen: 0,
+    seasonFields: [],
+    metrics: [
+      {...metric("yprr", "Yards per route run", "YPRR", 1, "season"), group:"Receiving", weight:150},
+      {...metric("grd",  "PFF route grade", "RTE GRD", 1, "season"), group:"Receiving", weight:100},
+      {...metric("dom",  "Dominator: share of team receiving yards and TDs (avg of the two)", "DOM%", 1, "season"), group:"Receiving", weight:20},
+      {...metric("tprr", "Targets per route %", "TPRR", 1, "season"), group:"Receiving", weight:0},
+      {...metric("yac",  "Yards after catch per reception", "YAC/R", 1, "season"), group:"Receiving", weight:40},
+      {...metric("avt",  "Avoided tackles per 100 receptions", "AVT", 1, "season"), group:"Receiving", weight:0},
+      {...metric("drop", "Drop rate %", "DROP%", -1, "season"), group:"Receiving", weight:10},
+      {...metric("cc",   "Contested catch rate %", "CC%", 1, "season"), group:"Receiving", weight:10},
+      {...metric("adot", "Average depth of target", "ADOT", 1, "season"), group:"Receiving", weight:0},
+      {...metric("slot", "Slot rate %", "SLOT%", -1, "season"), group:"Receiving", weight:0},
+      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first 150-route season with a 20%+ dominator)"}]), weight:10},
+      // height showed no link to draft slot for WRs (AUC 0.49); weight did (0.78), so size here is weight alone
+      {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:60}
+    ],
+    film: { include:true, weight:50, categories: PLACEHOLDER_FILM.WR.map(n => cat(uid(), n, 10)) }
+  };
+}
 function placeholderConfig(pos) {
   return { population:"drafted", minStartsForMax:1, breakoutQbr:50, seasonFields:[], metrics:[], film:{ include:true, weight:50,
     categories: PLACEHOLDER_FILM[pos].map(n => cat(uid(), n, 10)) } };
 }
 function defaultState() {
   const config = {};
-  for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:47, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : p === "WR" ? wrConfig() : placeholderConfig(p);
+  return { version:48, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -738,6 +764,8 @@ function v3to4(s) {
 // size counts 3 times at a grade of 85 or less and half at 89 or more (draft fit AUC 0.916 to 0.928, rho 0.525 to 0.559)
 // v47: tiers for grades that can pass 100 (tag boosts are no longer capped): Generational 102, Elite 98, Top 10 pick 90,
 // Round 1 85, Round 2 80, Day 2 70, Day 3 55. Tiers you edited are kept.
+// v48: WR model (replaces the empty WR placeholder; film categories you set are kept)
+function v47to48(s) { const w = s.config?.WR; if (s.config && (!w || !(w.metrics || []).length)) { const n = wrConfig(); if (w?.film?.categories?.length) n.film = w.film; s.config.WR = n; } s.version = 48; return s; }
 function v46to47(s) { const mins = (s.tiers || []).map(t => t.min).sort((a, b) => b - a);
   if (!s.tiers || JSON.stringify(mins) === JSON.stringify(V36_TIERS)) s.tiers = structuredClone(DEFAULT_TIERS); s.version = 47; return s; }
 function v45to46(s) { const q = s.config?.QB, t = q?.twoPath; if (t) { if (t.oldW === 0.8) t.oldW = 0;
@@ -995,6 +1023,7 @@ function migrate(s) {
   if (s.version === 44) s = v44to45(s);
   if (s.version === 45) s = v45to46(s);
   if (s.version === 46) s = v46to47(s);
+  if (s.version === 47) s = v47to48(s);
   return s;
 }
 function load() {
@@ -1137,7 +1166,10 @@ function scoreRows(cfg, popRows, rows) {
     for (const id of cIns) { const x = shrunk(r, id); if (x === null || !cSh[id] || !cW(id)) continue; sz += cW(id) * clamp((x - cSh[id].mean) / cSh[id].sd, -2, 2); sw += cW(id); }
     return sw ? cDir * sz / sw : null; };
   const cSt = meanSd(fbsRows.map(compScore));
-  const multOf = r => {
+  // g5Mult: Group of 5 seasons scaled down this many percent (WR; the QB model handles conference level in the two-path grade)
+  const g5M = (cfg.g5Mult ?? 0) / 100;
+  const multOf = r => g5M && r.fbs !== false && r.season && tierOfSeason(r.season, r.fbs) === "G5" ? (1 - g5M) * multOf0(r) : multOf0(r);
+  const multOf0 = r => {
     if (!cMax) return 1;
     if (r.fbs === false) return 1 - cMax;
     const x = compScore(r);
@@ -1164,11 +1196,11 @@ function ageInSeason(dob, year) {
 // A QB with QBR entered but no season above the threshold "never broke out" and scores 0 on this component.
 function breakoutOf(p, cfg) {
   // PFF seasons: breakout = age in the first season with the minimum attempts and a PFF pass grade at or above breakoutGrade
-  const gthr = cfg.breakoutGrade;
+  const gthr = cfg.breakoutGrade, bs = cfg.breakoutStat || "pgr";
   if (gthr != null && (p.seasons || []).some(s => s.pff)) {
-    const ss = seasonsOf(p).filter(s => s.pff && num(s.pff.attempts) >= (cfg.bkoMinAttempts ?? minAtt(cfg)) && num(s.stats?.pgr) !== null);
-    const first = ss.find(s => num(s.stats.pgr) >= gthr), manualB = num(p.career?.bko);
-    if (first) { const a = ageAt(p, first.year); if (a) return { age: a.age, auto:true, year:first.year, grade:num(first.stats.pgr), est:a.est }; }
+    const ss = seasonsOf(p).filter(s => s.pff && num(s.pff.attempts) >= (cfg.bkoMinAttempts ?? minAtt(cfg)) && num(s.stats?.[bs]) !== null);
+    const first = ss.find(s => num(s.stats[bs]) >= gthr), manualB = num(p.career?.bko);
+    if (first) { const a = ageAt(p, first.year); if (a) return { age: a.age, auto:true, year:first.year, grade:num(first.stats[bs]), est:a.est }; }
     if (manualB !== null) return { age: manualB, auto:false };
     return { age: null, auto:false, neverBrokeOut: ss.length > 0 && !first, needsDob: !!first };
   }
@@ -1431,7 +1463,7 @@ function filterKeys(cfg) {
   const ks = [["grade", "Grade"], ["att", "Pass attempts (graded season)"], ["age", "Age"], ["pick", "Draft pick"], ["class", "Draft class"], ["film", "Film grade"]];
   if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, `${m.name} (score)`]);
     for (const m of cfg.metrics) for (const i of m.inputs) ks.push(["r:" + i.id, `${i.name} (raw)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
-  for (const t of [AUTO_NE, ...allTags()]) ks.push(["t:" + t, `Tag: ${t}`]);
+  for (const t of [AUTO_NE, ...allTags(ui.pos)]) ks.push(["t:" + t, `Tag: ${t}`]);
   return ks;
 }
 function filterVal(key, p, r) {
@@ -1508,6 +1540,8 @@ function renderFilterBar() {
 function renderBoard(results) {
   const all = ui.pos === "ALL", film = !all && ui.view === "film", cfg = all ? null : state.config[ui.pos];
   lastResults = results;
+  // tag filter: only the picked tags that exist for this position count (QB tags are ignored on the WR board)
+  const tOk = new Set([AUTO_NE, ...allTags(ui.pos)]), tSel = (ui.tags || []).filter(t => tOk.has(t));
   let rows = visiblePlayers().map(p => ({p, r: results[p.pos].res.get(p.id)})).filter(({p, r}) => {
     if (ui.cmpOn) return true;   // comparison shows exactly the chosen players
     if (ui.school && schoolOf(p, r) !== ui.school) return false;
@@ -1515,8 +1549,8 @@ function renderBoard(results) {
     if (ui.tier) { const [op, lab] = [ui.tier.slice(0, 2), ui.tier.slice(3)], t = state.tiers.find(t => t.label === lab);
       if (t) { const g = r?.grade; if (g === null || g === undefined) return false;
         if (op === "ge" ? g < t.min : tierInfo(g)?.label !== lab) return false; } }
-    if (ui.tags?.length) { const h = tagsAll(p), m = ui.tags.filter(t => h.includes(t)).length;
-      if (ui.tagMode === "any" ? !m : ui.tagMode === "none" ? m : ui.tagMode === "only" ? !m || h.some(t => t !== AUTO_NE && !ui.tags.includes(t)) : m < ui.tags.length) return false; }
+    if (tSel.length) { const h = tagsAll(p), m = tSel.filter(t => h.includes(t)).length;
+      if (ui.tagMode === "any" ? !m : ui.tagMode === "none" ? m : ui.tagMode === "only" ? !m || h.some(t => t !== AUTO_NE && !tSel.includes(t)) : m < tSel.length) return false; }
     if (num(ui.minAtt) !== null) { const a = filterVal("att", p, r); if (a !== null && a < num(ui.minAtt)) return false; }
     if (num(ui.minGrade) !== null && !((r.grade ?? -1) >= num(ui.minGrade))) return false;
     for (const f of ui.vf) { if (f.key.startsWith("t:")) { if (tagsAll(p).includes(f.key.slice(2)) === (f.op === "not")) return false; continue; }
@@ -1701,8 +1735,12 @@ function renderAll() {
 // Not signed in, or before that table exists: this browser's storage.
 const MINE_KEY = "nflScoutingMine";
 const DEFAULT_TAGS = ["Elite arm", "Plus arm", "Weak arm", "Elite athleticism", "Plus athleticism", "Poor athleticism", "Plus creation OOS", "Poor creation OOS", "Elite pocket awareness", "Plus pocket awareness", "Poor pocket awareness", "Oblivious in pocket", "Plus processing", "Slow processing", "Plus leadership"];
+// WR tags: a starting set with no grade boost (set boosts in My Board); Plus leadership is shared with QBs
+const WR_TAGS = ["Elite speed", "Plus speed", "Poor speed", "Elite route running", "Plus route running", "Poor route running", "Plus hands", "Poor hands", "Plus contested catch", "Poor contested catch", "Plus YAC", "Plus release", "Poor release"];
+const BUILTIN_TAGS = [...DEFAULT_TAGS, ...WR_TAGS];
+const tagPos = t => WR_TAGS.includes(t) ? ["WR"] : t === "Plus leadership" ? ["QB", "WR"] : DEFAULT_TAGS.includes(t) ? ["QB"] : null;   // null = custom, any position
 // one grade per tool: picking one of these clears the others in its group
-const TAG_GROUPS = [["Elite arm", "Plus arm", "Weak arm"], ["Elite athleticism", "Plus athleticism", "Poor athleticism"], ["Plus creation OOS", "Poor creation OOS"], ["Elite pocket awareness", "Plus pocket awareness", "Poor pocket awareness", "Oblivious in pocket"], ["Plus processing", "Slow processing"]];
+const TAG_GROUPS = [["Elite speed", "Plus speed", "Poor speed"], ["Elite route running", "Plus route running", "Poor route running"], ["Plus hands", "Poor hands"], ["Plus contested catch", "Poor contested catch"], ["Plus release", "Poor release"], ["Elite arm", "Plus arm", "Weak arm"], ["Elite athleticism", "Plus athleticism", "Poor athleticism"], ["Plus creation OOS", "Poor creation OOS"], ["Elite pocket awareness", "Plus pocket awareness", "Poor pocket awareness", "Oblivious in pocket"], ["Plus processing", "Slow processing"]];
 const STAR_SVG = `<svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const DEFAULT_BOOST = { "Elite arm":4, "Elite athleticism":3, "Plus arm":2, "Weak arm":-3, "Plus athleticism":1, "Poor athleticism":-3, "Plus creation OOS":3, "Poor creation OOS":-3, "Elite pocket awareness":0, "Plus pocket awareness":0, "Poor pocket awareness":0, "Oblivious in pocket":0, "Plus processing":2, "Slow processing":-3, "Plus leadership":2 };
 const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ ...DEFAULT_BOOST } });
@@ -1750,7 +1788,8 @@ function saveMineCfg() { if (!mineCloud) return; const j = JSON.stringify({ c: s
   if (j === mineCfgJ) return; mineCfgJ = j; mine.config = structuredClone(state.config); mine.tiers = structuredClone(state.tiers); mine.cfgVersion = state.version; saveMine(); }
 const isFav = id => mine.favs.includes(id);
 function toggleFav(id) { mine.favs = isFav(id) ? mine.favs.filter(x => x !== id) : [...mine.favs, id]; saveMine(); }
-const allTags = () => [...DEFAULT_TAGS, ...mine.custom.filter(t => !DEFAULT_TAGS.includes(t))];
+// tags offered for a position (none or ALL = every tag); custom tags show for every position
+const allTags = pos => [...BUILTIN_TAGS.filter(t => !pos || pos === "ALL" || tagPos(t).includes(pos)), ...mine.custom.filter(t => !BUILTIN_TAGS.includes(t))];
 // a player's tags: your own set once you change them (even to none), otherwise the defaults everyone starts with
 const tagsOf = id => Object.hasOwn(mine.tags, id) ? mine.tags[id] : (DEFAULT_PTAGS.get(id) || []);
 const tagsChanged = id => Object.hasOwn(mine.tags, id);
@@ -1807,7 +1846,7 @@ function renderSelBar() {
     <div class="ctrl"><span>Board</span><select id="selBoard">${opts}<option value="__new">New board...</option></select></div>
     <button class="btn" id="selAdd"${sel.size ? "" : " disabled"}>Add to board</button>
     <button class="btn" id="selFav"${sel.size ? "" : " disabled"}>Favorite</button>
-    <div class="ctrl"><span>Tag</span><select id="selTag">${allTags().map(t => `<option>${esc(t)}</option>`).join("")}</select></div>
+    <div class="ctrl"><span>Tag</span><select id="selTag">${allTags(ui.pos).map(t => `<option>${esc(t)}</option>`).join("")}</select></div>
     <button class="btn" id="selTagGo"${sel.size ? "" : " disabled"}>Add tag</button>
     <button class="btn ghost" id="selRestore"${sel.size ? "" : " disabled"} title="Put the selected players' tags back to the defaults">Restore default tags</button>
     <button class="btn ghost" id="selAll" title="Every player that passes the filters, on every page">Select all (${boardRows.length})</button>
@@ -1868,7 +1907,7 @@ function renderMine() {
     <div class="card side"><h4>Favorites <span class="n">${mine.favs.length}</span></h4>
       ${mine.favs.map(id => byId.get(id)).filter(Boolean).map(p => `<div class="frow" data-pid="${esc(p.id)}">${starBtn(p.id)}<span>${esc(p.name)}</span><span class="dimt">${esc(classOf(p) ?? "")}</span></div>`).join("") || `<p class="note">Click the star next to a player's name to add him.</p>`}</div>
     <div class="card side"><h4>Tag grade boosts</h4><p class="note">Grade points added to a player for each of your tags. Yours only; the model is unchanged.</p>
-      ${allTags().map(t => `<div class="brow"><span>${esc(t)}</span><input type="number" step="0.5" data-boost="${esc(t)}" value="${esc(mine.boost[t] ?? 0)}">${DEFAULT_TAGS.includes(t) ? "" : `<button class="btn ghost sm" data-rmtag="${esc(t)}">Remove</button>`}</div>`).join("")}
+      ${allTags().map(t => `<div class="brow"><span>${esc(t)}</span><input type="number" step="0.5" data-boost="${esc(t)}" value="${esc(mine.boost[t] ?? 0)}">${BUILTIN_TAGS.includes(t) ? "" : `<button class="btn ghost sm" data-rmtag="${esc(t)}">Remove</button>`}</div>`).join("")}
       <div class="brow"><input id="mNewTag" placeholder="New tag"><button class="btn sm" id="mNewTagGo">Add tag</button></div>
       <div class="brow"><span class="note" style="margin:0">${Object.keys(mine.tags).length} player${Object.keys(mine.tags).length === 1 ? "" : "s"} with tags changed from the defaults</span><button class="btn ghost sm" id="mRestoreAll"${Object.keys(mine.tags).length ? "" : " disabled"}>Restore all</button></div></div>
     <div class="card side"><h4>Saved weights</h4><p class="note">Snapshots of the QB model settings. Loading one replaces your current settings${mineCloud ? " (yours only; other logins keep theirs)" : ""}.</p>
@@ -2011,7 +2050,7 @@ function openPlayer(id, tab = "overview") {
     const cls = rankIn(o, others().filter(p => p.pos === draft.pos && String(p.year) === String(draft.year)), draft.id, x => x.grade);
     $("#hName").textContent = draft.name || "New player";
     if (existing) { const ht0 = $("#hTags");
-      ht0.innerHTML = starBtn(draft.id) + allTags().map(t => `<button class="utag pick${tagsOf(draft.id).includes(t) ? " on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")
+      ht0.innerHTML = starBtn(draft.id) + allTags(draft.pos).map(t => `<button class="utag pick${tagsOf(draft.id).includes(t) ? " on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")
         + `<input class="newtag" placeholder="New tag">`
         + (tagsChanged(draft.id) ? `<button class="btn ghost sm" id="hRestore" title="Put this player's tags back to the defaults">Restore default tags</button>` : "")
         + `<select class="addb"><option value="">Add to board</option>${mine.boards.map(x => `<option value="${esc(x.id)}"${x.items.some(i => i.p === draft.id) ? " disabled" : ""}>${esc(x.name)}${x.items.some(i => i.p === draft.id) ? " (on it)" : ""}</option>`).join("")}<option value="__new">New board...</option></select>`;
@@ -2091,6 +2130,9 @@ function openPlayer(id, tab = "overview") {
       const v = (x, d) => n(x) === null ? "" : (d === undefined ? String(n(x)) : n(x).toFixed(d));
       const tbl = (title, heads, cells) => `<div class="section-title" style="font-size:16px;margin-top:18px">${title}</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th>${heads.map(h => `<th title="${esc(h[1] || h[0])}">${esc(h[0])}</th>`).join("")}</tr></thead><tbody>
         ${rows.map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td>${cells(se.pff || {}, se.cfbd || {}, se).map(c => `<td>${c === "" ? "-" : c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      if (draft.pos === "WR") return tbl("Receiving", [["G","Games played (PFF)"],["Routes","Routes run"],["Tgt","Targets"],["Rec","Receptions"],["Yds","Receiving yards"],["Y/G","Receiving yards per game"],["Y/R","Yards per reception"],["TD"],["Yds sh%","Share of team receiving yards"],["TD sh%","Share of team receiving TDs"],["Tgt sh%","Share of team targets"],["Off. grade","PFF offense grade"],["Level","FBS conference, or FCS"]],
+          (f, c, se) => [v(f.games), v(f.routes), v(f.targets), v(f.receptions), v(f.yards), per(f.yards, f.games), per(f.yards, f.receptions), v(f.td), v(se.stats?.ysh, 1), v(f.tdsh, 1), v(se.stats?.tsh, 1), v(f.ogr, 1), c.fbs === false ? "FCS" : esc(c.conf || "")])
+        + `<p class="note">Not graded, shown for reference. Team shares count every player's receiving for that team (PFF).</p>`;
       return tbl("Passing", [["G","Games played (PFF)"],["GS","Games started: led the team in pass attempts (CFBD)"],["Cmp"],["Att"],["Cmp%"],["Yds","Passing yards"],["Y/G","Passing yards per game"],["Y/A"],["TD"],["TD%","TD per attempt"],["INT"],["INT%","INT per attempt"],["Sk","Sacks"],["Sk%","Sacks per dropback"],["Rate","Passer rating"]],
           (f, c, se) => [v(f.player_game_count), v(se.starts), v(f.completions), v(f.attempts), v(f.completion_percent, 1), v(f.yards), per(f.yards, f.player_game_count), v(f.ypa, 1), v(f.touchdowns), pct(f.touchdowns, f.attempts), v(f.interceptions), pct(f.interceptions, f.attempts), v(f.sacks), v(f.sack_percent, 1), v(f.qb_rating, 1)])
         + tbl("Rushing and total", [["Att","Rushing attempts"],["Yds","Rushing yards"],["Y/G","Rushing yards per game"],["Y/A","Yards per carry"],["TD","Rushing TDs"],["Scr","Scrambles (PFF)"],["Tot Y/G","Passing plus rushing yards per game"],["Tot TD","Passing plus rushing TDs"],["Opp SRS","Average opponent SRS in games started"],["Opp Pass D","Average opponent passing yards per attempt allowed, adjusted for strength of opposition, in games started (sports-reference; lower = tougher). This drives the competition multiplier."],["Opp DSRS","Average opponent defensive SRS in games started (sports-reference; higher = tougher)"],["Team edge","Own team SRS minus the average SRS of the opponents in games started (CFBD). Part of competition."],["Opp SP+ D","Average opponent SP+ defense rating in games started (points per game allowed vs an average offense; lower = tougher)"]],
@@ -2105,7 +2147,7 @@ function openPlayer(id, tab = "overview") {
       if (!ss.length) return "";
       const cols = (cfg.seasonFields || []).map(f => ({ id:f.id, label:f.short || f.name, title:f.name }))
         .concat(cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({ id:i.id, label:i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), title:`${m.name}: ${i.name}` }))));
-      return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th><th title="Pass attempts. Seasons under the minimum in Settings are shown but not graded.">Att</th>${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
+      return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th>${draft.pos === "WR" ? `<th title="Routes run. Seasons under the minimum in Settings are shown but not graded.">Routes</th>` : `<th title="Pass attempts. Seasons under the minimum in Settings are shown but not graded.">Att</th>`}${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
         ${ss.slice().reverse().map(se => { const low = num(se.pff?.attempts) !== null && num(se.pff.attempts) < minAtt(cfg); return `<tr${low ? ` style="opacity:.5" title="Under the pass attempts minimum, not graded"` : ""}><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td><td>${se.pff?.attempts ?? ""}</td>${cols.map(c => `<td${se.src?.[c.id] ? ` title="${esc(se.src[c.id])}"` : ""}>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`; }).join("")}
       </tbody></table></div>${ss.some(se => se.src && Object.keys(se.src).length) ? `<p class="note">Hover a value to see where it came from.</p>` : ""}`;
     }
@@ -2528,7 +2570,7 @@ function openLab() {
     const here = new Set(state.players.filter(p => p.pos === pos).map(p => p.id));
     const n = t => [...here].filter(id => tagsOf(id).includes(t)).length;
     $("#lTags").innerHTML = `<p class="note" style="margin:0 0 6px">Grade points for each of your tags (yours only). The fit and ranking here include them.</p>`
-      + allTags().map(t => `<div class="wrow"><div><b style="font-weight:600">${esc(t)}</b><div class="muted" style="font-size:12px;margin-top:2px">${n(t)} ${pos}${n(t) === 1 ? "" : "s"} tagged</div></div>
+      + allTags(pos).map(t => `<div class="wrow"><div><b style="font-weight:600">${esc(t)}</b><div class="muted" style="font-size:12px;margin-top:2px">${n(t)} ${pos}${n(t) === 1 ? "" : "s"} tagged</div></div>
         <input type="number" step="0.5" min="-20" max="20" data-tb="${esc(t)}" value="${esc(workBoost[t] ?? 0)}" style="width:70px"><span class="wv"></span></div>`).join("");
     $("#lTags").querySelectorAll("[data-tb]").forEach(i => i.oninput = () => { const v = num(i.value); if (v === null || v === 0) delete workBoost[i.dataset.tb]; else workBoost[i.dataset.tb] = v; results(); });
   }
@@ -2832,6 +2874,31 @@ const PFF_TABLES = {
     keep: [],
     apply(p, se, r) { se.prush = { att: num(r.attempts), mtf: num(r.elu_rush_mtf), yco: num(r.yards_after_contact), ycoA: num(r.yco_attempt), scr: num(r.scrambles), scrYds: num(r.scramble_yards), designed: num(r.designed_yards), grade: num(r.grades_run), elusive: num(r.elusive_rating) }; }
   },
+  // WR seasons, built from PFF receiving summaries (50+ routes): team shares come from all of a team's receiving rows
+  wr_season: {
+    label: "WR season", src: "PFF receiving", pos: "WR",
+    detect: () => false,
+    map: r => ({ yprr: num(r.yprr), grd: num(r.grd), dom: num(r.dom), tprr: num(r.tprr), yac: num(r.yac), avt: num(r.avt), drop: num(r.drop), cc: num(r.cc), adot: num(r.adot), slot: num(r.slot), ysh: num(r.ysh), tsh: num(r.tsh) }),
+    keep: ["routes", "targets", "receptions", "yards", "td", "games", "ogr", "tdsh", "cct"],
+    apply(p, se, r) { se.pff.attempts = num(r.routes); se.cfbd = { ...(se.cfbd || {}), fbs: r.fbs === null || r.fbs === undefined ? null : !!r.fbs, conf: r.conf || null }; }
+  },
+  // WR bio (one row per WR): date of birth and draft slot (nflverse, then CFBD), recruiting class, roster height and weight
+  wr_bio: {
+    label: "WR bio", src: "nflverse and CFBD", pos: "WR", bio: true,
+    detect: () => false,
+    map: () => ({}),
+    keep: [],
+    apply(p, se, r) {
+      p.nsrc ||= {}; p.career ||= {}; p.csrc ||= {};
+      const set = (k, v) => { if (v === null || v === undefined || v === "") return; const prev = p.nsrc[k];
+        const mine = p[k] !== "" && p[k] !== null && p[k] !== undefined && String(p[k]) !== String(prev ?? "");
+        if (!mine) { p[k] = v; p.nsrc[k] = v; } };
+      set("dob", r.dob); set("pick", r.draft_pick); set("year", r.draft_year);
+      if (num(r.hs_class) !== null) p.hsClass = num(r.hs_class);
+      for (const k of ["ht", "wt"]) { const v = num(r[k]), prev = p.csrc[k], mine = num(p.career[k]) !== null && !(prev && num(p.career[k]) === prev.v);
+        if (v !== null && !mine) { p.career[k] = v; p.csrc[k] = { y: 0, v }; } }
+    }
+  },
   // Loaded once from the nflverse player file, matched by PFF id: date of birth and NFL draft slot. Values you typed win.
   nfl_bio: {
     label: "NFL", src: "nflverse",
@@ -2868,6 +2935,7 @@ const normName = s => String(s || "").toLowerCase().replace(/[.'’`-]/g, " ").r
 // Write one PFF row into a player's season (creates the season if missing). Shared by the file import and the Supabase load.
 function applyPffRow(p, key, season, r, overwrite = true) {
   const t = PFF_TABLES[key]; if (!t) return;
+  if (t.bio) { t.apply(p, null, r, season); return; }
   p.seasons ||= [];
   let se = p.seasons.find(x => num(x.year) === season);
   if (!se && t.attachOnly) return;   // pressure / rushing rows only add to a season the passing data created
@@ -2881,8 +2949,8 @@ function applyPffRow(p, key, season, r, overwrite = true) {
   if (t.keep.length) se.pff = { ...(se.pff || {}), ...Object.fromEntries(t.keep.map(k => [k, num(r[k])])) };
   if (t.apply) t.apply(p, se, r, season);
 }
-function newPffPlayer(pid, latest) {
-  return { id: "pff-" + pid, name: latest.player, pos: "QB", school: latest.team_name, year: "", pick: "", evalDate: "", dob: "",
+function newPffPlayer(pid, latest, pos = "QB") {
+  return { id: "pff-" + pid, name: latest.player, pos, school: latest.team_name, year: "", pick: "", evalDate: "", dob: "",
     career: {}, seasons: [], film: {}, outcomeScore: "", outcome: "", notes: "", pff: { id: String(pid) } };
 }
 
@@ -3035,7 +3103,7 @@ function mergePff(rows) {
   for (const r of rows) if (r.table_key === "default_tags" && Array.isArray(r.row?.tags)) DEFAULT_PTAGS.set("pff-" + r.pff_id, r.row.tags);
   for (const r of rows) if (r.table_key === "passing_summary" && r.row?.team_name) TEAM_SEASONS.add(`${String(r.row.team_name).trim().toUpperCase()}|${r.season}`);
   for (const r of rows) if (r.table_key === "team_weapons" && r.row?.team) TEAM_WPN.set(`${r.season}|${String(r.row.team).trim().toUpperCase()}`, r.row);
-  const minDb = minAtt(state.config.QB), hidden = new Set(state.hiddenPff || []);
+  const minDb = minAtt(state.config.QB), wrMin = state.config.WR ? minAtt(state.config.WR) : 150, hidden = new Set(state.hiddenPff || []);
   const byId = new Map(); for (const r of rows) { if (!PFF_TABLES[r.table_key]) continue; if (!byId.has(r.pff_id)) byId.set(r.pff_id, []); byId.get(r.pff_id).push(r); }
   const byPf = new Map(state.players.filter(p => p.pff?.id).map(p => [String(p.pff.id), p]));
   const nameIds = new Map(); for (const [id, rs] of byId) { const n = normName(rs[0].row.player); nameIds.set(n, (nameIds.get(n) || 0) + 1); }
@@ -3048,10 +3116,14 @@ function mergePff(rows) {
     let p = byPf.get(pid);
     if (!p) { const n = normName(rs[0].row.player), c = byName.get(n) || []; if (c.length === 1 && nameIds.get(n) === 1) { p = c[0]; p.pff = { ...(p.pff || {}), id: pid }; } }
     if (!p) {
-      if (!pass.some(r => (num(r.row.attempts) ?? 0) >= minDb) || !pass.some(r => r.row.position === "QB")) continue;
-      p = newPffPlayer(pid, pass[pass.length - 1].row); state.players.push(p); created.push(p.id);
+      const wr = rs.filter(r => r.table_key === "wr_season");
+      if (pass.some(r => (num(r.row.attempts) ?? 0) >= minDb) && pass.some(r => r.row.position === "QB")) p = newPffPlayer(pid, pass[pass.length - 1].row);
+      else if (wr.some(r => (num(r.row.routes) ?? 0) >= wrMin)) p = newPffPlayer(pid, wr[wr.length - 1].row, "WR");
+      else continue;
+      state.players.push(p); created.push(p.id);
     }
-    for (const r of rs) applyPffRow(p, r.table_key, r.season, r.row, true);
+    // each table feeds one position (QB tables have no pos)
+    for (const r of rs) if ((PFF_TABLES[r.table_key].pos || "QB") === p.pos) applyPffRow(p, r.table_key, r.season, r.row, true);
   }
   return created;
 }
@@ -3187,7 +3259,7 @@ document.getElementById("btnClrF").onclick = () => {
 // tag filter: any number of tags, matched as all / any / none of them
 const POS_TAG = t => /^(Elite|Plus) /.test(t), NEG_TAG = t => /^(Weak|Poor|Slow|Oblivious) /.test(t);
 function renderTagFilter() {
-  const list = [...allTags(), AUTO_NE], n = (ui.tags || []).length, btn = document.getElementById("fTagsBtn");
+  const list = [...allTags(ui.pos), AUTO_NE], n = (ui.tags || []).length, btn = document.getElementById("fTagsBtn");
   ui.tags = ui.tags || [];
   const same = f => { const g = list.filter(f); return g.length === n && g.every(t => ui.tags.includes(t)); };
   btn.textContent = !n ? "Any" : n === 1 ? (ui.tagMode === "none" ? "Not " : ui.tagMode === "only" ? "Only " : "") + ui.tags[0] : `${{ all: "All", any: "Any", only: "Only", none: "No" }[ui.tagMode]} ${same(POS_TAG) ? "positive" : same(NEG_TAG) ? "negative" : `of ${n} tags`}`;
