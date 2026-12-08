@@ -515,7 +515,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function twoPathDefaults() {
   return { minDb:100, compW:0.5, eliteFrom:80, eliteW:0.3, multiW:0.4, multiCap:2, g5Disc:0.5, g5Credit:0.25,
-    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1,
+    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1, zBoostFrom:2, zBoostW:0,
     mods:["size","blos","bko"] };
 }
 function qbConfig() {
@@ -1081,7 +1081,8 @@ const TP_FIELDS = [
   ["fill","Value of a missing season",0.05], ["youthAt","Youth bonus: age in first season below",0.1],
   ["youthW","Youth bonus per year",0.05], ["finalW","Peak: final season share (rest = best)",0.05],
   ["oldAt","Peak: age penalty starts at",0.1], ["oldW","Peak: penalty per year older",0.05],
-  ["blosW","Behind-LOS penalty per SD below average",0.05], ["blosWaive","Repeat-grade credit that waives it",0.1], ["blosCap","Behind-LOS penalty cap",0.05]];
+  ["blosW","Behind-LOS penalty per SD below average",0.05], ["blosWaive","Repeat-grade credit that waives it",0.1], ["blosCap","Behind-LOS penalty cap",0.05],
+  ["zBoostFrom","Outlier boost starts at (SD)",0.1], ["zBoostW","Outlier boost weight (0 = off)",0.05]];
 function twoPathNote(r) {
   const t = r.two, f = x => (x >= 0 ? "+" : "") + x.toFixed(2);
   return ` Grade path: <b>${t.path === "peak" ? "Peak" : "Sustained"}</b> (peak ${t.peak.toFixed(2)}, sustained ${t.sust.toFixed(2)}; the higher counts).`
@@ -1104,7 +1105,10 @@ function computeTwoPath(pos, players, cfgOverride) {
   const cHalf = (cfg.compMult ?? 0) / 200;
   const per = new Map();
   items.forEach((x, i) => { const o = sc[i]; let t = 0, w = 0;
-    for (const m of prodMs) { const z = o.mz?.[m.id]; if (z !== null && z !== undefined) { t += m.weight * z; w += m.weight; } }
+    for (const m of prodMs) { let z = o.mz?.[m.id]; if (z !== null && z !== undefined) {
+      // outlier boost: each SD past zBoostFrom adds zBoostW x (excess squared), so record-level stats count more than linearly
+      if (tp.zBoostW && z > tp.zBoostFrom) z += tp.zBoostW * (z - tp.zBoostFrom) ** 2;
+      t += m.weight * z; w += m.weight; } }
     if (!w) return;
     const tier = tierOfSeason(x.s, o.season?.fbs ?? x.s.cfbd?.fbs), cred = tier === "P4" ? 1 : tier === "G5" ? tp.g5Credit : 0;
     const pg = num(x.s.pff?.grades_pass), f = pg === null ? 0 : Math.max(0, (pg - tp.eliteFrom) / 10) ** 2;
