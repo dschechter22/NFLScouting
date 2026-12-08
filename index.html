@@ -1689,21 +1689,22 @@ function renderAll() {
 // Signed in: one row per user in user_data (row level security: each user reads and writes only their own row).
 // Not signed in, or before that table exists: this browser's storage.
 const MINE_KEY = "nflScoutingMine";
-const DEFAULT_TAGS = ["Elite arm", "Plus arm", "Weak arm", "Elite athleticism", "Plus athleticism", "Poor athleticism", "Plus creation OOS", "Poor creation OOS", "Plus leadership"];
+const DEFAULT_TAGS = ["Elite arm", "Plus arm", "Weak arm", "Elite athleticism", "Plus athleticism", "Poor athleticism", "Plus creation OOS", "Poor creation OOS", "Plus pocket awareness", "Poor pocket awareness", "Plus processing", "Slow processing", "Plus leadership"];
 // one grade per tool: picking one of these clears the others in its group
-const TAG_GROUPS = [["Elite arm", "Plus arm", "Weak arm"], ["Elite athleticism", "Plus athleticism", "Poor athleticism"], ["Plus creation OOS", "Poor creation OOS"]];
+const TAG_GROUPS = [["Elite arm", "Plus arm", "Weak arm"], ["Elite athleticism", "Plus athleticism", "Poor athleticism"], ["Plus creation OOS", "Poor creation OOS"], ["Plus pocket awareness", "Poor pocket awareness"], ["Plus processing", "Slow processing"]];
 const STAR_SVG = `<svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
-const DEFAULT_BOOST = { "Elite arm":4, "Elite athleticism":3, "Plus arm":2, "Weak arm":-3, "Plus athleticism":1, "Poor athleticism":-3, "Plus creation OOS":3, "Poor creation OOS":-3, "Plus leadership":2 };
+const DEFAULT_BOOST = { "Elite arm":4, "Elite athleticism":3, "Plus arm":2, "Weak arm":-3, "Plus athleticism":1, "Poor athleticism":-3, "Plus creation OOS":3, "Poor creation OOS":-3, "Plus pocket awareness":2, "Poor pocket awareness":-3, "Plus processing":2, "Slow processing":-3, "Plus leadership":2 };
 const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ ...DEFAULT_BOOST } });
 // boostV 2: arm and athleticism +/-5, creation out of structure +/-3 (replaces the +1.5 placeholders); other tags kept
 // boostV 4: elite arm and athleticism +5, plus +3; boostV 5: weak arm and poor athleticism -3; boostV 6: plus leadership +2;
-// boostV 7: elite arm +4, plus arm +2, elite athleticism +3, plus athleticism +1
+// boostV 7: elite arm +4, plus arm +2, elite athleticism +3, plus athleticism +1; boostV 8: pocket awareness and processing tags +2 / -3
 // (values still at an earlier default move; ones a user changed are kept)
-function upMine() { const v = mine.boostV ?? 1; if (v >= 7) return false;
+function upMine() { const v = mine.boostV ?? 1; if (v >= 8) return false;
   if (v < 2) mine.boost = { ...mine.boost, ...DEFAULT_BOOST };
   for (const [t, olds] of [["Elite arm", [undefined, 8, 5]], ["Elite athleticism", [undefined, 8, 5]], ["Plus arm", [5, 1.5, 3]], ["Plus athleticism", [5, 1.5, 3]], ["Weak arm", [-5]], ["Poor athleticism", [-5]], ["Plus leadership", [undefined, 0]]])
     if (olds.includes(mine.boost[t])) mine.boost[t] = DEFAULT_BOOST[t];
-  mine.boostV = 7; return true; }
+  for (const t of ["Plus pocket awareness", "Poor pocket awareness", "Plus processing", "Slow processing"]) if (mine.boost[t] === undefined) mine.boost[t] = DEFAULT_BOOST[t];
+  mine.boostV = 8; return true; }
 let minePending = false;   // a My Board / tags / settings change not yet written to user_data
 let mine = mineBlank(), mineCloud = false, mineUid = null, mineTimer = null, mineNote = "";
 const mineLocal = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "null"); } catch (e) { return null; } };
