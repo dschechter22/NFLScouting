@@ -416,7 +416,7 @@ function qbConfig() {
         {id:"rBtk", name:"Broken tackle rate %", short:"BTkl%"},
         {id:"rYac", name:"Yards after contact/attempt", short:"YACo/A"},
         {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]),
-      metric("comp", "Competition", "COMP", 1, "season", [{id:"comp", name:"Avg opp. FPI (starts)"}]),
+      metric("comp", "Competition", "COMP", 1, "season", [{id:"comp", name:"Avg opp. SRS (starts)"}]),
       metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
       metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age"}]),
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
@@ -436,7 +436,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:5, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:6, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -480,6 +480,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v6: competition is the average opponent SRS (CFBD) in games started
+function v5to6(s) { const c = s.config?.QB?.metrics?.find(m => m.id === "comp"); if (c?.inputs?.[0]) c.inputs[0].name = "Avg opp. SRS (starts)"; s.version = 6; return s; }
 // v5: QBs are graded against every QB in the model, not only drafted ones
 function v4to5(s) { if (s.config?.QB) s.config.QB.population = "all"; s.version = 5; return s; }
 function migrate(s) {
@@ -487,6 +489,7 @@ function migrate(s) {
   if (s.version === 2) s = v2to3(s);
   if (s.version === 3) s = v3to4(s);
   if (s.version === 4) s = v4to5(s);
+  if (s.version === 5) s = v5to6(s);
   return s;
 }
 function load() {
@@ -860,7 +863,7 @@ function openPlayer(id, tab = "overview") {
       .concat([{ label: "Film", title: "Film grade", z: r.fz, off: !cfg.film.include }]);
     $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "max" ? "Best season" : "Final season"}</span></div>
       <div class="vbars">${comps.map(c => { const s = c.z === null || c.z === undefined ? null : curve(c.z);
-        return `<div class="vbar" title="${esc(c.title)}: ${s === null ? "no data" : Math.round(s)}"><div class="col ${s === null ? "na" : ""} ${c.off ? "off" : ""}" style="height:${s === null ? 3 : Math.max(3, s)}%">${s === null ? "" : `<span class="val">${Math.round(s)}</span>`}</div></div>`; }).join("")}</div>
+        return `<div class="vbar" title="${esc(c.title)}: ${s === null ? "no data" : Math.round(s)}"><div class="col ${s === null ? "na" : ""} ${c.off ? "off" : ""}" style="height:${s === null ? 3 : Math.max(3, s)}%${s === null ? "" : `;background:var(--f${bucket(s)})`}">${s === null ? "" : `<span class="val">${Math.round(s)}</span>`}</div></div>`; }).join("")}</div>
       <div class="vlabels">${comps.map(c => `<div title="${esc(c.title)}">${esc(c.label)}</div>`).join("")}</div>
       <div class="htiles">
         <div class="htile"><div class="v">${r.film === null ? "-" : r.film.toFixed(1)}</div><div class="k">Film grade</div></div>
@@ -904,6 +907,24 @@ function openPlayer(id, tab = "overview") {
     const ar = rankIn(ob, posPlayers, draft.id, x => x.grade);
     const fr = rankIn(ob, posPlayers, draft.id, x => x.film);
     const rings = donut(cr, `${esc(draft.pos)} position`, `${esc(draft.year || "")} class rank`) + donut(ar, `${esc(draft.pos)} position`, "All-time rank") + donut(fr, "Film grade", "All-time rank");
+    // Raw stats (not graded): PFF passing summary and CFBD rushing, one row per season
+    function boxScore() {
+      const rows = ss.slice().reverse().filter(se => se.pff || se.cfbd);
+      if (!rows.length) return "";
+      const n = v => num(v), pct = (a, b) => n(a) !== null && n(b) ? (100 * n(a) / n(b)).toFixed(1) : "", per = (a, b, d = 1) => n(a) !== null && n(b) ? (n(a) / n(b)).toFixed(d) : "";
+      const v = (x, d) => n(x) === null ? "" : (d === undefined ? String(n(x)) : n(x).toFixed(d));
+      const tbl = (title, heads, cells) => `<div class="section-title" style="font-size:16px;margin-top:18px">${title}</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th>${heads.map(h => `<th title="${esc(h[1] || h[0])}">${esc(h[0])}</th>`).join("")}</tr></thead><tbody>
+        ${rows.map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td>${cells(se.pff || {}, se.cfbd || {}, se).map(c => `<td>${c === "" ? "-" : c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      return tbl("Passing", [["G","Games played (PFF)"],["GS","Games started: led the team in pass attempts (CFBD)"],["Cmp"],["Att"],["Cmp%"],["Yds","Passing yards"],["Y/G","Passing yards per game"],["Y/A"],["TD"],["TD%","TD per attempt"],["INT"],["INT%","INT per attempt"],["Sk","Sacks"],["Sk%","Sacks per dropback"],["Rate","Passer rating"]],
+          (f, c, se) => [v(f.player_game_count), v(se.starts), v(f.completions), v(f.attempts), v(f.completion_percent, 1), v(f.yards), per(f.yards, f.player_game_count), v(f.ypa, 1), v(f.touchdowns), pct(f.touchdowns, f.attempts), v(f.interceptions), pct(f.interceptions, f.attempts), v(f.sacks), v(f.sack_percent, 1), v(f.qb_rating, 1)])
+        + tbl("Rushing and total", [["Att","Rushing attempts"],["Yds","Rushing yards"],["Y/G","Rushing yards per game"],["Y/A","Yards per carry"],["TD","Rushing TDs"],["Scr","Scrambles (PFF)"],["Tot Y/G","Passing plus rushing yards per game"],["Tot TD","Passing plus rushing TDs"],["Opp SRS","Average opponent SRS in games started"]],
+          (f, c) => [v(c.rush_att), v(c.rush_yds), per(c.rush_yds, f.player_game_count), v(c.rush_ypc, 1), v(c.rush_td), v(f.scrambles),
+            n(f.yards) !== null && n(f.player_game_count) ? ((n(f.yards) + (n(c.rush_yds) ?? 0)) / n(f.player_game_count)).toFixed(1) : "",
+            n(f.touchdowns) !== null ? String(n(f.touchdowns) + (n(c.rush_td) ?? 0)) : "", v(c.opp_srs, 1)])
+        + tbl("PFF advanced", [["Pass grade","PFF passing grade"],["Off. grade","PFF offense grade"],["Run grade","PFF run grade"],["BTT%","Big-time throw rate"],["TWP%","Turnover-worthy play rate"],["Acc%","Accuracy %: completions plus drops over aimed passes"],["TTT","Average time to throw (seconds)"],["Drop%","Receiver drop rate"],["1st downs","Passing first downs"]],
+          f => [v(f.grades_pass, 1), v(f.grades_offense, 1), v(f.grades_run, 1), v(f.btt_rate, 1), v(f.twp_rate, 1), v(f.accuracy_percent, 1), v(f.avg_time_to_throw, 2), v(f.drop_rate, 1), v(f.first_downs)])
+        + `<p class="note">Not graded, shown for reference. College rushing totals count sacks as runs, so they understate scrambling.</p>`;
+    }
     function seasonTable() {
       if (!ss.length) return "";
       const cols = (cfg.seasonFields || []).map(f => ({ id:f.id, label:f.short || f.name, title:f.name }))
@@ -919,6 +940,7 @@ function openPlayer(id, tab = "overview") {
         ${rings}
       </div>
       ${seasonTable()}
+      ${boxScore()}
       <div class="section-title">Percentile profile</div>
       <div class="viewsel"><div class="ctrl"><span>View</span><select id="ovView">${opts.join("")}</select></div>
         <span class="pop ${popN < 20 ? "warn" : ""}">Compared against ${esc(popLabel)}${r.grade !== null && r.used < r.total ? `. Graded on ${r.used} of ${r.total} components.` : ""}</span></div>
@@ -1323,10 +1345,10 @@ const DEFAULT_GLOSSARY = {
     adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
     offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one. Here it is 100 minus PFF accuracy %, where accuracy % is completions plus drops over aimed passes (throwaways and spikes excluded). That counts every incompletion that was not a drop, including passes broken up, so it runs higher (about 20 to 35%) than off-target rates from other charting services.", source:"PFF passing summary (accuracy_percent).", coverage:PFF_COV + " SIS college start year not found." },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
-    comp: { desc:"Average strength of the opponents in the games he started. Higher = tougher schedule. Strength of record (SOR) is not used because it rates a team's own results, not its opponents.", source:"Not chosen yet. Options: FEI (Brian Fremeau), ESPN FPI, or SP+. Average the opponent ratings across his starts and use one system for every season.", coverage:"FEI season pages appear to run from 2007 (seen on an archive copy, not the official site). ESPN FPI from about 2013 to 2014. SP+ not checked. FEI covers FBS vs FBS games only." },
-    exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Team game logs, school stats archives and media guides. Starts are not in standard box scores.", coverage:"Varies by school; not verified." },
+    comp: { desc:"Average strength of the opponents in the games he started. Higher = tougher schedule. Strength of record (SOR) is not used because it rates a team's own results, not its opponents.", source:"Average SRS (simple rating system, from CollegeFootballData) of the opponents in games started. SRS rates FBS and FCS teams on one scale, so FCS schedules compare directly. A start is a game where the QB led the team in pass attempts.", coverage:"FEI season pages appear to run from 2007 (seen on an archive copy, not the official site). ESPN FPI from about 2013 to 2014. SP+ not checked. FEI covers FBS vs FBS games only." },
+    exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
     bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
-    size: { desc:"Height and weight, each placed on the curve and averaged, so taller and heavier both score higher.", source:"NFL Scouting Combine or pro day measurements (NFL.com, Pro Football Reference combine pages). School listings are less reliable.", coverage:"Combine data history not verified here." },
+    size: { desc:"Height and weight, each placed on the curve and averaged, so taller and heavier both score higher.", source:"School roster listings via CollegeFootballData (latest season). Combine or pro day measurements are more reliable; type them in on the Stats tab and they are kept.", coverage:"Combine data history not verified here." },
     qbr:  { desc:"ESPN Total QBR, 0 to 100, where 50 is roughly average. Adjusted for the strength of opposing defenses. Used only to find the breakout season; not graded directly.", source:"ESPN college football QBR pages.", coverage:"ESPN's all-time college QBR leaderboard includes seasons from 2004; earlier seasons not confirmed." }
   }
 };
@@ -1474,7 +1496,25 @@ const PFF_TABLES = {
         offt: acc === null ? null : r2(100 - acc, 1)
       };
     },
-    keep: ["player_game_count","dropbacks","attempts","grades_offense","grades_pass","btt_rate","twp_rate","accuracy_percent"]
+    keep: ["player_game_count","dropbacks","attempts","completions","completion_percent","yards","ypa","touchdowns","interceptions","sacks","sack_percent",
+      "qb_rating","scrambles","grades_offense","grades_pass","grades_run","btt_rate","twp_rate","accuracy_percent","avg_time_to_throw","drop_rate","first_downs"]
+  },
+  // Loaded once from CollegeFootballData (not a CSV you import): rushing totals, starts, opponent SRS in starts, roster height and weight.
+  cfbd_qb: {
+    label: "CFBD", src: "CollegeFootballData",
+    detect: () => false,
+    map: r => ({ rYds: num(r.rush_yds), rYpa: num(r.rush_ypc), rTd: num(r.rush_td), comp: num(r.opp_srs) }),
+    keep: [],
+    apply(p, se, r, season) {
+      se.cfbd = { starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
+      if (num(se.starts) === null && num(r.starts) !== null) se.starts = num(r.starts);
+      // roster height and weight: the latest season wins, unless you typed your own
+      p.career ||= {}; p.csrc ||= {};
+      for (const k of ["ht", "wt"]) {
+        const v = num(r[k]), prev = p.csrc[k], mine = num(p.career[k]) !== null && !(prev && num(p.career[k]) === prev.v);
+        if (v !== null && !mine && (!prev || season >= prev.y)) { p.career[k] = v; p.csrc[k] = { y: season, v }; }
+      }
+    }
   }
 };
 function parseCsv(text) {
@@ -1500,14 +1540,15 @@ function applyPffRow(p, key, season, r, overwrite = true) {
   const t = PFF_TABLES[key]; if (!t) return;
   p.seasons ||= [];
   let se = p.seasons.find(x => num(x.year) === season);
-  if (!se) { se = { id: "y" + season, year: season, school: r.team_name, starts: "", stats: {} }; p.seasons.push(se); }
-  se.school ||= r.team_name; se.stats ||= {}; se.src ||= {};
+  if (!se) { se = { id: "y" + season, year: season, school: r.team_name || r.team, starts: "", stats: {} }; p.seasons.push(se); }
+  se.school ||= r.team_name || r.team; se.stats ||= {}; se.src ||= {};
   for (const [k, val] of Object.entries(t.map(r))) {
     if (val === null) continue;
     if (!overwrite && num(se.stats[k]) !== null) continue;
-    se.stats[k] = val; se.src[k] = `PFF ${t.label.toLowerCase()}, ${season}`;
+    se.stats[k] = val; se.src[k] = `${t.src || "PFF " + t.label.toLowerCase()}, ${season}`;
   }
-  se.pff = { ...(se.pff || {}), ...Object.fromEntries(t.keep.map(k => [k, num(r[k])])) };
+  if (t.keep.length) se.pff = { ...(se.pff || {}), ...Object.fromEntries(t.keep.map(k => [k, num(r[k])])) };
+  if (t.apply) t.apply(p, se, r, season);
 }
 function newPffPlayer(pid, latest) {
   return { id: "pff-" + pid, name: latest.player, pos: "QB", school: latest.team_name, year: "", pick: "", evalDate: "", dob: "",
@@ -1659,12 +1700,13 @@ function mergePff(rows) {
   const created = [];
   for (const [pid, rs] of byId) {
     if (hidden.has(pid)) continue;
-    rs.sort((a, b) => a.season - b.season);
+    rs.sort((a, b) => a.season - b.season || (a.table_key === "passing_summary" ? -1 : 1) - (b.table_key === "passing_summary" ? -1 : 1));
+    const pass = rs.filter(r => r.table_key === "passing_summary");
     let p = byPf.get(pid);
     if (!p) { const n = normName(rs[0].row.player), c = byName.get(n) || []; if (c.length === 1 && nameIds.get(n) === 1) { p = c[0]; p.pff = { ...(p.pff || {}), id: pid }; } }
     if (!p) {
-      if (!rs.some(r => (num(r.row.attempts) ?? 0) >= minDb) || !rs.some(r => r.row.position === "QB")) continue;
-      p = newPffPlayer(pid, rs[rs.length - 1].row); state.players.push(p); created.push(p.id);
+      if (!pass.some(r => (num(r.row.attempts) ?? 0) >= minDb) || !pass.some(r => r.row.position === "QB")) continue;
+      p = newPffPlayer(pid, pass[pass.length - 1].row); state.players.push(p); created.push(p.id);
     }
     for (const r of rs) applyPffRow(p, r.table_key, r.season, r.row, true);
   }
