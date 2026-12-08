@@ -27,7 +27,7 @@ How to read this:
 |---|---|---|
 | 1 | Joe Burrow | Plus creation OOS, Plus leadership |
 | 5 | Tua Tagovailoa | none |
-| 6 | Justin Herbert | Elite arm, Plus athleticism |
+| 6 | Justin Herbert | Elite arm, Plus athleticism, Plus leadership |
 | 26 | Jordan Love | Plus arm, Plus creation OOS |
 | 53 | Jalen Hurts | Elite athleticism, Plus leadership |
 | 122 | Jacob Eason | Elite arm, Poor athleticism, Poor creation OOS |
@@ -58,7 +58,7 @@ How to read this:
 | 74 | Desmond Ridder | Plus athleticism, Plus leadership |
 | 94 | Matt Corral | Plus athleticism, Plus arm (?) |
 | 137 | Bailey Zappe | Weak arm, Poor athleticism |
-| 144 | Sam Howell | Plus arm |
+| 144 | Sam Howell | none |
 | 241 | Chris Oladokun | Low confidence: none proposed |
 | 247 | Skylar Thompson | Low confidence: none proposed |
 | 262 | Brock Purdy | Weak arm, Plus creation OOS (?) |
@@ -67,7 +67,7 @@ How to read this:
 | Pick | QB | Proposed tags |
 |---|---|---|
 | 1 | Bryce Young | Plus creation OOS |
-| 2 | C.J. Stroud | Plus arm |
+| 2 | C.J. Stroud | none |
 | 4 | Anthony Richardson | Elite arm, Elite athleticism |
 | 33 | Will Levis | Elite arm, Poor creation OOS (?) |
 | 68 | Hendon Hooker | Plus athleticism |
@@ -83,7 +83,7 @@ How to read this:
 ## 2024
 | Pick | QB | Proposed tags |
 |---|---|---|
-| 1 | Caleb Williams | Elite arm, Plus athleticism, Plus creation OOS |
+| 1 | Caleb Williams | Elite arm, Elite athleticism, Plus creation OOS |
 | 2 | Jayden Daniels | Elite athleticism, Plus arm, Plus creation OOS |
 | 3 | Drake Maye | Plus arm, Plus athleticism |
 | 8 | Michael Penix Jr. | Plus arm, Poor athleticism |
