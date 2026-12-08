@@ -501,6 +501,9 @@ function qbConfig() {
       {...metric("aypa", "AY/A", "AY/A", 1, "season"), weight:70},
       {...metric("adot", "aDOT", "aDOT", 1, "season"), weight:65},
       {...metric("offt", "Off-target %", "OT%", -1, "season"), weight:70},
+      // PFF throw-quality rates: graded on the throw itself, so they hold up when the supporting cast inflates the results stats
+      metric("btt", "Big-time throw %", "BTT%", 1, "season"),
+      metric("twp", "Turnover-worthy play %", "TWP%", -1, "season"),
       {...metric("rush", "Rushing ability", "RUSH", 1, "season", [
         {id:"rYds", name:"Rushing yards", short:"Rush Yds"},
         {id:"rYpa", name:"Rushing yards/attempt", short:"Rush Y/A"},
@@ -509,7 +512,8 @@ function qbConfig() {
         {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]), weight:30},
       // weight 0 by default: schedule strength is applied through the competition multiplier instead
       {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (starts)"}, {id:"tgap", name:"Team strength edge over opponents, SRS (starts)"}]), weight:0},
-      metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
+      // shown for reference only (weight 0): experience is a draft consideration, not part of the prospect grade
+      {...metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]), weight:0},
       metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age"}]),
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
       // Size is scored against NFL starters, not college QBs: 50 = the combine size of an average NFL starting QB
@@ -531,7 +535,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:16, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:17, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -574,6 +578,15 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v17: adds big-time throw % and turnover-worthy play % (weight 50); experience is shown but no longer counted.
+function v16to17(s) {
+  const q = s.config?.QB; if (!q) { s.version = 17; return s; }
+  const i = q.metrics.findIndex(m => m.id === "offt") + 1 || q.metrics.length;
+  const add = [metric("btt", "Big-time throw %", "BTT%", 1, "season"), metric("twp", "Turnover-worthy play %", "TWP%", -1, "season")].filter(m => !q.metrics.some(x => x.id === m.id));
+  q.metrics.splice(i, 0, ...add);
+  const e = q.metrics.find(m => m.id === "exp"); if (e) e.weight = 0;
+  s.version = 17; return s;
 }
 // v16: extra age penalty past 24 (10% per year, compounding).
 function v15to16(s) { const q = s.config?.QB; if (q) { q.ageOldAt ??= 24; q.ageOldPen ??= 10; } s.version = 16; return s; }
@@ -659,6 +672,7 @@ function migrate(s) {
   if (s.version === 13) s = v13to14(s);
   if (s.version === 14) s = v14to15(s);
   if (s.version === 15) s = v15to16(s);
+  if (s.version === 16) s = v16to17(s);
   return s;
 }
 function load() {
@@ -1647,9 +1661,11 @@ const DEFAULT_GLOSSARY = {
     aypa: { desc:"Adjusted yards per attempt: (passing yards + 20 x TD - 45 x INT) / attempts. Credits touchdowns and penalizes interceptions.", source:"Sports Reference (College Football) lists it; it can also be computed from box score totals.", coverage:BOX_COV },
     adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
     offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one. Here it is 100 minus PFF accuracy %, where accuracy % is completions plus drops over aimed passes (throwaways and spikes excluded). That counts every incompletion that was not a drop, including passes broken up, so it runs higher (about 20 to 35%) than off-target rates from other charting services.", source:"PFF passing summary (accuracy_percent).", coverage:PFF_COV + " SIS college start year not found." },
+    btt:  { desc:"Big-time throw rate: share of dropbacks with a PFF-charted big-time throw (a well-placed pass, often downfield or into a tight window). Higher is better. Graded on the throw itself, so it is less inflated by receivers who create yards after the catch.", source:"PFF passing summary (btt_rate).", coverage:PFF_COV },
+    twp:  { desc:"Turnover-worthy play rate: share of dropbacks with a PFF-charted turnover-worthy play (a pass or ball-security mistake with a high chance of a turnover, whether or not it was caught). Lower is better. Counts dropped interceptions that the INT column misses.", source:"PFF passing summary (twp_rate).", coverage:PFF_COV },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
     comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; that is why it gets a minority share (default 33%, slider in Settings and the Weight Lab). A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
-    exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
+    exp:  { desc:"Shown for reference, weight 0 by default: experience is a draft consideration, not part of the prospect grade. Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
     bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
     size: { desc:"Height and weight against an average NFL starting QB, averaged, so taller and heavier both score higher. 50 = NFL starter size (6'3\", 223 lb at the combine), so most college QBs score below 50. Stretched 1.6x: 6'4\" 252 scores about 97, 6'4\" 210 about 40, 6'0\" 207 about 5. The stretch also gives size more pull on the overall grade; lower its weight to offset.", source:"Player size: school roster listings via CollegeFootballData (latest season); type combine or pro day numbers on the Stats tab and they are kept. Baseline: nflverse combine data for the 77 QBs with a 250+ attempt NFL season since 2016 (height 75.0 in, SD 1.77; weight 223 lb, SD 9.8). College listings are often a few pounds generous, so roster weights may score slightly high.", coverage:"Players with no listed height or weight are graded without size." },
     qbr:  { desc:"ESPN Total QBR, 0 to 100, where 50 is roughly average. Adjusted for the strength of opposing defenses. Used only to find the breakout season; not graded directly.", source:"ESPN college football QBR pages.", coverage:"ESPN's all-time college QBR leaderboard includes seasons from 2004; earlier seasons not confirmed." }
@@ -1792,7 +1808,7 @@ const PFF_TABLES = {
       const n = k => num(r[k]), r2 = (x, d) => x === null ? null : Math.round(x * 10 ** d) / 10 ** d;
       const att = n("attempts"), yds = n("yards"), td = n("touchdowns"), int = n("interceptions"), acc = n("accuracy_percent");
       return {
-        epa: n("epa"), p2s: n("pressure_to_sack_rate"), ypa: n("ypa"),
+        epa: n("epa"), p2s: n("pressure_to_sack_rate"), ypa: n("ypa"), btt: n("btt_rate"), twp: n("twp_rate"),
         aypa: att && yds !== null && td !== null && int !== null ? r2((yds + 20 * td - 45 * int) / att, 2) : null,
         adot: n("avg_depth_of_target"),
         // off-target %: 100 minus PFF accuracy % (accuracy = completions plus drops over aimed passes)
