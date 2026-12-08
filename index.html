@@ -136,7 +136,7 @@
   .star svg { fill:none; stroke:var(--dim); stroke-width:1.8; } .star:hover svg { stroke:var(--accent); }
   .star.on svg { fill:#e0a800; stroke:#e0a800; }
   .utag { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:3px; border:1px solid var(--line2); font-family:var(--font-cond); font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; color:var(--muted); vertical-align:middle; background:var(--surface); }
-  .utag.up { border-color:var(--accent); color:var(--label); } .utag.dn { border-color:var(--f0); color:var(--f0); }
+  .utag.up { border-color:var(--accent); color:var(--label); } .utag.auto { border-style:dashed; } .utag.dn { border-color:var(--f0); color:var(--f0); }
   .htags { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
   .htags .utag { margin:0; cursor:pointer; font-size:12px; padding:3px 8px; } .htags .utag.on { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
   .htags .newtag { height:26px; width:110px; font-size:12px; }
@@ -1406,6 +1406,7 @@ function filterKeys(cfg) {
   const ks = [["grade", "Grade"], ["att", "Pass attempts (graded season)"], ["age", "Age"], ["pick", "Draft pick"], ["class", "Draft class"], ["film", "Film grade"]];
   if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, `${m.name} (score)`]);
     for (const m of cfg.metrics) for (const i of m.inputs) ks.push(["r:" + i.id, `${i.name} (raw)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
+  for (const t of [AUTO_NE, ...allTags()]) ks.push(["t:" + t, `Tag: ${t}`]);
   return ks;
 }
 function filterVal(key, p, r) {
@@ -1468,10 +1469,14 @@ function renderFilterBar() {
   const cfg = ui.pos === "ALL" ? null : state.config[ui.pos], ks = filterKeys(cfg), bar = document.getElementById("fBar");
   ui.vf = ui.vf.filter(f => ui.pos === "ALL" ? true : ks.some(k => k[0] === f.key) || !f.key.includes(":"));
   bar.innerHTML = ui.vf.map((f, i) => `<div class="ctrl"><select data-i="${i}" data-f="key">${ks.map(([k, l]) => `<option value="${esc(k)}" ${k === f.key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
-    <select data-i="${i}" data-f="op"><option value="ge" ${f.op !== "le" ? "selected" : ""}>greater than</option><option value="le" ${f.op === "le" ? "selected" : ""}>less than</option></select>
-    <input type="number" data-i="${i}" data-f="val" value="${esc(f.val ?? "")}" placeholder="value"><button class="x" data-i="${i}" title="Remove filter">&times;</button></div>`).join("");
+    ${f.key.startsWith("t:") ? `<select data-i="${i}" data-f="op"><option value="has" ${f.op !== "not" ? "selected" : ""}>has</option><option value="not" ${f.op === "not" ? "selected" : ""}>does not have</option></select>`
+    : `<select data-i="${i}" data-f="op"><option value="ge" ${f.op !== "le" ? "selected" : ""}>greater than</option><option value="le" ${f.op === "le" ? "selected" : ""}>less than</option></select>
+    <input type="number" data-i="${i}" data-f="val" value="${esc(f.val ?? "")}" placeholder="value">`}<button class="x" data-i="${i}" title="Remove filter">&times;</button></div>`).join("");
   const redraw = () => { saveFilters(); renderBoard(computeAll()); };
-  bar.querySelectorAll("select, input").forEach(el => el[el.tagName === "INPUT" ? "oninput" : "onchange"] = () => { ui.vf[el.dataset.i][el.dataset.f] = el.value; redraw(); });
+  bar.querySelectorAll("select, input").forEach(el => el[el.tagName === "INPUT" ? "oninput" : "onchange"] = () => { const f = ui.vf[el.dataset.i]; f[el.dataset.f] = el.value;
+    // switching between a tag and a number: reset the comparison to suit, and redraw the row
+    if (el.dataset.f === "key") { const tag = f.key.startsWith("t:"); if (tag !== (f.op === "has" || f.op === "not")) { f.op = tag ? "has" : "ge"; f.val = ""; } renderFilterBar(); }
+    redraw(); });
   bar.querySelectorAll(".x").forEach(b => b.onclick = () => { ui.vf.splice(b.dataset.i, 1); renderFilterBar(); redraw(); });
   document.getElementById("fMinAtt").value = ui.minAtt; document.getElementById("fMinGrade").value = ui.minGrade;
 }
@@ -1486,7 +1491,8 @@ function renderBoard(results) {
         if (op === "ge" ? g < t.min : tierInfo(g)?.label !== lab) return false; } }
     if (num(ui.minAtt) !== null) { const a = filterVal("att", p, r); if (a !== null && a < num(ui.minAtt)) return false; }
     if (num(ui.minGrade) !== null && !((r.grade ?? -1) >= num(ui.minGrade))) return false;
-    for (const f of ui.vf) { const t = num(f.val); if (t === null || (!all && !filterKeys(cfg).some(k => k[0] === f.key))) continue;
+    for (const f of ui.vf) { if (f.key.startsWith("t:")) { if (tagsAll(p).includes(f.key.slice(2)) === (f.op === "not")) return false; continue; }
+      const t = num(f.val); if (t === null || (!all && !filterKeys(cfg).some(k => k[0] === f.key))) continue;
       const v = filterVal(f.key, p, r); if (v === null || (f.op === "le" ? v >= t : v <= t)) return false; }
     return true;
   });
@@ -1629,10 +1635,13 @@ function renderAll() {
 const MINE_KEY = "nflScoutingMine";
 const DEFAULT_TAGS = ["Plus arm", "Plus athleticism", "Weak arm", "Poor athleticism", "Plus leadership", "Plus creation OOS", "Poor creation OOS"];
 const STAR_SVG = `<svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
-const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ "Plus arm":1.5, "Plus athleticism":1.5 } });
+const DEFAULT_BOOST = { "Plus arm":5, "Weak arm":-5, "Plus athleticism":5, "Poor athleticism":-5, "Plus creation OOS":3, "Poor creation OOS":-3 };
+const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ ...DEFAULT_BOOST } });
+// boostV 2: arm and athleticism +/-5, creation out of structure +/-3 (replaces the +1.5 placeholders); other tags kept
+function upMine() { if ((mine.boostV ?? 1) < 2) { mine.boost = { ...mine.boost, ...DEFAULT_BOOST }; mine.boostV = 2; return true; } return false; }
 let mine = mineBlank(), mineCloud = false, mineUid = null, mineTimer = null, mineNote = "";
 const mineLocal = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "null"); } catch (e) { return null; } };
-function loadMineLocal() { mine = { ...mineBlank(), ...(mineLocal() || {}) }; mineCloud = false; }
+function loadMineLocal() { mine = { ...mineBlank(), ...(mineLocal() || {}) }; mineCloud = false; if (upMine()) saveMine(); }
 async function loadMineCloud() {
   try {
     const { data: u } = await sb.auth.getUser(); mineUid = u?.user?.id;
@@ -1643,7 +1652,7 @@ async function loadMineCloud() {
     if (mine.config) { const m = migrate({ version: mine.cfgVersion ?? state.version, config: structuredClone(mine.config), tiers: structuredClone(mine.tiers || state.tiers), players: [] });
       state.config = m.config; state.tiers = m.tiers; }
     mineCfgJ = ""; saveMineCfg();
-    if (!data) saveMine();
+    if (!data || upMine()) saveMine();
   } catch (err) {
     console.warn("user_data not available, keeping My Board in this browser", err);
     loadMineLocal(); mineNote = "My Board is saved in this browser only: the user_data table was not found.";
@@ -1664,6 +1673,19 @@ function toggleFav(id) { mine.favs = isFav(id) ? mine.favs.filter(x => x !== id)
 const allTags = () => [...DEFAULT_TAGS, ...mine.custom.filter(t => !DEFAULT_TAGS.includes(t))];
 const tagsOf = id => mine.tags[id] || [];
 function toggleTag(id, t) { const s = new Set(tagsOf(id)); s.has(t) ? s.delete(t) : s.add(t); if (s.size) mine.tags[id] = [...s]; else delete mine.tags[id]; saveMine(); }
+// automatic tags (not set by hand): an undrafted prospect still in college is not draft eligible until 3 years after
+// high school, counted to the next draft. Needs the high school class or a date of birth (graduating at 18, or 19 if born
+// September to December); first college season is not used, since lower-division seasons before 2025 are missing
+const AUTO_NE = "Not draft eligible";
+const nextDraft = () => { const d = new Date(); return d.getFullYear() + (d.getMonth() >= 4 ? 1 : 0); };
+function autoTags(p) {
+  if (!p || isDrafted(p)) return [];
+  const ys = (p.seasons || []).map(s => num(s.year)).filter(y => y !== null); if (!ys.length) return [];
+  const dob = p.dob ? new Date(p.dob + "T00:00:00") : null, byDob = dob && !isNaN(dob) ? dob.getFullYear() + (dob.getMonth() >= 8 ? 19 : 18) : null;
+  const D = nextDraft(), h = num(p.hsClass) ?? byDob;
+  return h !== null && Math.max(...ys) >= D - 1 && D - h < 3 ? [AUTO_NE] : [];
+}
+const tagsAll = p => [...tagsOf(p.id), ...autoTags(p)];
 const tagBoost = id => tagsOf(id).reduce((a, t) => a + (num(mine.boost[t]) ?? 0), 0);
 // your tag boosts add grade points on top of the model grade (yours only; the model and the draft-fit tests ignore them)
 function applyBoost(o) {
@@ -1674,7 +1696,7 @@ const curBoard = () => mine.boards.find(b => b.id === mine.cur) || mine.boards[0
 function newBoard(name) { const b = { id: uid(), name, items: [] }; mine.boards.push(b); mine.cur = b.id; saveMine(); return b; }
 function addToBoard(b, ids) { const on = new Set(b.items.filter(x => x.p).map(x => x.p)); let n = 0;
   for (const id of ids) if (!on.has(id)) { b.items.push({ p: id }); on.add(id); n++; } saveMine(); return n; }
-const tagChips = id => tagsOf(id).map(t => `<span class="utag${(num(mine.boost[t]) ?? 0) > 0 ? " up" : (num(mine.boost[t]) ?? 0) < 0 ? " dn" : ""}">${esc(t)}</span>`).join("");
+const tagChips = id => { const p = state.players.find(x => x.id === id); return autoTags(p).map(t => `<span class="utag auto" title="Set automatically: fewer than 3 years since high school (from the high school class or date of birth)">${esc(t)}</span>`).join("") + tagsOf(id).map(t => `<span class="utag${(num(mine.boost[t]) ?? 0) > 0 ? " up" : (num(mine.boost[t]) ?? 0) < 0 ? " dn" : ""}">${esc(t)}</span>`).join(""); };
 const starBtn = id => `<button class="star${isFav(id) ? " on" : ""}" data-star="${esc(id)}" title="${isFav(id) ? "Remove from favorites" : "Add to favorites"}">${STAR_SVG}</button>`;
 function wireStars(root) {
   root.querySelectorAll("[data-star]").forEach(b => b.onclick = e => { e.stopPropagation(); toggleFav(b.dataset.star);

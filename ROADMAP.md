@@ -17,7 +17,9 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Saved weights: save model weights in named slots, and export or import them as a file
 - [x] Tags: default tags plus your own
   - Defaults: Plus arm, Plus athleticism, Weak arm, Poor athleticism, Plus leadership, Plus creation OOS, Poor creation OOS (OOS = out of structure)
-  - Plus arm and Plus athleticism give a grade boost (size to be agreed) (now +1.5 each as a starting point, editable per tag on My Board)
+  - Plus arm and Plus athleticism give a grade boost (size to be agreed) (set: arm and athleticism +/-5, creation OOS +/-3; editable per tag on My Board)
+- [x] Automatic "Not draft eligible" tag (fewer than 3 years since high school, from high school class or date of birth)
+- [x] Filter on tags (+ Filter, "has" or "does not have")
 
 ## Look and feel
 - [x] Rename "Scouting Board" to "My Scout"
