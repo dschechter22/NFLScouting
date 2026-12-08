@@ -27,9 +27,9 @@
     --bar-bg:#0a2418; --bar-text:#ffffff; --bar-muted:#93b7a2; --bar-label:#3ddc84; --bar-line:rgba(255,255,255,.14); --bar-active:#3ddc84;
     --bar-btn:rgba(255,255,255,.06); --bar-btn-h:rgba(255,255,255,.13); --panel-bg:rgba(0,0,0,.25); --tile-bg:rgba(255,255,255,.05); --group-t:#7fe0aa;
     --good-txt:#5fe3a1; --bad-txt:#ff7b7b; --warn:#ffc24b;
-    --b0:#a8272c; --b0t:#fff; --b1:#6a2a30; --b1t:#ffd0d0; --b2:#3a2c2f; --b2t:#e9cfcf;
-    --b3:#1a3326; --b3t:#dcebe2; --b4:#17463a; --b4t:#c2f2dc; --b5:#126a45; --b5t:#dcfff0; --b6:#109a5a; --b6t:#fff;
-    --f0:#ef4b55; --f1:#f07d86; --f2:#c9a3a8; --f3:#6f8a7b; --f4:#6fd3a5; --f5:#2fbf7f; --f6:#17b26a;
+    --b0:#b3262c; --b0t:#fff; --b1:#b9502a; --b1t:#fff; --b2:#b98319; --b2t:#1c1300;
+    --b3:#c9a90d; --b3t:#1a1600; --b4:#86a325; --b4t:#111c00; --b5:#2f9450; --b5t:#fff; --b6:#109a5a; --b6t:#fff;
+    --f0:#ef4b55; --f1:#f0773f; --f2:#efa52a; --f3:#e6c419; --f4:#a8c935; --f5:#3cbf6c; --f6:#17b26a;
     --vbar1:#34d27f; --vbar2:#128a4a; --ring-bg:#1a3727;
     --shadow:0 18px 40px rgba(0,0,0,.5);
   }
@@ -40,9 +40,9 @@
     --bar-bg:#ffffff; --bar-text:#0c1c13; --bar-muted:#56695d; --bar-label:#13804a; --bar-line:#dde7e0; --bar-active:#13864b;
     --bar-btn:#ffffff; --bar-btn-h:#f2f7f3; --panel-bg:#f4f8f5; --tile-bg:#eaf3ed; --group-t:#9fe5bd;
     --good-txt:#0f7a45; --bad-txt:#c2272d; --warn:#9a5b00;
-    --b0:#d42d33; --b0t:#fff; --b1:#f4a9ac; --b1t:#5c0f12; --b2:#fbe1e2; --b2t:#6b1a1d;
-    --b3:#eef3ef; --b3t:#0c1c13; --b4:#dcf4e8; --b4t:#0f4d2e; --b5:#8bdab3; --b5t:#0b3b22; --b6:#14935a; --b6t:#fff;
-    --f0:#d42d33; --f1:#e8767b; --f2:#e6aab0; --f3:#9aaba0; --f4:#7fd0aa; --f5:#2aa86b; --f6:#14935a;
+    --b0:#d42d33; --b0t:#fff; --b1:#f08a5d; --b1t:#3a1205; --b2:#f6c15a; --b2t:#3a2600;
+    --b3:#f7dc5c; --b3t:#332a00; --b4:#c6df7a; --b4t:#1f3300; --b5:#6cc48a; --b5t:#0b3b22; --b6:#14935a; --b6t:#fff;
+    --f0:#d42d33; --f1:#e8703f; --f2:#e39b1c; --f3:#d1ad00; --f4:#8db52a; --f5:#2aa86b; --f6:#14935a;
     --vbar1:#2fbf72; --vbar2:#13864b; --ring-bg:#e2ebe5;
     --shadow:0 18px 40px rgba(12,40,25,.16);
   }
@@ -400,7 +400,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function qbConfig() {
   return {
-    population: "all", minStartsForMax: 1, breakoutQbr: 50, minDropbacks: 100,
+    population: "all", minStartsForMax: 1, breakoutQbr: 50, minAttempts: 150,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
@@ -508,11 +508,14 @@ function meanSd(values) {
 }
 function inputsByScope(cfg, scope) { return cfg.metrics.filter(m => m.scope === scope).flatMap(m => m.inputs.map(i => ({...i, dir:m.dir}))); }
 function seasonsOf(p) { return [...(p.seasons||[])].sort((a,b) => (num(a.year)??0) - (num(b.year)??0)); }
-// Seasons that count for grading: PFF seasons need the minimum dropbacks (Settings); seasons entered by hand always count.
-function gradedSeasons(p, cfg) { const m = cfg.minDropbacks ?? 0; return seasonsOf(p).filter(s => num(s.pff?.dropbacks) === null || num(s.pff.dropbacks) >= m); }
+// Seasons that count for grading: PFF seasons need the minimum pass attempts (Settings); seasons entered by hand always count.
+const minAtt = cfg => cfg.minAttempts ?? (cfg === state.config.QB ? 150 : 0);
+function gradedSeasons(p, cfg) { const m = minAtt(cfg); return seasonsOf(p).filter(s => num(s.pff?.attempts) === null || num(s.pff.attempts) >= m); }
+// A player with PFF seasons but none over the attempts minimum is left off the board and out of the curve.
+function qualifies(p) { const cfg = state.config[p.pos]; return !(p.seasons || []).some(s => s.pff) || gradedSeasons(p, cfg).length > 0; }
 function sumStarts(list) { const xs = list.map(s => num(s.starts)).filter(x => x !== null); return xs.length ? xs.reduce((a,b) => a+b, 0) : null; }
 function isDrafted(p) { return num(p.pick) !== null; }
-const inPopFn = cfg => p => cfg.population === "all" || isDrafted(p);
+const inPopFn = cfg => p => (cfg.population === "all" || isDrafted(p)) && qualifies(p);
 
 function filmOf(p, cfg) {
   let s = 0, t = 0, n = 0;
@@ -656,10 +659,17 @@ function renderToolbar(results) {
   const warn = n < 20;
   note.innerHTML = `<span class="pop ${warn?"warn":""}" title="${warn ? "Grades shift a lot until the population reaches about 20" : ""}">Curve: ${n} ${who}${n < 2 ? " (need 2+)" : warn ? " (20+ recommended)" : ""}</span>`;
 }
+// Age in the season being graded (final graded season for the best-season view)
+function ageOf(p, r) {
+  if (!p.dob) return null;
+  const se = r?.season || gradedSeasons(p, state.config[p.pos]).slice(-1)[0];
+  return se ? ageInSeason(p.dob, se.year) : null;
+}
 function visiblePlayers() {
   const q = ui.search.trim().toLowerCase();
   return state.players.filter(p => {
     if (ui.pos !== "ALL" && p.pos !== ui.pos) return false;
+    if (!qualifies(p)) return false;
     const y = num(p.year);
     if (ui.yearFrom !== "" && (y === null || y < Number(ui.yearFrom))) return false;
     if (ui.yearTo !== "" && (y === null || y > Number(ui.yearTo))) return false;
@@ -679,6 +689,7 @@ function renderBoard(results) {
       case "name": return p.name.toLowerCase();
       case "pos": return p.pos;
       case "pick": return num(p.pick) ?? 9999;
+      case "age": return ageOf(p, r) ?? 99;
     }
     if (key.startsWith("m:")) { const z = r.mz[key.slice(2)]; return z ?? -99; }
     if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]) ?? -1;
@@ -700,6 +711,7 @@ function renderBoard(results) {
   col("", c => `<th class="rank left ${c}">Rk</th>`, (p, r, c, i) => `<td class="rank ${c}">${i + 1}</td>`);
   col("", c => th("name", "Player", "sticky left " + c), (p, r, c) =>
     `<td class="sticky ${c}"><div class="pcell"><div><div class="pname">${esc(p.name)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
+  col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Needs a date of birth."), (p, r, c) => { const a = ageOf(p, r); return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.toFixed(1)}</td>`; });
   if (film) {
     col("Film", c => th("film", "Grade", c), (p, r, c) => `<td class="${c}"><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`);
     for (const fc of cfg.film.categories) col("Film", c => th("f:" + fc.id, fc.name, c, `${fc.pts} pts`), (p, r, c) => {
@@ -720,8 +732,6 @@ function renderBoard(results) {
         (p, r, c) => sc((cfg.film.include ? "" : "off ") + c, r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), `Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}`));
     } else col("Film", c => th("film", "Film", c), (p, r, c) => `<td class="${c}">${r.film === null ? "-" : r.film.toFixed(1)}</td>`);
   }
-  col("Draft", c => th("pick", "Pick", c), (p, r, c) => `<td class="${c}">${isDrafted(p) ? esc(p.pick) : `<span class="dimt">-</span>`}</td>`);
-  col("Draft", c => `<th class="left ${c}">Result</th>`, (p, r, c) => `<td class="${c} muted" style="text-align:left">${esc(p.outcome)}</td>`);
   cols.forEach((c, i) => c.cls = c.g && (i === 0 || cols[i - 1].g !== c.g) ? "gs" : "");
 
   // group header row (ESPN / NGS style bands)
@@ -898,8 +908,8 @@ function openPlayer(id, tab = "overview") {
       if (!ss.length) return "";
       const cols = (cfg.seasonFields || []).map(f => ({ id:f.id, label:f.short || f.name, title:f.name }))
         .concat(cfg.metrics.filter(m => m.scope === "season").flatMap(m => m.inputs.map(i => ({ id:i.id, label:i.short || (m.inputs.length > 1 ? i.name : (m.short || m.name)), title:`${m.name}: ${i.name}` }))));
-      return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th><th title="PFF dropbacks. Seasons under the minimum in Settings are shown but not graded.">DB</th>${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
-        ${ss.slice().reverse().map(se => { const low = num(se.pff?.dropbacks) !== null && num(se.pff.dropbacks) < (cfg.minDropbacks ?? 0); return `<tr${low ? ` style="opacity:.5" title="Under the dropback minimum, not graded"` : ""}><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td><td>${se.pff?.dropbacks ?? ""}</td>${cols.map(c => `<td${se.src?.[c.id] ? ` title="${esc(se.src[c.id])}"` : ""}>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`; }).join("")}
+      return `<div class="section-title">${esc(draft.name || "Player")} season stats</div><div class="scroll"><table class="stable"><thead><tr><th>Year</th><th>School</th><th title="Games started">GS</th><th title="Pass attempts. Seasons under the minimum in Settings are shown but not graded.">Att</th>${cols.map(c => `<th title="${esc(c.title)}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
+        ${ss.slice().reverse().map(se => { const low = num(se.pff?.attempts) !== null && num(se.pff.attempts) < minAtt(cfg); return `<tr${low ? ` style="opacity:.5" title="Under the pass attempts minimum, not graded"` : ""}><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td><td>${esc(se.starts)}</td><td>${se.pff?.attempts ?? ""}</td>${cols.map(c => `<td${se.src?.[c.id] ? ` title="${esc(se.src[c.id])}"` : ""}>${fmt(num(se.stats?.[c.id]))}</td>`).join("")}</tr>`; }).join("")}
       </tbody></table></div>${ss.some(se => se.src && Object.keys(se.src).length) ? `<p class="note">Hover a value to see where it came from.</p>` : ""}`;
     }
     $("#tOverview").innerHTML = `
@@ -1082,7 +1092,7 @@ function openSettings() {
       <div class="fgrid">
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
-        ${cfg.minDropbacks !== undefined ? `<div class="f"><label>Min dropbacks for a PFF season to count</label><input id="sDb" type="number" min="0" value="${cfg.minDropbacks}"></div>` : ""}
+        ${pos === "QB" ? `<div class="f"><label>Min pass attempts for a season to count</label><input id="sDb" type="number" min="0" value="${minAtt(cfg)}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
       </div>
       <div class="section-title">Stats</div>
@@ -1101,7 +1111,7 @@ function openSettings() {
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
-    if ($("#sDb")) $("#sDb").oninput = e => cfg.minDropbacks = Math.max(0, num(e.target.value) ?? 0);
+    if ($("#sDb")) $("#sDb").oninput = e => cfg.minAttempts = Math.max(0, num(e.target.value) ?? 0);
     if ($("#sBko")) $("#sBko").oninput = e => cfg.breakoutQbr = num(e.target.value) ?? 50;
     $("#fInc").value = cfg.film.include ? "1" : "0";
     $("#fInc").onchange = e => cfg.film.include = e.target.value === "1";
@@ -1311,7 +1321,7 @@ const DEFAULT_GLOSSARY = {
     ypa:  { desc:"Passing yards divided by pass attempts.", source:BOX_SRC, coverage:BOX_COV },
     aypa: { desc:"Adjusted yards per attempt: (passing yards + 20 x TD - 45 x INT) / attempts. Credits touchdowns and penalizes interceptions.", source:"Sports Reference (College Football) lists it; it can also be computed from box score totals.", coverage:BOX_COV },
     adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
-    offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one.", source:"Charted data: PFF or Sports Info Solutions (SIS). Confirm which you use. The PFF passing summary export does not include it; its accuracy % counts completions plus drops over aimed passes, a different measure.", coverage:PFF_COV + " SIS college start year not found." },
+    offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one. Here it is 100 minus PFF accuracy %, where accuracy % is completions plus drops over aimed passes (throwaways and spikes excluded). That counts every incompletion that was not a drop, including passes broken up, so it runs higher (about 20 to 35%) than off-target rates from other charting services.", source:"PFF passing summary (accuracy_percent).", coverage:PFF_COV + " SIS college start year not found." },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
     comp: { desc:"Average strength of the opponents in the games he started. Higher = tougher schedule. Strength of record (SOR) is not used because it rates a team's own results, not its opponents.", source:"Not chosen yet. Options: FEI (Brian Fremeau), ESPN FPI, or SP+. Average the opponent ratings across his starts and use one system for every season.", coverage:"FEI season pages appear to run from 2007 (seen on an archive copy, not the official site). ESPN FPI from about 2013 to 2014. SP+ not checked. FEI covers FBS vs FBS games only." },
     exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Team game logs, school stats archives and media guides. Starts are not in standard box scores.", coverage:"Varies by school; not verified." },
@@ -1455,13 +1465,13 @@ const PFF_TABLES = {
     detect: h => h.includes("pressure_to_sack_rate") && h.includes("avg_depth_of_target") && h.includes("player_id"),
     map: r => {
       const n = k => num(r[k]), r2 = (x, d) => x === null ? null : Math.round(x * 10 ** d) / 10 ** d;
-      const att = n("attempts"), yds = n("yards"), td = n("touchdowns"), int = n("interceptions");
+      const att = n("attempts"), yds = n("yards"), td = n("touchdowns"), int = n("interceptions"), acc = n("accuracy_percent");
       return {
         epa: n("epa"), p2s: n("pressure_to_sack_rate"), ypa: n("ypa"),
         aypa: att && yds !== null && td !== null && int !== null ? r2((yds + 20 * td - 45 * int) / att, 2) : null,
-        adot: n("avg_depth_of_target")
-        // off-target % is not filled: 100 minus PFF accuracy % runs 20-35%, far above charted off-target rates,
-        // because PFF counts defended and intercepted passes as inaccurate too. accuracy_percent is kept on the season.
+        adot: n("avg_depth_of_target"),
+        // off-target %: 100 minus PFF accuracy % (accuracy = completions plus drops over aimed passes)
+        offt: acc === null ? null : r2(100 - acc, 1)
       };
     },
     keep: ["player_game_count","dropbacks","attempts","grades_offense","grades_pass","btt_rate","twp_rate","accuracy_percent"]
@@ -1512,7 +1522,7 @@ async function openPffImport(fileList) {
     const ym = file.name.match(/(?:^|[^0-9])((?:19|20)\d\d)(?![0-9])/);
     files.push({ name: file.name, key, recs, year: ym ? ym[1] : "" });
   }
-  const minDb = state.config.QB.minDropbacks ?? 0;
+  const minDb = minAtt(state.config.QB);
   const opts = { mode: "all", names: "", overwrite: true, dropSample: state.players.some(p => p.sample) };
   const thisYear = new Date().getFullYear(), yearOpts = ["<option value=''>Choose season</option>"];
   for (let y = thisYear; y >= 2014; y--) yearOpts.push(`<option>${y}</option>`);
@@ -1521,7 +1531,7 @@ async function openPffImport(fileList) {
       <div class="dmeta">Nothing is saved until you press Import${cloud ? ". Imported files are stored in your database." : ""}</div></div><button class="close" id="pClose">${CLOSE_SVG}</button></div></div>
     <div class="dbody">
       <div class="section-title" style="margin-top:0">Files</div>
-      <p class="note" style="margin-top:0">Recognized so far: passing summary (fills EPA, pressure-to-sack, Y/A, AY/A computed from totals, and aDOT). PFF exports do not include the season. Pick it for each file, or put the year in the file name (for example pff_passing_2021.csv) and it fills in on its own.</p>
+      <p class="note" style="margin-top:0">Recognized so far: passing summary (fills EPA, pressure-to-sack, Y/A, AY/A computed from totals, aDOT, and off-target % as 100 minus PFF accuracy %). PFF exports do not include the season. Pick it for each file, or put the year in the file name (for example pff_passing_2021.csv) and it fills in on its own.</p>
       <table class="etable"><thead><tr><th>File</th><th>Table</th><th style="text-align:right">Rows</th><th>Season</th></tr></thead><tbody>
         ${files.map((f, i) => `<tr><td>${esc(f.name)}</td><td>${f.key ? esc(PFF_TABLES[f.key].label) : `<span style="color:var(--f0)">Not recognized, skipped</span>`}</td>
           <td style="text-align:right">${f.recs.length}</td><td>${f.key ? `<select class="in pYear" data-i="${i}" style="width:150px">${yearOpts.join("")}</select>` : ""}</td></tr>`).join("")}
@@ -1533,7 +1543,7 @@ async function openPffImport(fileList) {
           <option value="list">QBs on the board plus the names I list</option>
           <option value="board">Only QBs already on the board</option></select></div>
       </div>
-      <p class="note">A QB is added only if they have a season with at least ${minDb} dropbacks. Every season is kept, but seasons under that minimum are not graded. Change the minimum in Settings.</p>
+      <p class="note">A QB is added only if they have a season with at least ${minDb} pass attempts. Every season is kept, but seasons under that minimum are not graded. Change the minimum in Settings.</p>
       <div class="f" id="pNamesWrap" style="display:none;margin-top:12px"><label>Names to add (one per line or comma separated)</label><textarea id="pNames" rows="4"></textarea></div>
       <label class="check" style="margin-top:12px"><input type="checkbox" id="pOver" checked>Replace values already entered for the same season</label>
       ${opts.dropSample ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="pDrop" checked>Remove the sample QBs (they would otherwise stay in the curve)</label>` : ""}
@@ -1551,7 +1561,7 @@ async function openPffImport(fileList) {
 
   function plan() {
     const usable = files.filter(f => f.key && f.year);
-    const rows = usable.flatMap(f => f.recs.filter(r => r.player_id && r.player).map(r => ({ f, r, year: num(f.year), db: num(r.dropbacks) ?? 0 })));
+    const rows = usable.flatMap(f => f.recs.filter(r => r.player_id && r.player).map(r => ({ f, r, year: num(f.year), db: num(r.attempts) ?? 0 })));
     const byId = new Map(); for (const x of rows) { const k = String(x.r.player_id); if (!byId.has(k)) byId.set(k, []); byId.get(k).push(x); }
     const nameIds = new Map(); for (const [id, xs] of byId) { const n = normName(xs[0].r.player); if (!nameIds.has(n)) nameIds.set(n, new Set()); nameIds.get(n).add(id); }
     const board = state.players.filter(p => p.pos === "QB" && !(opts.dropSample && p.sample));
@@ -1583,11 +1593,11 @@ async function openPffImport(fileList) {
     const v = (x, k) => { const m = PFF_TABLES[x.f.key].map(x.r)[k]; return m === null || m === undefined ? "-" : fmt(m); };
     const shown = pl.updates.slice(0, 80);
     $("#pPrev").innerHTML = !pl.usable.length ? `<p class="note" style="margin-top:0">Choose a season for at least one file to see what will change.</p>` : `
-      <p class="note" style="margin-top:0"><b>${upd}</b> QBs on the board updated, <b>${nw}</b> new QBs added, <b>${seasons}</b> seasons written${pl.low ? `, ${pl.low} of them under ${minDb} dropbacks (kept, not graded)` : ""}.</p>
+      <p class="note" style="margin-top:0"><b>${upd}</b> QBs on the board updated, <b>${nw}</b> new QBs added, <b>${seasons}</b> seasons written${pl.low ? `, ${pl.low} of them under ${minDb} attempts (kept, not graded)` : ""}.</p>
       ${pl.dupes.length ? `<p class="note" style="color:var(--f0)">Same table and season chosen twice: ${esc(pl.dupes.join(", "))}. The later file wins.</p>` : ""}
       ${pl.ambiguous.length ? `<p class="note" style="color:var(--f0)">Skipped, name matches more than one player: ${esc(pl.ambiguous.join(", "))}. Add these by hand or rename to match.</p>` : ""}
       ${pl.notFound.length ? `<p class="note" style="color:var(--f0)">Listed but not in these files: ${esc(pl.notFound.join(", "))}. Check spelling, or they may be in a season or division you did not upload.</p>` : ""}
-      ${shown.length ? `<div class="scroll"><table class="etable"><thead><tr><th>Player</th><th></th><th>Season</th><th>Team</th><th style="text-align:right">Dropbacks</th><th style="text-align:right">EPA</th><th style="text-align:right">P2S%</th><th style="text-align:right">aDOT</th><th style="text-align:right">Y/A</th><th style="text-align:right">AY/A</th></tr></thead><tbody>
+      ${shown.length ? `<div class="scroll"><table class="etable"><thead><tr><th>Player</th><th></th><th>Season</th><th>Team</th><th style="text-align:right">Att</th><th style="text-align:right">EPA</th><th style="text-align:right">P2S%</th><th style="text-align:right">aDOT</th><th style="text-align:right">Y/A</th><th style="text-align:right">AY/A</th></tr></thead><tbody>
         ${shown.map(u => u.seasons.slice().reverse().map((x, i) => `<tr${x.db < minDb ? ` style="opacity:.5"` : ""}><td style="font-weight:600">${i ? "" : esc(u.name)}</td><td>${i ? "" : u.isNew ? "New" : "Update"}</td><td>${x.year}</td><td>${esc(x.r.team_name)}</td><td style="text-align:right">${x.db}</td>
           ${["epa","p2s","adot","ypa","aypa"].map(k => `<td style="text-align:right">${v(x, k)}</td>`).join("")}</tr>`).join("")).join("")}
       </tbody></table></div>${pl.updates.length > shown.length ? `<p class="note">And ${pl.updates.length - shown.length} more players.</p>` : ""}` : ""}`;
@@ -1639,9 +1649,9 @@ async function fetchAll(table, select) {
   return out;
 }
 // Build QB seasons from the stored PFF rows. QBs not on the board are added (id "pff-<PFF id>") when they have a season
-// with enough dropbacks. Returns the ids of players it created.
+// with enough pass attempts. Returns the ids of players it created.
 function mergePff(rows) {
-  const minDb = state.config.QB.minDropbacks ?? 0, hidden = new Set(state.hiddenPff || []);
+  const minDb = minAtt(state.config.QB), hidden = new Set(state.hiddenPff || []);
   const byId = new Map(); for (const r of rows) { if (!PFF_TABLES[r.table_key]) continue; if (!byId.has(r.pff_id)) byId.set(r.pff_id, []); byId.get(r.pff_id).push(r); }
   const byPf = new Map(state.players.filter(p => p.pff?.id).map(p => [String(p.pff.id), p]));
   const nameIds = new Map(); for (const [id, rs] of byId) { const n = normName(rs[0].row.player); nameIds.set(n, (nameIds.get(n) || 0) + 1); }
@@ -1653,7 +1663,7 @@ function mergePff(rows) {
     let p = byPf.get(pid);
     if (!p) { const n = normName(rs[0].row.player), c = byName.get(n) || []; if (c.length === 1 && nameIds.get(n) === 1) { p = c[0]; p.pff = { ...(p.pff || {}), id: pid }; } }
     if (!p) {
-      if (!rs.some(r => (num(r.row.dropbacks) ?? 0) >= minDb) || !rs.some(r => r.row.position === "QB")) continue;
+      if (!rs.some(r => (num(r.row.attempts) ?? 0) >= minDb) || !rs.some(r => r.row.position === "QB")) continue;
       p = newPffPlayer(pid, rs[rs.length - 1].row); state.players.push(p); created.push(p.id);
     }
     for (const r of rs) applyPffRow(p, r.table_key, r.season, r.row, true);
