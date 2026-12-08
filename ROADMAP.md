@@ -23,8 +23,8 @@ Requests recorded 2026-12-08. Status is updated as items ship.
 - [x] Accent color choice in Settings: green, blue, purple, yellow, orange, red (light and dark mode for each)
 
 ## Board and filters
-- [ ] Toggle stats between percentile scores and raw numbers, for passing, production and rushing (rushing shows rush yards)
-- [ ] Filters work on raw numbers when the raw view is on (for example Y/A over 8.5)
+- [x] Toggle stats between percentile scores and raw numbers, for passing, production and rushing (rushing shows rush yards)
+- [x] Filters work on raw numbers (for example "Y/A (raw) greater than 8.5"); raw filters are always available
 - [x] "Clear all filters" button
 - [x] Filter wording: "greater than" and "less than" instead of "at least" and "at most"
 

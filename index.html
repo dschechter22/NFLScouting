@@ -451,6 +451,7 @@
 
 <div class="toolbar">
   <div class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></div>
+  <div class="seg" id="numSeg" title="Show each stat as a 0 to 100 score or as the actual number"><button data-n="score">Scores</button><button data-n="raw">Raw stats</button></div>
   <div class="ctrl" id="basisWrap"><span>Season</span>
     <select id="fBasis"><option value="two">Peak or sustained</option><option value="blend">Final + best season</option><option value="final">Final season</option></select></div>
   <button class="btn mobile-only" id="btnFilters">Filters</button>
@@ -932,8 +933,8 @@ let state = load();
 function save() { if (cloud) queueSync(); else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
 let ui = { pos:"QB", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", tier:"", cmp:[], cmpOn:false };
-try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; } catch (e) {}
-const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, tier: ui.tier, cmp: ui.cmp, cmpOn: ui.cmpOn }));
+try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; ui.raw = !!f.raw; } catch (e) {}
+const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ raw: !!ui.raw, minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, tier: ui.tier, cmp: ui.cmp, cmpOn: ui.cmpOn }));
 
 // ---------- grading engine ----------
 function meanSd(values) {
@@ -1278,6 +1279,8 @@ function renderNav() {
 function renderToolbar(results) {
   const all = ui.pos === "ALL";
   document.getElementById("viewSeg").style.display = all ? "none" : "";
+  document.getElementById("numSeg").style.display = all || ui.view === "film" ? "none" : "";
+  document.querySelectorAll("#numSeg button").forEach(b => b.classList.toggle("on", b.dataset.n === (ui.raw ? "raw" : "score")));
   document.getElementById("filmWrap").style.display = all ? "none" : "";
   document.getElementById("btnLab").style.display = all ? "none" : "";
   document.getElementById("basisWrap").style.display = ui.view === "film" && !all ? "none" : "";
@@ -1333,9 +1336,17 @@ function gradedSeasonOf(p, r) { return r?.season || gradedSeasons(p, state.confi
 function schoolOf(p, r) { return gradedSeasonOf(p, r)?.school || p.school || ""; }
 function confOf(p, r) { const se = gradedSeasonOf(p, r); return se?.cfbd?.conf || null; }
 function divOf(p, r) { const se = gradedSeasonOf(p, r); return se?.cfbd ? (se.cfbd.fbs ? "FBS" : "FCS") : null; }
+// the actual number behind a stat score: the stat's own value; rushing shows rush yards, size shows height and weight
+function rawText(m, r) {
+  const v = r?.v || {}, f1 = x => x === null || x === undefined ? "-" : Math.abs(x) >= 100 ? String(Math.round(x)) : x.toFixed(Math.abs(x) >= 1 ? 1 : 2);
+  if (m.id === "size") { const h = num(v.ht), w = num(v.wt); return h === null && w === null ? "-" : `${h === null ? "-" : Math.floor(h / 12) + "'" + Math.round(h % 12)} ${w === null ? "" : Math.round(w)}`; }
+  if (m.id === "rush") return v.rYds === null || v.rYds === undefined ? "-" : String(Math.round(v.rYds));
+  return f1(v[m.inputs[0]?.id]);
+}
 function filterKeys(cfg) {
   const ks = [["grade", "Grade"], ["att", "Pass attempts (graded season)"], ["age", "Age"], ["pick", "Draft pick"], ["class", "Draft class"], ["film", "Film grade"]];
-  if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, `${m.name} (score)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
+  if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, `${m.name} (score)`]);
+    for (const m of cfg.metrics) for (const i of m.inputs) ks.push(["r:" + i.id, `${i.name} (raw)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
   return ks;
 }
 function filterVal(key, p, r) {
@@ -1349,6 +1360,7 @@ function filterVal(key, p, r) {
   }
   if (key.startsWith("m:")) { const z = r?.mz?.[key.slice(2)]; return z === null || z === undefined ? null : Math.round(curve(z)); }
   if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]);
+  if (key.startsWith("r:")) return num(r?.v?.[key.slice(2)]);
   return null;
 }
 function renderPlaceFilters(results) {
@@ -1465,7 +1477,7 @@ function renderBoard(results) {
     if (!all) {
       for (const m of cfg.metrics) col(groupOf(m), c => th("m:" + m.id, m.short || m.name, (m.weight > 0 ? "" : "off ") + c, `${m.name}: ${m.dir > 0 ? "higher" : "lower"} is better, weight ${m.weight}`), (p, r, c) => {
         const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
-        return sc((m.weight > 0 ? "" : "off ") + c, s, s === null ? "-" : Math.round(s), r.force?.[m.id] !== undefined ? "Never broke out (scores 0)" : m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", "));
+        return sc((m.weight > 0 ? "" : "off ") + c, s, ui.raw ? (s === null && rawText(m, r) === "-" ? "-" : rawText(m, r)) : s === null ? "-" : Math.round(s), r.force?.[m.id] !== undefined ? "Never broke out (scores 0)" : m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", "));
       });
       col("Film", c => th("film", "Film", (cfg.film.include ? "" : "off ") + c, cfg.film.include ? "Raw film grade; colored by its place on the curve" : "Excluded from overall grade"),
         (p, r, c) => sc((cfg.film.include ? "" : "off ") + c, r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), `Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}`));
@@ -2741,6 +2753,7 @@ document.getElementById("fileImport").onchange = async e => {
   } catch (err) { alert("Could not read that file as a scouting backup."); }
   e.target.value = "";
 };
+document.querySelectorAll("#numSeg button").forEach(b => b.onclick = () => { ui.raw = b.dataset.n === "raw"; saveFilters(); renderAll(); });
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
 document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
