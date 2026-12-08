@@ -528,7 +528,8 @@ function qbConfig() {
     compMult: 15,
     // share of the competition blend that comes from the team talent edge (the rest is opponent pass defense)
     compTalentShare: 0.33,
-    gradeShift: 1,
+    gradeShift: 0,
+    gradeSd: 13.5,
     // age multiplier: younger than average in the graded season scales the grade up, older scales it down
     ageMult: 10,
     // extra age penalty: this % per year over ageOldAt, compounding
@@ -585,7 +586,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:39, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:40, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -629,6 +630,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v40: grade spread 13.5 points per SD (was 12.5) replaces the +1 grade shift.
+function v39to40(s) { const q = s.config?.QB; if (q) { if (q.gradeShift === 1) q.gradeShift = 0; if (q.gradeSd == null || q.gradeSd === GRADE_SD) q.gradeSd = 13.5; } s.version = 40; return s; }
 // v39: every grade shifted up 1 point (grade shift setting, default +1).
 function v38to39(s) { const q = s.config?.QB; if (q) q.gradeShift ??= 1; s.version = 39; return s; }
 // v38: size weight 60 (was 30), team strength 33% of the competition score (was 0).
@@ -857,6 +860,7 @@ function migrate(s) {
   if (s.version === 36) s = v36to37(s);
   if (s.version === 37) s = v37to38(s);
   if (s.version === 38) s = v38to39(s);
+  if (s.version === 39) s = v39to40(s);
   return s;
 }
 function load() {
