@@ -413,7 +413,7 @@
 <div class="toolbar">
   <div class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></div>
   <div class="ctrl" id="basisWrap"><span>Season</span>
-    <select id="fBasis"><option value="blend">Final + best season</option><option value="final">Final season</option><option value="max">Best of each stat</option></select></div>
+    <select id="fBasis"><option value="blend">Final + best season</option><option value="final">Final season</option></select></div>
   <button class="btn mobile-only" id="btnFilters">Filters</button>
   <label class="check mf" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
   <div class="ctrl mf"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
@@ -1405,7 +1405,7 @@ function openPlayer(id, tab = "overview") {
       fact("Breakout age", b.neverBrokeOut ? "Never" : b.age === null ? "-" : Number(b.age).toFixed(1));
     const comps = cfg.metrics.map(m => ({ label: m.short || m.name, title: m.name, z: r.mz[m.id], off: m.weight <= 0 }))
       .concat([{ label: "Film", title: "Film grade", z: r.fz, off: !cfg.film.include }]);
-    $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "max" ? "Best season" : "Final season"}</span></div>
+    $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "blend" ? "Final season (grade: final + best)" : "Final season"}</span></div>
       <div class="vbars">${comps.map(c => { const s = c.z === null || c.z === undefined ? null : curve(c.z);
         return `<div class="vbar" title="${esc(c.title)}: ${s === null ? "no data" : Math.round(s)}"><div class="col ${s === null ? "na" : ""} ${c.off ? "off" : ""}" style="height:${s === null ? 3 : Math.max(3, s)}%${s === null ? "" : `;background:var(--f${bucket(s)})`}">${s === null ? "" : `<span class="val">${Math.round(s)}</span>`}</div></div>`; }).join("")}</div>
       <div class="vlabels">${comps.map(c => `<div title="${esc(c.title)}">${esc(c.label)}</div>`).join("")}</div>
@@ -1419,9 +1419,9 @@ function openPlayer(id, tab = "overview") {
 
   function drawOverview() {
     const cfg = state.config[draft.pos], ss = seasonsOf(draft);
-    if (view !== "final" && view !== "max" && !ss.find(s => s.id === view)) view = "final";
+    if (view !== "final" && view !== "blend" && !ss.find(s => s.id === view)) view = "blend";
     let r, popN, popLabel;
-    if (view === "final" || view === "max") {
+    if (view === "final" || view === "blend") {
       const o = computePos(draft.pos, others(), view); r = o.res.get(draft.id); popN = o.popN;
       popLabel = `${popN} ${cfg.population === "all" ? "" : "drafted "}${draft.pos}s`;
     } else {
@@ -1429,7 +1429,7 @@ function openPlayer(id, tab = "overview") {
       popLabel = `${popN} starting seasons`;
     }
     const last = ss[ss.length - 1];
-    const opts = [`<option value="final">Final season${last ? ` (${esc(last.year)})` : ""}</option>`, `<option value="max">Best season (max of each stat)</option>`]
+    const opts = [`<option value="blend">Final + best season</option>`, `<option value="final">Final season${last ? ` (${esc(last.year)})` : ""}</option>`]
       .concat(ss.slice().reverse().map(s => `<option value="${s.id}">${esc(s.year)}${s.school ? ` - ${esc(s.school)}` : ""}${num(s.starts) !== null ? `, ${s.starts} starts` : ""}</option>`));
     const bar = (label, sub, s, off, title = "") => `
       <div class="bar-row ${off ? "off" : ""}" title="${esc(title)}">
@@ -1446,7 +1446,7 @@ function openPlayer(id, tab = "overview") {
     const groups = [...new Set(cfg.metrics.map(groupOf))];
     const t = tierInfo(r.grade);
     // rank donuts (class, all-time, film) on the final/best basis
-    const ob = computePos(draft.pos, others(), view === "max" ? "max" : "final"), posPlayers = others().filter(p => p.pos === draft.pos);
+    const ob = computePos(draft.pos, others(), view === "blend" ? "blend" : "final"), posPlayers = others().filter(p => p.pos === draft.pos);
     const cr = rankIn(ob, posPlayers.filter(p => String(p.year) === String(draft.year)), draft.id, x => x.grade);
     const ar = rankIn(ob, posPlayers, draft.id, x => x.grade);
     const fr = rankIn(ob, posPlayers, draft.id, x => x.film);
@@ -1490,7 +1490,7 @@ function openPlayer(id, tab = "overview") {
         <span class="pop ${popN < 20 ? "warn" : ""}">Compared against ${esc(popLabel)}${r.grade !== null && r.used < r.total ? `. Graded on ${r.used} of ${r.total} components.` : ""}</span></div>
       ${groups.map(g => `<div class="section-title" style="font-size:16px;margin-top:18px">${esc(g)}</div><div class="bars">${cfg.metrics.filter(m => groupOf(m) === g).map(mBar).join("")}</div>`).join("")}
       <div class="section-title" style="font-size:16px;margin-top:18px">Film</div><div class="bars">${bar("Film grade", r.film === null ? "Not scored" : `${r.film.toFixed(1)} raw`, r.fz === null ? null : curve(r.fz), !cfg.film.include)}</div>
-      <p class="note">Each score is 0 to 100 on the curve. The center line marks 50, an average player in the population. ${view !== "final" && view !== "max" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "max" ? `Best season takes each stat's best value from seasons with at least ${cfg.minStartsForMax ?? 1} start(s).` : ""}</p>`;
+      <p class="note">Each score is 0 to 100 on the curve. The center line marks 50, an average player in the population. ${view !== "final" && view !== "blend" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "blend" && r?.bestGrade != null ? `Grade = average of the final-season grade (${r.finalGrade.toFixed(1)}) and the best single-season grade (${r.bestGrade.toFixed(1)}, ${r.bestYear}). The bars show the final season.` : ""}</p>`;
     $("#ovView").value = view;
     $("#ovView").onchange = e => { view = e.target.value; drawOverview(); };
   }
@@ -1832,7 +1832,7 @@ function openLab() {
         <button class="close" id="lClose">${CLOSE_SVG}</button></div>
       <div class="viewsel" style="margin-top:14px">
         <div class="ctrl"><span>Measure against</span><select id="lTarget"><option value="outcome">NFL outcome score</option><option value="pick">Draft pick (NFL consensus)</option></select></div>
-        <div class="ctrl"><span>Season</span><select id="lBasis"><option value="blend">Final + best season</option><option value="final">Final season</option><option value="max">Best of each stat</option></select></div>
+        <div class="ctrl"><span>Season</span><select id="lBasis"><option value="blend">Final + best season</option><option value="final">Final season</option></select></div>
         <div class="ctrl"><span>Test on classes from</span><input id="lSplit" type="number" placeholder="year" style="width:80px;border:none;background:transparent;outline:none;font-weight:600"></div>
       </div>
     </div>
@@ -2073,8 +2073,8 @@ function download(name, text, type) {
   a.download = name; a.click(); URL.revokeObjectURL(a.href);
 }
 function exportCsv() {
-  const fin = computeAll("final"), best = computeAll("max");
-  const rows = [["Name","Position","School","Class","Pick","Grade (final season)","Tier (final)","Grade (best season)","Tier (best)","Film grade","Career starts","Profile","Seasons","Film categories","Outcome","Outcome score","Breakout age","DOB","Notes","Evaluated"]];
+  const fin = computeAll("final"), best = computeAll("blend");
+  const rows = [["Name","Position","School","Class","Pick","Grade (final season)","Tier (final)","Grade (final + best)","Tier (final + best)","Film grade","Career starts","Profile","Seasons","Film categories","Outcome","Outcome score","Breakout age","DOB","Notes","Evaluated"]];
   for (const p of state.players) {
     const cfg = state.config[p.pos], f = fin[p.pos].res.get(p.id), b = best[p.pos].res.get(p.id);
     const profile = inputsByScope(cfg, "career").map(i => `${i.name}=${fmt(num(p.career?.[i.id]))}`).join("; ");
