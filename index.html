@@ -426,7 +426,7 @@ function qbConfig() {
         {id:"rYac", name:"Yards after contact/attempt", short:"YACo/A"},
         {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]),
       // weight 0 by default: schedule strength is applied through the competition multiplier instead
-      {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. SP+ defense (starts)"}]), weight:0},
+      {...metric("comp", "Competition", "COMP", 1, "season", [{id:"comp", name:"Avg opp. defensive SRS (starts)"}]), weight:0},
       metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
       metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age"}]),
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
@@ -446,7 +446,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:9, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:10, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -490,6 +490,12 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v10: competition uses opponent defensive SRS (sports-reference; higher = tougher).
+function v9to10(s) {
+  const c = s.config?.QB?.metrics?.find(m => m.id === "comp");
+  if (c) { c.dir = 1; if (c.inputs?.[0]) c.inputs[0].name = "Avg opp. defensive SRS (starts)"; }
+  s.version = 10; return s;
+}
 // v9: competition uses opponent SP+ defense (lower = tougher), shrunk by games started; multiplier default 25%.
 function v8to9(s) {
   const q = s.config?.QB, c = q?.metrics?.find(m => m.id === "comp");
@@ -529,6 +535,7 @@ function migrate(s) {
   if (s.version === 6) s = v6to7(s);
   if (s.version === 7) s = v7to8(s);
   if (s.version === 8) s = v8to9(s);
+  if (s.version === 9) s = v9to10(s);
   return s;
 }
 function load() {
@@ -627,7 +634,7 @@ function scoreRows(cfg, popRows, rows) {
   // Competition multiplier, applied before the curve: each player's uncapped grade (50 + z x 16.7) is scaled by
   // the multiplier, then the scaled grades are curved again over the population.
   // FCS seasons get the minimum (1 - compMult %). FBS seasons are compared with FBS schedules only. The schedule value
-  // (average opponent SP+ defense, lower = tougher) is first shrunk toward the FBS average by sample size:
+  // (average opponent defensive SRS, higher = tougher) is first shrunk toward the FBS average by sample size:
   // (games x value + COMP_SHRINK x average) / (games + COMP_SHRINK), so a 6-start season cannot claim an extreme schedule.
   // 2 SD tougher than the FBS average = +compMult %, 2 SD easier = -compMult %, linear in between. No schedule data = x1.
   const cM = cfg.metrics.find(m => m.id === "comp"), cIn = cM?.inputs[0]?.id, cDir = cM?.dir ?? 1, cMax = (cfg.compMult ?? 0) / 100;
@@ -994,10 +1001,10 @@ function openPlayer(id, tab = "overview") {
         ${rows.map(se => `<tr><td>${esc(se.year)}</td><td style="font-weight:500">${esc(se.school)}</td>${cells(se.pff || {}, se.cfbd || {}, se).map(c => `<td>${c === "" ? "-" : c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
       return tbl("Passing", [["G","Games played (PFF)"],["GS","Games started: led the team in pass attempts (CFBD)"],["Cmp"],["Att"],["Cmp%"],["Yds","Passing yards"],["Y/G","Passing yards per game"],["Y/A"],["TD"],["TD%","TD per attempt"],["INT"],["INT%","INT per attempt"],["Sk","Sacks"],["Sk%","Sacks per dropback"],["Rate","Passer rating"]],
           (f, c, se) => [v(f.player_game_count), v(se.starts), v(f.completions), v(f.attempts), v(f.completion_percent, 1), v(f.yards), per(f.yards, f.player_game_count), v(f.ypa, 1), v(f.touchdowns), pct(f.touchdowns, f.attempts), v(f.interceptions), pct(f.interceptions, f.attempts), v(f.sacks), v(f.sack_percent, 1), v(f.qb_rating, 1)])
-        + tbl("Rushing and total", [["Att","Rushing attempts"],["Yds","Rushing yards"],["Y/G","Rushing yards per game"],["Y/A","Yards per carry"],["TD","Rushing TDs"],["Scr","Scrambles (PFF)"],["Tot Y/G","Passing plus rushing yards per game"],["Tot TD","Passing plus rushing TDs"],["Opp SRS","Average opponent SRS in games started"],["Opp Def","Average opponent SP+ defense rating in games started (points per game allowed vs an average offense; lower = tougher)"]],
+        + tbl("Rushing and total", [["Att","Rushing attempts"],["Yds","Rushing yards"],["Y/G","Rushing yards per game"],["Y/A","Yards per carry"],["TD","Rushing TDs"],["Scr","Scrambles (PFF)"],["Tot Y/G","Passing plus rushing yards per game"],["Tot TD","Passing plus rushing TDs"],["Opp SRS","Average opponent SRS in games started"],["Opp DSRS","Average opponent defensive SRS in games started (sports-reference; higher = tougher). This drives the competition multiplier."],["Opp SP+ D","Average opponent SP+ defense rating in games started (points per game allowed vs an average offense; lower = tougher)"]],
           (f, c) => [v(c.rush_att), v(c.rush_yds), per(c.rush_yds, f.player_game_count), v(c.rush_ypc, 1), v(c.rush_td), v(f.scrambles),
             n(f.yards) !== null && n(f.player_game_count) ? ((n(f.yards) + (n(c.rush_yds) ?? 0)) / n(f.player_game_count)).toFixed(1) : "",
-            n(f.touchdowns) !== null ? String(n(f.touchdowns) + (n(c.rush_td) ?? 0)) : "", v(c.opp_srs, 1), v(c.opp_def, 1)])
+            n(f.touchdowns) !== null ? String(n(f.touchdowns) + (n(c.rush_td) ?? 0)) : "", v(c.opp_srs, 1), v(c.opp_dsrs, 2), v(c.opp_def, 1)])
         + tbl("PFF advanced", [["Pass grade","PFF passing grade"],["Off. grade","PFF offense grade"],["Run grade","PFF run grade"],["BTT%","Big-time throw rate"],["TWP%","Turnover-worthy play rate"],["Acc%","Accuracy %: completions plus drops over aimed passes"],["TTT","Average time to throw (seconds)"],["Drop%","Receiver drop rate"],["1st downs","Passing first downs"]],
           f => [v(f.grades_pass, 1), v(f.grades_offense, 1), v(f.grades_run, 1), v(f.btt_rate, 1), v(f.twp_rate, 1), v(f.accuracy_percent, 1), v(f.avg_time_to_throw, 2), v(f.drop_rate, 1), v(f.first_downs)])
         + `<p class="note">Not graded, shown for reference. College rushing totals count sacks as runs, so they understate scrambling.</p>`;
@@ -1426,7 +1433,7 @@ const DEFAULT_GLOSSARY = {
     adot: { desc:"Average depth of target: average air yards past the line of scrimmage per pass attempt. Set as higher is better (more aggressive); change in Settings if you disagree.", source:"Charted data: PFF.", coverage:PFF_COV },
     offt: { desc:"Share of pass attempts charted as off target. Lower is better. Providers define it slightly differently, so stick to one. Here it is 100 minus PFF accuracy %, where accuracy % is completions plus drops over aimed passes (throwaways and spikes excluded). That counts every incompletion that was not a drop, including passes broken up, so it runs higher (about 20 to 35%) than off-target rates from other charting services.", source:"PFF passing summary (accuracy_percent).", coverage:PFF_COV + " SIS college start year not found." },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate and yards after contact: PFF.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: " + PFF_COV },
-    comp: { desc:"How good the defenses were in the games the player started. Lower = tougher. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Average SP+ defense rating (CollegeFootballData) of the opponents in games started: points per game the defense would allow against an average offense, opponent-adjusted. A start is a game where the QB led the team in pass attempts. Opponents without an SP+ rating (FCS teams) count as the worst FBS defense that year. For the multiplier the value is blended with the FBS average by games started: (starts x value + 6 x average) / (starts + 6), so short seasons cannot claim an extreme schedule. FCS QBs get the minimum multiplier. Opponent SRS (whole-team strength) is still shown in the player view for reference.", coverage:"SP+ ratings on CollegeFootballData cover FBS teams; pulled for 2022 to 2026." },
+    comp: { desc:"How good the defenses were in the games the player started. Higher = tougher. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Average defensive SRS (DSRS, sports-reference.com School Ratings) of the opponents in games started. DSRS is the defensive half of SRS: points per game better than an average defense, adjusted for schedule. A start is a game where the QB led the team in pass attempts (CollegeFootballData box scores). Opponents with no DSRS (FCS teams) count as the worst FBS defense that year. For the multiplier the value is blended with the FBS average by games started: (starts x value + 6 x average) / (starts + 6), so short seasons cannot claim an extreme schedule. FCS QBs get the minimum multiplier. Opponent SRS and SP+ defense are shown in the player view for reference.", coverage:"Sports-reference School Ratings, loaded from a CSV export covering 2008 to 2026; FBS teams only." },
     exp:  { desc:"Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
     bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
     size: { desc:"Height and weight, each placed on the curve and averaged, so taller and heavier both score higher.", source:"School roster listings via CollegeFootballData (latest season). Combine or pro day measurements are more reliable; type them in on the Stats tab and they are kept.", coverage:"Combine data history not verified here." },
@@ -1584,10 +1591,10 @@ const PFF_TABLES = {
   cfbd_qb: {
     label: "CFBD", src: "CollegeFootballData",
     detect: () => false,
-    map: r => ({ rYds: num(r.rush_yds), rYpa: num(r.rush_ypc), rTd: num(r.rush_td), comp: num(r.opp_def) }),
+    map: r => ({ rYds: num(r.rush_yds), rYpa: num(r.rush_ypc), rTd: num(r.rush_td), comp: num(r.opp_dsrs) }),
     keep: [],
     apply(p, se, r, season) {
-      se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), opp_def: num(r.opp_def), def_n: num(r.def_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
+      se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), opp_def: num(r.opp_def), opp_dsrs: num(r.opp_dsrs), def_n: num(r.def_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
       if (num(se.starts) === null && num(r.starts) !== null) se.starts = num(r.starts);
       if (num(r.hs_class) !== null) p.hsClass = num(r.hs_class);
       // roster height and weight: the latest season wins, unless you typed your own
