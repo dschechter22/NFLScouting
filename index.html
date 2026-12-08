@@ -1674,16 +1674,22 @@ const allTags = () => [...DEFAULT_TAGS, ...mine.custom.filter(t => !DEFAULT_TAGS
 const tagsOf = id => mine.tags[id] || [];
 function toggleTag(id, t) { const s = new Set(tagsOf(id)); s.has(t) ? s.delete(t) : s.add(t); if (s.size) mine.tags[id] = [...s]; else delete mine.tags[id]; saveMine(); }
 // automatic tags (not set by hand): an undrafted prospect still in college is not draft eligible until 3 years after
-// high school, counted to the next draft. Needs the high school class or a date of birth (graduating at 18, or 19 if born
-// September to December); first college season is not used, since lower-division seasons before 2025 are missing
+// high school, counted to the next draft. From the high school class, else a date of birth (graduating at 18, or 19 if
+// born September to December), else the number of seasons PFF logged for him: fewer than 3 is not eligible. The count is
+// used only when PFF has his first team's previous season (so an earlier college season would show); PFF logs a season
+// only with a snap, so a redshirt year without one is not counted.
 const AUTO_NE = "Not draft eligible";
 const nextDraft = () => { const d = new Date(); return d.getFullYear() + (d.getMonth() >= 4 ? 1 : 0); };
 function autoTags(p) {
   if (!p || isDrafted(p)) return [];
   const ys = (p.seasons || []).map(s => num(s.year)).filter(y => y !== null); if (!ys.length) return [];
   const dob = p.dob ? new Date(p.dob + "T00:00:00") : null, byDob = dob && !isNaN(dob) ? dob.getFullYear() + (dob.getMonth() >= 8 ? 19 : 18) : null;
-  const D = nextDraft(), h = num(p.hsClass) ?? byDob;
-  return h !== null && Math.max(...ys) >= D - 1 && D - h < 3 ? [AUTO_NE] : [];
+  const D = nextDraft(), h = num(p.hsClass) ?? byDob, last = Math.max(...ys);
+  if (last < D - 1) return [];
+  if (h !== null) return D - h < 3 ? [AUTO_NE] : [];
+  const first = (p.seasons || []).filter(s => num(s.year) !== null).sort((a, b) => num(a.year) - num(b.year))[0];
+  if (!TEAM_SEASONS.has(`${String(first.school || "").trim().toUpperCase()}|${num(first.year) - 1}`)) return [];
+  return new Set(ys).size < 3 ? [AUTO_NE] : [];
 }
 const tagsAll = p => [...tagsOf(p.id), ...autoTags(p)];
 const tagBoost = id => tagsOf(id).reduce((a, t) => a + (num(mine.boost[t]) ?? 0), 0);
@@ -1696,7 +1702,7 @@ const curBoard = () => mine.boards.find(b => b.id === mine.cur) || mine.boards[0
 function newBoard(name) { const b = { id: uid(), name, items: [] }; mine.boards.push(b); mine.cur = b.id; saveMine(); return b; }
 function addToBoard(b, ids) { const on = new Set(b.items.filter(x => x.p).map(x => x.p)); let n = 0;
   for (const id of ids) if (!on.has(id)) { b.items.push({ p: id }); on.add(id); n++; } saveMine(); return n; }
-const tagChips = id => { const p = state.players.find(x => x.id === id); return autoTags(p).map(t => `<span class="utag auto" title="Set automatically: fewer than 3 years since high school (from the high school class or date of birth)">${esc(t)}</span>`).join("") + tagsOf(id).map(t => `<span class="utag${(num(mine.boost[t]) ?? 0) > 0 ? " up" : (num(mine.boost[t]) ?? 0) < 0 ? " dn" : ""}">${esc(t)}</span>`).join(""); };
+const tagChips = id => { const p = state.players.find(x => x.id === id); return autoTags(p).map(t => `<span class="utag auto" title="Set automatically: fewer than 3 years since high school (from the high school class, date of birth, or else fewer than 3 seasons logged by PFF, which misses a redshirt year with no snaps)">${esc(t)}</span>`).join("") + tagsOf(id).map(t => `<span class="utag${(num(mine.boost[t]) ?? 0) > 0 ? " up" : (num(mine.boost[t]) ?? 0) < 0 ? " dn" : ""}">${esc(t)}</span>`).join(""); };
 const starBtn = id => `<button class="star${isFav(id) ? " on" : ""}" data-star="${esc(id)}" title="${isFav(id) ? "Remove from favorites" : "Add to favorites"}">${STAR_SVG}</button>`;
 function wireStars(root) {
   root.querySelectorAll("[data-star]").forEach(b => b.onclick = e => { e.stopPropagation(); toggleFav(b.dataset.star);
@@ -2911,8 +2917,10 @@ async function fetchAll(table, select) {
 }
 // Build QB seasons from the stored PFF rows. QBs not on the board are added (id "pff-<PFF id>") when they have a season
 // with enough pass attempts. Returns the ids of players it created.
+const TEAM_SEASONS = new Set();   // "TEAM|season" with any PFF passing row: whether a team's earlier seasons are covered
 const TEAM_WPN = new Map();   // "season|TEAM" -> {z, raw, top3}: receiver talent around each team (PFF receiving, 2018 on)
 function mergePff(rows) {
+  for (const r of rows) if (r.table_key === "passing_summary" && r.row?.team_name) TEAM_SEASONS.add(`${String(r.row.team_name).trim().toUpperCase()}|${r.season}`);
   for (const r of rows) if (r.table_key === "team_weapons" && r.row?.team) TEAM_WPN.set(`${r.season}|${String(r.row.team).trim().toUpperCase()}`, r.row);
   const minDb = minAtt(state.config.QB), hidden = new Set(state.hiddenPff || []);
   const byId = new Map(); for (const r of rows) { if (!PFF_TABLES[r.table_key]) continue; if (!byId.has(r.pff_id)) byId.set(r.pff_id, []); byId.get(r.pff_id).push(r); }
