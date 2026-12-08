@@ -123,3 +123,34 @@ How to read this:
 | 223 | Athan Kaliakmanis | Low confidence: none proposed |
 | 234 | Behren Morton | Low confidence: none proposed |
 | 249 | Garrett Nussmeier | Plus arm (?) |
+
+# 2027 class: proposed, not yet confirmed
+
+Same rules as above, but less certain: my knowledge of these players ends before their 2026 season, so these come from pre-2026 scouting talk plus the site's numbers (best-season rush yards in brackets). Draft buzz may have moved since. Ordered by current model grade. Players tagged "Not draft eligible" are left out.
+
+| Grade | QB | School | Proposed tags |
+|---|---|---|---|
+| 81.7 | Darian Mensah | Miami FL | Poor athleticism (192), Weak arm (?) |
+| 80.2 | CJ Carr | Notre Dame | Poor athleticism (100) (?) |
+| 79.9 | Gio Lopez | Wake Forest | Plus athleticism (491) |
+| 77.4 | Julian Sayin | Ohio State | Weak arm, Poor athleticism (24) |
+| 76.8 | Austin Simmons | Missouri | Plus arm |
+| 74.2 | Sam Leavitt | LSU | Plus athleticism (443), Plus creation OOS |
+| 74.0 | Gunner Stockton | Georgia | Plus leadership, Weak arm (?) |
+| 73.2 | Dante Moore | Oregon | Plus arm (?) |
+| 73.1 | Byrum Brown | Auburn | Plus athleticism (1008), Weak arm (?) |
+| 69.6 | Trinidad Chambliss | Ole Miss | Plus athleticism (527), Plus creation OOS |
+| 68.7 | Michael Hawkins Jr. | West Virginia | Plus athleticism (1058) |
+| 68.5 | Devon Dampier | Utah | Elite athleticism (1152), Weak arm (?) |
+| 66.8 | DJ Lagway | Baylor | Elite arm |
+| 66.1 | Nico Iamaleava | UCLA | Plus arm |
+| 66.0 | Arch Manning | Texas | Plus arm, Plus athleticism (399) |
+| 65.6 | Drew Mestemaker | Oklahoma State | Low confidence: none proposed |
+| 64.7 | Noah Fifita | Arizona | Weak arm, Poor athleticism |
+| 64.4 | Josh Hoover | Indiana | Poor athleticism (52) |
+| 62.6 | John Mateer | Oklahoma | Plus athleticism (826), Plus creation OOS |
+| 62.4 | Rocco Becht | Penn State | Low confidence: none proposed |
+| 61.1 | LaNorris Sellers | South Carolina | Elite athleticism (777), Plus arm, Plus creation OOS (?) |
+| 60.7 | Jayden Maiava | USC | Plus arm |
+| 58.5 | Kevin Jennings | SMU | Weak arm |
+| 57.9 | Avery Johnson | Kansas State | Elite athleticism (605), Weak arm (?) |
