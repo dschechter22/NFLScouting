@@ -107,6 +107,12 @@
   .ctrl select, .ctrl input { border:none; background:transparent; height:30px; padding:0 6px; font-weight:600; outline:none; cursor:pointer; }
   .fbar { display:flex; flex-wrap:wrap; gap:8px; padding:0 24px 12px; }
   .fbar:empty { display:none; }
+  .cmpbar { align-items:center; }
+  .cmpbar .lbl { font-weight:700; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent, #139a55); }
+  .cmpbar input.add { height:34px; min-width:260px; padding:0 10px; border:1px solid var(--line2); border-radius:4px; background:var(--surface); color:var(--text); font:inherit; }
+  .chipx { display:inline-flex; align-items:center; gap:2px; height:34px; padding:0 0 0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:4px; font-weight:600; }
+  .chipx .x { border:none; background:none; color:var(--muted, #888); font-size:16px; cursor:pointer; padding:0 8px; }
+  #btnCmp.on { background:var(--accent, #139a55); color:#fff; border-color:transparent; }
   .fbar .ctrl input { width:64px; cursor:text; }
   .fbar .x { border:none; background:none; color:var(--muted, #888); font-size:16px; cursor:pointer; padding:0 8px; }
   .ctrl input[type=number] { cursor:text; }
@@ -411,6 +417,8 @@
   <button class="btn mobile-only" id="btnFilters">Filters</button>
   <label class="check mf" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
   <div class="ctrl mf"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
+  <div class="ctrl mf"><span>Conference</span><select id="fConf"></select></div>
+  <div class="ctrl mf"><span>School</span><select id="fSchool"></select></div>
   <div class="ctrl mf"><span>Min att</span><input id="fMinAtt" type="number" min="0" step="10" placeholder="Any" style="width:62px"></div>
   <div class="ctrl mf"><span>Min grade</span><input id="fMinGrade" type="number" min="0" max="100" step="1" placeholder="Any" style="width:52px"></div>
   <button class="btn mf" id="btnAddF">+ Filter</button>
@@ -418,11 +426,14 @@
   <div class="search">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="fSearch" placeholder="Search players or schools"></div>
+  <button class="btn mf" id="btnCmp">Compare</button>
   <button class="btn mf" id="btnLab">Weight Lab</button>
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
 <div class="fbar mf" id="fBar"></div>
+<div class="fbar cmpbar" id="cmpBar" style="display:none"></div>
+<datalist id="cmpNames"></datalist>
 <main>
   <div class="samplebar" id="sampleBar" style="display:none">
     <span><b>Sample data.</b> These are fictional QBs with made-up stats, loaded so you can see how the board works. They are not real players.</span>
@@ -736,9 +747,9 @@ function load() {
 let state = load();
 function save() { if (cloud) queueSync(); else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
-let ui = { pos:"QB", view:"stats", basis:"final", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[] };
-try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; } catch (e) {}
-const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf }));
+let ui = { pos:"QB", view:"stats", basis:"final", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", cmp:[], cmpOn:false };
+try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; } catch (e) {}
+const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, cmp: ui.cmp, cmpOn: ui.cmpOn }));
 
 // ---------- grading engine ----------
 function meanSd(values) {
@@ -952,7 +963,7 @@ function renderToolbar(results) {
     sel.value = ui[key];
   }
   document.getElementById("fStatus").value = ui.status;
-  renderFilterBar();
+  renderFilterBar(); renderPlaceFilters(results); renderCompareBar();
   const note = document.getElementById("popNote");
   if (all) { note.innerHTML = `<span class="pop">Grades are relative to each position's own curve</span>`; return; }
   const n = results[ui.pos].popN, who = state.config[ui.pos].population === "all" ? `${ui.pos}s` : `drafted ${ui.pos}s`;
@@ -973,9 +984,11 @@ function ageOf(p, r) {
 }
 function visiblePlayers() {
   const q = ui.search.trim().toLowerCase();
+  const pick = ui.cmpOn ? new Set(ui.cmp) : null;
   return state.players.filter(p => {
     if (ui.pos !== "ALL" && p.pos !== ui.pos) return false;
     if (!qualifies(p)) return false;
+    if (pick) return pick.has(p.id);
     const y = classOf(p);
     if (ui.yearFrom !== "" && (y === null || y < Number(ui.yearFrom))) return false;
     if (ui.yearTo !== "" && (y === null || y > Number(ui.yearTo))) return false;
@@ -986,6 +999,11 @@ function visiblePlayers() {
   });
 }
 // Value filters: anything shown in the table (scores are the 0-100 colored numbers), plus pass attempts and draft class.
+// School and conference of the season being graded (final or best season, per the Season control)
+function gradedSeasonOf(p, r) { return r?.season || gradedSeasons(p, state.config[p.pos]).slice(-1)[0] || null; }
+function schoolOf(p, r) { return gradedSeasonOf(p, r)?.school || p.school || ""; }
+function confOf(p, r) { const se = gradedSeasonOf(p, r); return se?.cfbd?.conf || null; }
+function divOf(p, r) { const se = gradedSeasonOf(p, r); return se?.cfbd ? (se.cfbd.fbs ? "FBS" : "FCS") : null; }
 function filterKeys(cfg) {
   const ks = [["grade", "Grade"], ["att", "Pass attempts (graded season)"], ["age", "Age"], ["pick", "Draft pick"], ["class", "Draft class"], ["film", "Film grade"]];
   if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, `${m.name} (score)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
@@ -1004,6 +1022,42 @@ function filterVal(key, p, r) {
   if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]);
   return null;
 }
+function renderPlaceFilters(results) {
+  const ps = state.players.filter(p => (ui.pos === "ALL" || p.pos === ui.pos) && qualifies(p)).map(p => ({ p, r: results?.[p.pos]?.res.get(p.id) }));
+  const schools = [...new Set(ps.map(x => schoolOf(x.p, x.r)).filter(Boolean))].sort();
+  const fbsC = new Set(), fcsC = new Set();
+  for (const x of ps) { const c = confOf(x.p, x.r); if (c) (divOf(x.p, x.r) === "FBS" ? fbsC : fcsC).add(c); }
+  const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+  const cs = document.getElementById("fConf");
+  cs.innerHTML = opt("", "All") + opt("FBS", "All FBS") + opt("FCS", "All FCS / other")
+    + `<optgroup label="FBS">${[...fbsC].sort().map(c => opt(c, c)).join("")}</optgroup><optgroup label="FCS / other">${[...fcsC].filter(c => !fbsC.has(c)).sort().map(c => opt(c, c)).join("")}</optgroup>`;
+  if (ui.conf && ![...cs.options].some(o => o.value === ui.conf)) ui.conf = "";
+  cs.value = ui.conf;
+  const ss = document.getElementById("fSchool");
+  ss.innerHTML = opt("", "All") + schools.map(x => opt(x, x)).join("");
+  if (ui.school && !schools.includes(ui.school)) ui.school = "";
+  ss.value = ui.school;
+}
+// Compare: pick players by name; the board then shows only them, side by side, ignoring the other filters.
+const cmpLabel = p => `${p.name} (${[p.school, classOf(p)].filter(Boolean).join(", ")})`;
+function renderCompareBar() {
+  const bar = document.getElementById("cmpBar"), btn = document.getElementById("btnCmp");
+  btn.classList.toggle("on", ui.cmpOn); btn.textContent = ui.cmpOn ? `Comparing ${ui.cmp.length}` : "Compare";
+  bar.style.display = ui.cmpOn || ui.cmpEdit ? "" : "none";
+  if (bar.style.display === "none") return;
+  const byId = new Map(state.players.map(p => [p.id, p]));
+  ui.cmp = ui.cmp.filter(id => byId.has(id));
+  document.getElementById("cmpNames").innerHTML = state.players.filter(p => qualifies(p) && !ui.cmp.includes(p.id)).map(p => `<option value="${esc(cmpLabel(p))}"></option>`).join("");
+  bar.innerHTML = `<span class="lbl">Compare</span>` + ui.cmp.map(id => `<span class="chipx">${esc(byId.get(id).name)}<button class="x" data-id="${esc(id)}" title="Remove">&times;</button></span>`).join("")
+    + `<input class="add" id="cmpAdd" list="cmpNames" placeholder="Type a name to add">`
+    + (ui.cmp.length ? `<button class="btn" id="cmpClear">Clear</button>` : "") + `<button class="btn" id="cmpDone">${ui.cmp.length ? "Back to full board" : "Cancel"}</button>`;
+  const redraw = () => { ui.cmpOn = ui.cmp.length > 0; saveFilters(); renderAll(); };
+  const add = document.getElementById("cmpAdd");
+  add.onchange = add.oninput = () => { const p = state.players.find(p => cmpLabel(p) === add.value); if (p && !ui.cmp.includes(p.id)) { ui.cmp.push(p.id); redraw(); document.getElementById("cmpAdd")?.focus(); } };
+  bar.querySelectorAll(".x").forEach(b => b.onclick = () => { ui.cmp = ui.cmp.filter(id => id !== b.dataset.id); redraw(); });
+  const clr = document.getElementById("cmpClear"); if (clr) clr.onclick = () => { ui.cmp = []; redraw(); };
+  document.getElementById("cmpDone").onclick = () => { ui.cmpOn = false; ui.cmpEdit = false; saveFilters(); renderAll(); };
+}
 function renderFilterBar() {
   const cfg = ui.pos === "ALL" ? null : state.config[ui.pos], ks = filterKeys(cfg), bar = document.getElementById("fBar");
   ui.vf = ui.vf.filter(f => ui.pos === "ALL" ? true : ks.some(k => k[0] === f.key) || !f.key.includes(":"));
@@ -1018,6 +1072,9 @@ function renderFilterBar() {
 function renderBoard(results) {
   const all = ui.pos === "ALL", film = !all && ui.view === "film", cfg = all ? null : state.config[ui.pos];
   const rows = visiblePlayers().map(p => ({p, r: results[p.pos].res.get(p.id)})).filter(({p, r}) => {
+    if (ui.cmpOn) return true;   // comparison shows exactly the chosen players
+    if (ui.school && schoolOf(p, r) !== ui.school) return false;
+    if (ui.conf) { const c = ui.conf === "FBS" || ui.conf === "FCS" ? divOf(p, r) : confOf(p, r); if (c !== ui.conf) return false; }
     if (num(ui.minAtt) !== null) { const a = filterVal("att", p, r); if (a !== null && a < num(ui.minAtt)) return false; }
     if (num(ui.minGrade) !== null && !((r.grade ?? -1) >= num(ui.minGrade))) return false;
     for (const f of ui.vf) { const t = num(f.val); if (t === null || (!all && !filterKeys(cfg).some(k => k[0] === f.key))) continue;
@@ -1951,7 +2008,7 @@ const PFF_TABLES = {
     map: r => ({ rYds: num(r.rush_yds), rYpa: num(r.rush_ypc), rTd: num(r.rush_td), comp: num(r.opp_pdef), tgap: r.fbs !== false && num(r.srs_own) !== null && num(r.opp_srs) !== null ? num(r.srs_own) - num(r.opp_srs) : null }),
     keep: [],
     apply(p, se, r, season) {
-      se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), opp_def: num(r.opp_def), opp_dsrs: num(r.opp_dsrs), opp_pdef: num(r.opp_pdef), tal_own: num(r.tal_own), tal_opp: num(r.tal_opp), srs_own: num(r.srs_own), def_n: num(r.def_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
+      se.cfbd = { fbs: r.fbs === undefined ? null : !!r.fbs, starts: num(r.starts), opp_srs: num(r.opp_srs), opp_n: num(r.opp_n), opp_def: num(r.opp_def), opp_dsrs: num(r.opp_dsrs), opp_pdef: num(r.opp_pdef), conf: r.conf || null, tal_own: num(r.tal_own), tal_opp: num(r.tal_opp), srs_own: num(r.srs_own), def_n: num(r.def_n), rush_att: num(r.rush_att), rush_yds: num(r.rush_yds), rush_td: num(r.rush_td), rush_ypc: num(r.rush_ypc), team: r.team };
       if (num(se.starts) === null && num(r.starts) !== null) se.starts = num(r.starts);
       if (num(r.hs_class) !== null) p.hsClass = num(r.hs_class);
       // roster height and weight: the latest season wins, unless you typed your own
@@ -2318,6 +2375,9 @@ document.getElementById("fileImport").onchange = async e => {
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
 document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
+document.getElementById("fConf").onchange = e => { ui.conf = e.target.value; saveFilters(); renderBoard(computeAll()); };
+document.getElementById("fSchool").onchange = e => { ui.school = e.target.value; saveFilters(); renderBoard(computeAll()); };
+document.getElementById("btnCmp").onclick = () => { if (ui.cmpOn) { ui.cmpEdit = true; } else { ui.cmpEdit = !ui.cmpEdit; if (ui.cmp.length) ui.cmpOn = true; } saveFilters(); renderAll(); if (ui.cmpEdit || ui.cmpOn) document.getElementById("cmpAdd")?.focus(); };
 document.getElementById("fMinAtt").oninput = e => { ui.minAtt = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fMinGrade").oninput = e => { ui.minGrade = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("btnAddF").onclick = () => { ui.vf.push({ key: "m:" + (state.config[ui.pos]?.metrics[0]?.id || "grade"), op: "ge", val: "" }); if (ui.pos === "ALL") ui.vf[ui.vf.length - 1].key = "grade"; renderFilterBar(); };
