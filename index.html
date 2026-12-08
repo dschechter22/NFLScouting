@@ -453,10 +453,11 @@ const PLACEHOLDER_FILM = {
   S:   ["Range","Coverage","Run Support","Ball Skills","Tackling","Instincts"]
 };
 const DEFAULT_TIERS = [
-  {label:"Elite", min:76.3}, {label:"Round 1", min:68.8}, {label:"Day 2", min:61.3},
-  {label:"Day 3", min:53.8}, {label:"UDFA/Camp", min:46.3}, {label:"Pass", min:0}
+  {label:"Generational", min:95}, {label:"Elite", min:90}, {label:"Round 1", min:85}, {label:"Round 1/2", min:75},
+  {label:"Day 2", min:60}, {label:"Day 3", min:55}, {label:"UDFA/Camp", min:50}, {label:"Not NFL Ready", min:0}
 ];
-const TIER_COLORS = ["#c99700","#139a55","#1d8a8a","#4f7a5c","#6b7a72","#c2272d"];
+const OLD_TIERS = [76.3, 68.8, 61.3, 53.8, 46.3, 0];
+const TIER_COLORS = ["#6d3fa8","#c99700","#139a55","#2f9e7a","#1d8a8a","#4f7a5c","#6b7a72","#c2272d"];
 const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts", breakout:"Auto: breakout age" };
 
 const uid = () => Math.random().toString(36).slice(2,10);
@@ -539,7 +540,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:19, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:20, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -582,6 +583,12 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v20: tiers move to fixed grade cutoffs (95 / 90 / 85 / 75 / 60 / 55 / 50). Tiers you edited are kept.
+function v19to20(s) {
+  const mins = (s.tiers || []).map(t => t.min).sort((a, b) => b - a);
+  if (!s.tiers || JSON.stringify(mins) === JSON.stringify(OLD_TIERS)) s.tiers = structuredClone(DEFAULT_TIERS);
+  s.version = 20; return s;
 }
 // v19: adds behind-LOS (screen / near-LOS) share of passing yards, lower is better (weight 50).
 function v18to19(s) {
@@ -693,6 +700,7 @@ function migrate(s) {
   if (s.version === 16) s = v16to17(s);
   if (s.version === 17) s = v17to18(s);
   if (s.version === 18) s = v18to19(s);
+  if (s.version === 19) s = v19to20(s);
   return s;
 }
 function load() {
