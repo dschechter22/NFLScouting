@@ -1011,18 +1011,21 @@ function computePos(pos, players, basis, cfgOverride) {
   return { res, popN: pop.length, cfg };
 }
 // Blend: half the final-season grade, half the best single-season grade. Every graded season is scored on its own
-// against all graded seasons by players in the population; the components shown stay the final season's.
+// against all graded seasons by players in the population (so the best season always grades at least as high as the
+// final one); the components and stats shown are the best season's.
 function computeBlend(pos, players, cfgOverride) {
   const fin = computePos(pos, players, "final", cfgOverride), cfg = fin.cfg, inPop = inPopFn(cfg);
   const list = players.filter(p => p.pos === pos), pop = list.filter(inPop);
   const popRows = pop.flatMap(p => gradedSeasons(p, cfg).map(s => rowFor(p, cfg, s.id)));
   const items = list.flatMap(p => gradedSeasons(p, cfg).map(s => ({ p, s })));
   const sc = scoreRows(cfg, popRows, items.map(x => rowFor(x.p, cfg, x.s.id)));
-  const best = new Map();
-  items.forEach((x, i) => { const g = sc[i].grade; if (g === null || g === undefined) return; const b = best.get(x.p.id); if (!b || g > b.grade) best.set(x.p.id, { grade: g, year: x.s.year }); });
+  const best = new Map(), last = new Map();
+  items.forEach((x, i) => { const g = sc[i].grade; if (g === null || g === undefined) return; const y = num(x.s.year) ?? -1;
+    const b = best.get(x.p.id); if (!b || g > b.grade) best.set(x.p.id, { grade: g, year: x.s.year, o: sc[i] });
+    const l = last.get(x.p.id); if (!l || y >= l.y) last.set(x.p.id, { grade: g, y, year: x.s.year }); });
   const res = new Map();
-  for (const p of list) { const r = fin.res.get(p.id), b = best.get(p.id);
-    res.set(p.id, r && r.grade !== null && r.grade !== undefined && b ? { ...r, finalGrade: r.grade, bestGrade: b.grade, bestYear: b.year, grade: (r.grade + b.grade) / 2 } : r); }
+  for (const p of list) { const r = fin.res.get(p.id), b = best.get(p.id), l = last.get(p.id);
+    res.set(p.id, r && b && l ? { ...r, ...b.o, inPop: r.inPop, filmInfo: r.filmInfo, finalGrade: l.grade, finalYear: l.year, bestGrade: b.grade, bestYear: b.year, grade: (l.grade + b.grade) / 2 } : r); }
   return { res, popN: fin.popN, cfg };
 }
 // One season graded against every starting season by players in the population
@@ -1416,7 +1419,7 @@ function openPlayer(id, tab = "overview") {
       fact("Breakout age", b.neverBrokeOut ? "Never" : b.age === null ? "-" : Number(b.age).toFixed(1));
     const comps = cfg.metrics.map(m => ({ label: m.short || m.name, title: m.name, z: r.mz[m.id], off: m.weight <= 0 }))
       .concat([{ label: "Film", title: "Film grade", z: r.fz, off: !cfg.film.include }]);
-    $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "blend" ? "Final season (grade: final + best)" : "Final season"}</span></div>
+    $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "blend" ? "Best season (grade: final + best)" : "Final season"}</span></div>
       <div class="vbars">${comps.map(c => { const s = c.z === null || c.z === undefined ? null : curve(c.z);
         return `<div class="vbar" title="${esc(c.title)}: ${s === null ? "no data" : Math.round(s)}"><div class="col ${s === null ? "na" : ""} ${c.off ? "off" : ""}" style="height:${s === null ? 3 : Math.max(3, s)}%${s === null ? "" : `;background:var(--f${bucket(s)})`}">${s === null ? "" : `<span class="val">${Math.round(s)}</span>`}</div></div>`; }).join("")}</div>
       <div class="vlabels">${comps.map(c => `<div title="${esc(c.title)}">${esc(c.label)}</div>`).join("")}</div>
@@ -1501,7 +1504,7 @@ function openPlayer(id, tab = "overview") {
         <span class="pop ${popN < 20 ? "warn" : ""}">Compared against ${esc(popLabel)}${r.grade !== null && r.used < r.total ? `. Graded on ${r.used} of ${r.total} components.` : ""}</span></div>
       ${groups.map(g => `<div class="section-title" style="font-size:16px;margin-top:18px">${esc(g)}</div><div class="bars">${cfg.metrics.filter(m => groupOf(m) === g).map(mBar).join("")}</div>`).join("")}
       <div class="section-title" style="font-size:16px;margin-top:18px">Film</div><div class="bars">${bar("Film grade", r.film === null ? "Not scored" : `${r.film.toFixed(1)} raw`, r.fz === null ? null : curve(r.fz), !cfg.film.include)}</div>
-      <p class="note">Each score is 0 to 100 on the curve. The center line marks 50, an average player in the population. ${view !== "final" && view !== "blend" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "blend" && r?.bestGrade != null ? `Grade = average of the final-season grade (${r.finalGrade.toFixed(1)}) and the best single-season grade (${r.bestGrade.toFixed(1)}, ${r.bestYear}). The bars show the final season.` : ""}</p>`;
+      <p class="note">Each score is 0 to 100 on the curve. The center line marks 50, an average player in the population. ${view !== "final" && view !== "blend" ? "A single season is compared against every starting season by players in the population, and experience counts starts through that season." : ""}${view === "blend" && r?.bestGrade != null ? `Grade = average of the final-season grade (${r.finalGrade.toFixed(1)}, ${r.finalYear}) and the best single-season grade (${r.bestGrade.toFixed(1)}, ${r.bestYear}). The bars and stats show the best season.` : ""}</p>`;
     $("#ovView").value = view;
     $("#ovView").onchange = e => { view = e.target.value; drawOverview(); };
   }
@@ -2013,7 +2016,7 @@ function renderGlossary() {
     <div class="method">
       <p><b>The curve.</b> Each stat is converted to a z-score against the population (drafted ${pos}s unless changed in Settings): how many standard deviations above or below the population average it is. The score is 50 + 16.7 x z, capped at 0 and 100. So 50 is average, 66.7 is one standard deviation above, and 83.3 is two above.</p>
       <p><b>Overall grade.</b> The weighted average of the stat z-scores (and film, when included), scaled by the competition and age multipliers, then placed on a wider curve: 50 + 12.5 x z, so 100 is four standard deviations above average and the best seasons stay separated. A stat with no data is skipped and the grade shows an asterisk.</p>
-      <p><b>Seasons.</b> Final season uses the player's last starting season. Best season takes each stat's best value across seasons with at least ${cfg.minStartsForMax ?? 1} start(s). A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
+      <p><b>Seasons.</b> Final season uses the player's last graded season. Final + best season (the default) grades every season on its own against all graded seasons in the population and averages the final-season grade with the best single-season grade; the stats and bars shown are the best season's. A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
       <p><b>Tiers.</b> ${ts}.</p>
       <p><b>Weight Lab.</b> Fit is a Spearman rank correlation between the grade and the NFL outcome score (or draft pick), from -1 to +1. +1 means the grade orders players exactly the same way. The test-year split checks whether weights tuned on older classes still hold up on newer ones.</p>
     </div>`;
