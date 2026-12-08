@@ -105,6 +105,11 @@
   .ctrl { display:inline-flex; align-items:center; gap:4px; height:34px; padding:0 2px 0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:4px; }
   .ctrl > span { color:var(--label); font-family:var(--font-cond); font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
   .ctrl select, .ctrl input { border:none; background:transparent; height:30px; padding:0 6px; font-weight:600; outline:none; cursor:pointer; }
+  .fbar { display:flex; flex-wrap:wrap; gap:8px; padding:0 24px 12px; }
+  .fbar:empty { display:none; }
+  .fbar .ctrl input { width:64px; cursor:text; }
+  .fbar .x { border:none; background:none; color:var(--muted, #888); font-size:16px; cursor:pointer; padding:0 8px; }
+  .ctrl input[type=number] { cursor:text; }
   .ctrl select option { background:var(--surface); color:var(--text); }
   .search { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 10px; background:var(--surface); border:1px solid var(--line2); border-radius:4px; color:var(--muted); }
   .search input { border:none; background:transparent; outline:none; width:190px; color:var(--text); }
@@ -344,6 +349,8 @@
   .mobile-only { display:none; }
   [data-layout="mobile"] .mobile-only { display:inline-flex; }
   [data-layout="mobile"] .toolbar:not(.showf) .mf { display:none; }
+  [data-layout="mobile"] .toolbar:not(.showf) + .fbar { display:none; }
+  [data-layout="mobile"] .fbar { padding:0 12px 10px; }
   .msort { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--head); color:var(--head-t); font-family:var(--font-cond); font-weight:700; font-size:13px; letter-spacing:.05em; text-transform:uppercase; }
   .msort select { flex:1; height:30px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; padding:0 6px; font-weight:600; text-transform:none; letter-spacing:0; }
   .msort button { height:30px; min-width:44px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; font-family:var(--font-cond); font-weight:700; cursor:pointer; }
@@ -404,6 +411,9 @@
   <button class="btn mobile-only" id="btnFilters">Filters</button>
   <label class="check mf" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
   <div class="ctrl mf"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
+  <div class="ctrl mf"><span>Min att</span><input id="fMinAtt" type="number" min="0" step="10" placeholder="Any" style="width:62px"></div>
+  <div class="ctrl mf"><span>Min grade</span><input id="fMinGrade" type="number" min="0" max="100" step="1" placeholder="Any" style="width:52px"></div>
+  <button class="btn mf" id="btnAddF">+ Filter</button>
   <div class="ctrl mf"><span>Status</span><select id="fStatus"><option value="all">All</option><option value="drafted">Drafted</option><option value="prospect">Prospects</option></select></div>
   <div class="search">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -412,6 +422,7 @@
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
+<div class="fbar mf" id="fBar"></div>
 <main>
   <div class="samplebar" id="sampleBar" style="display:none">
     <span><b>Sample data.</b> These are fictional QBs with made-up stats, loaded so you can see how the board works. They are not real players.</span>
@@ -719,7 +730,9 @@ function load() {
 let state = load();
 function save() { if (cloud) queueSync(); else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
-let ui = { pos:"QB", view:"stats", basis:"final", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1} };
+let ui = { pos:"QB", view:"stats", basis:"final", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[] };
+try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; } catch (e) {}
+const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf }));
 
 // ---------- grading engine ----------
 function meanSd(values) {
@@ -738,6 +751,8 @@ function gradedSeasons(p, cfg) { const m = minAtt(cfg); return seasonsOf(p).filt
 function qualifies(p) { const cfg = state.config[p.pos]; return !(p.seasons || []).some(s => s.pff) || gradedSeasons(p, cfg).length > 0; }
 function sumStarts(list) { const xs = list.map(s => num(s.starts)).filter(x => x !== null); return xs.length ? xs.reduce((a,b) => a+b, 0) : null; }
 function isDrafted(p) { return num(p.pick) !== null; }
+// Draft class: the real draft year when known, otherwise the year after his last college season (undrafted or not yet drafted).
+function classOf(p) { const y = num(p.year); if (y !== null) return y; const ys = (p.seasons || []).map(s => num(s.year)).filter(x => x !== null); return ys.length ? Math.max(...ys) + 1 : null; }
 const inPopFn = cfg => p => (cfg.population === "all" || isDrafted(p)) && qualifies(p);
 
 function filmOf(p, cfg) {
@@ -902,7 +917,7 @@ function ppHtml(pos) { return `<span class="pp">${esc(pos)}</span>`; }
 const SEP = `<span class="sep"></span>`;
 const CLOSE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 function subline(p) {
-  const bits = [esc(p.school), p.year ? esc(p.year) : "", isDrafted(p) ? `Pick ${esc(p.pick)}` : ""].filter(Boolean);
+  const bits = [esc(p.school), classOf(p) !== null ? esc(classOf(p)) : "", isDrafted(p) ? `Pick ${esc(p.pick)}` : ""].filter(Boolean);
   return ppHtml(p.pos) + " " + bits.join(SEP);
 }
 
@@ -923,7 +938,7 @@ function renderToolbar(results) {
   document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === ui.view));
   document.getElementById("fBasis").value = ui.basis;
   if (!all) document.getElementById("fFilm").checked = state.config[ui.pos].film.include;
-  const years = [...new Set(state.players.map(p => num(p.year)).filter(y => y !== null))].sort((a,b) => a - b);
+  const years = [...new Set(state.players.map(classOf).filter(y => y !== null))].sort((a,b) => a - b);
   for (const [id, key, any] of [["fFrom","yearFrom","Any"],["fTo","yearTo","Any"]]) {
     const sel = document.getElementById(id);
     sel.innerHTML = `<option value="">${any}</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
@@ -931,6 +946,7 @@ function renderToolbar(results) {
     sel.value = ui[key];
   }
   document.getElementById("fStatus").value = ui.status;
+  renderFilterBar();
   const note = document.getElementById("popNote");
   if (all) { note.innerHTML = `<span class="pop">Grades are relative to each position's own curve</span>`; return; }
   const n = results[ui.pos].popN, who = state.config[ui.pos].population === "all" ? `${ui.pos}s` : `drafted ${ui.pos}s`;
@@ -954,7 +970,7 @@ function visiblePlayers() {
   return state.players.filter(p => {
     if (ui.pos !== "ALL" && p.pos !== ui.pos) return false;
     if (!qualifies(p)) return false;
-    const y = num(p.year);
+    const y = classOf(p);
     if (ui.yearFrom !== "" && (y === null || y < Number(ui.yearFrom))) return false;
     if (ui.yearTo !== "" && (y === null || y > Number(ui.yearTo))) return false;
     if (ui.status === "drafted" && !isDrafted(p)) return false;
@@ -963,9 +979,45 @@ function visiblePlayers() {
     return true;
   });
 }
+// Value filters: anything shown in the table (scores are the 0-100 colored numbers), plus pass attempts and draft class.
+function filterKeys(cfg) {
+  const ks = [["grade", "Grade"], ["att", "Pass attempts (graded season)"], ["age", "Age"], ["pick", "Draft pick"], ["class", "Draft class"], ["film", "Film grade"]];
+  if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, `${m.name} (score)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
+  return ks;
+}
+function filterVal(key, p, r) {
+  switch (key) {
+    case "grade": return r?.grade ?? null;
+    case "film": return r?.film ?? null;
+    case "age": return ageOf(p, r)?.age ?? null;
+    case "pick": return num(p.pick);
+    case "class": return classOf(p);
+    case "att": { const se = r?.season || gradedSeasons(p, state.config[p.pos]).slice(-1)[0]; return num(se?.pff?.attempts); }
+  }
+  if (key.startsWith("m:")) { const z = r?.mz?.[key.slice(2)]; return z === null || z === undefined ? null : Math.round(curve(z)); }
+  if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]);
+  return null;
+}
+function renderFilterBar() {
+  const cfg = ui.pos === "ALL" ? null : state.config[ui.pos], ks = filterKeys(cfg), bar = document.getElementById("fBar");
+  ui.vf = ui.vf.filter(f => ui.pos === "ALL" ? true : ks.some(k => k[0] === f.key) || !f.key.includes(":"));
+  bar.innerHTML = ui.vf.map((f, i) => `<div class="ctrl"><select data-i="${i}" data-f="key">${ks.map(([k, l]) => `<option value="${esc(k)}" ${k === f.key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+    <select data-i="${i}" data-f="op"><option value="ge" ${f.op !== "le" ? "selected" : ""}>at least</option><option value="le" ${f.op === "le" ? "selected" : ""}>at most</option></select>
+    <input type="number" data-i="${i}" data-f="val" value="${esc(f.val ?? "")}" placeholder="value"><button class="x" data-i="${i}" title="Remove filter">&times;</button></div>`).join("");
+  const redraw = () => { saveFilters(); renderBoard(computeAll()); };
+  bar.querySelectorAll("select, input").forEach(el => el[el.tagName === "INPUT" ? "oninput" : "onchange"] = () => { ui.vf[el.dataset.i][el.dataset.f] = el.value; redraw(); });
+  bar.querySelectorAll(".x").forEach(b => b.onclick = () => { ui.vf.splice(b.dataset.i, 1); renderFilterBar(); redraw(); });
+  document.getElementById("fMinAtt").value = ui.minAtt; document.getElementById("fMinGrade").value = ui.minGrade;
+}
 function renderBoard(results) {
   const all = ui.pos === "ALL", film = !all && ui.view === "film", cfg = all ? null : state.config[ui.pos];
-  const rows = visiblePlayers().map(p => ({p, r: results[p.pos].res.get(p.id)}));
+  const rows = visiblePlayers().map(p => ({p, r: results[p.pos].res.get(p.id)})).filter(({p, r}) => {
+    if (num(ui.minAtt) !== null) { const a = filterVal("att", p, r); if (a !== null && a < num(ui.minAtt)) return false; }
+    if (num(ui.minGrade) !== null && !((r.grade ?? -1) >= num(ui.minGrade))) return false;
+    for (const f of ui.vf) { const t = num(f.val); if (t === null || (!all && !filterKeys(cfg).some(k => k[0] === f.key))) continue;
+      const v = filterVal(f.key, p, r); if (v === null || (f.op === "le" ? v > t : v < t)) return false; }
+    return true;
+  });
   const val = ({p, r}, key) => {
     switch (key) {
       case "grade": return r.grade ?? -1;
@@ -2260,6 +2312,9 @@ document.getElementById("fileImport").onchange = async e => {
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
 document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
+document.getElementById("fMinAtt").oninput = e => { ui.minAtt = e.target.value; saveFilters(); renderBoard(computeAll()); };
+document.getElementById("fMinGrade").oninput = e => { ui.minGrade = e.target.value; saveFilters(); renderBoard(computeAll()); };
+document.getElementById("btnAddF").onclick = () => { ui.vf.push({ key: "m:" + (state.config[ui.pos]?.metrics[0]?.id || "grade"), op: "ge", val: "" }); if (ui.pos === "ALL") ui.vf[ui.vf.length - 1].key = "grade"; renderFilterBar(); };
 document.getElementById("fFrom").onchange = e => { ui.yearFrom = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fTo").onchange = e => { ui.yearTo = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fStatus").onchange = e => { ui.status = e.target.value; renderBoard(computeAll()); };
