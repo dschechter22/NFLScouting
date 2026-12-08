@@ -513,7 +513,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function twoPathDefaults() {
   return { minDb:100, compW:0.5, eliteFrom:80, eliteW:0.3, multiW:0.4, multiCap:2, g5Disc:0.5, g5Credit:0.25,
-    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1,
+    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1,
     mods:["size","blos","bko"] };
 }
 function qbConfig() {
@@ -581,7 +581,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:34, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:35, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -625,6 +625,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v35: behind-LOS penalty capped at 1.0.
+function v34to35(s) { const t = s.config?.QB?.twoPath; if (t) t.blosCap ??= 1; s.version = 35; return s; }
 // v34: behind-LOS penalty raised to 0.8 per SD.
 function v33to34(s) { const t = s.config?.QB?.twoPath; if (t && t.blosW === 0.6) t.blosW = 0.8; s.version = 34; return s; }
 // v33: behind-LOS penalty raised to 0.6 per SD.
@@ -837,6 +839,7 @@ function migrate(s) {
   if (s.version === 31) s = v31to32(s);
   if (s.version === 32) s = v32to33(s);
   if (s.version === 33) s = v33to34(s);
+  if (s.version === 34) s = v34to35(s);
   return s;
 }
 function load() {
@@ -1072,7 +1075,7 @@ const TP_FIELDS = [
   ["fill","Value of a missing season",0.05], ["youthAt","Youth bonus: age in first season below",0.1],
   ["youthW","Youth bonus per year",0.05], ["finalW","Peak: final season share (rest = best)",0.05],
   ["oldAt","Peak: age penalty starts at",0.1], ["oldW","Peak: penalty per year older",0.05],
-  ["blosW","Behind-LOS penalty per SD below average",0.05], ["blosWaive","Repeat-grade credit that waives it",0.1]];
+  ["blosW","Behind-LOS penalty per SD below average",0.05], ["blosWaive","Repeat-grade credit that waives it",0.1], ["blosCap","Behind-LOS penalty cap",0.05]];
 function twoPathNote(r) {
   const t = r.two, f = x => (x >= 0 ? "+" : "") + x.toFixed(2);
   return ` Grade path: <b>${t.path === "peak" ? "Peak" : "Sustained"}</b> (peak ${t.peak.toFixed(2)}, sustained ${t.sust.toFixed(2)}; the higher counts).`
@@ -1117,7 +1120,7 @@ function computeTwoPath(pos, players, cfgOverride) {
     // behind-LOS penalty: only a below-average best season counts, and repeat high grades waive it (fully at blosWaive of
     // repeat-grade credit, about one more 90 season against a Power 4 schedule)
     const bz = best.o.mz?.blos, waive = tp.blosWaive > 0 ? clamp(multiS / tp.blosWaive, 0, 1) : 0;
-    const blosPen = (tp.blosW ?? 0) * (bz == null ? 0 : Math.max(0, -bz)) * (1 - waive);
+    const blosPen = Math.min(tp.blosCap ?? Infinity, (tp.blosW ?? 0) * (bz == null ? 0 : Math.max(0, -bz))) * (1 - waive);
     const prod = Math.max(peak, sust) - blosPen;
     let modT = 0; for (const m of modMs) { const z = best.o.mz?.[m.id]; if (z === null || z === undefined) continue;
       modT += m.weight * (m.zmap ? zmapPull(m.zmap, clamp(50 + z * CURVE_SD, 0, 100)) : z); }
