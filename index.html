@@ -516,7 +516,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function twoPathDefaults() {
   return { minDb:100, compW:0.5, eliteFrom:80, eliteW:0.3, multiW:0.4, multiCap:2, g5Disc:0.5, g5Credit:0.25,
-    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1, zBoostFrom:2, zBoostW:0,
+    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1, wpnW:0.15, wpnFrom:1, wpnCap:1, wpnWaiveLo:82, wpnWaiveHi:86, zBoostFrom:2, zBoostW:0,
     mods:["size","blos","bko"] };
 }
 function qbConfig() {
@@ -586,7 +586,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:40, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:41, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -630,6 +630,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v41: weapons (receiver talent) penalty in the peak-or-sustained grade.
+function v40to41(s) { const t = s.config?.QB?.twoPath; if (t) { t.wpnW ??= 0.15; t.wpnFrom ??= 1; t.wpnCap ??= 1; t.wpnWaiveLo ??= 82; t.wpnWaiveHi ??= 86; } s.version = 41; return s; }
 // v40: grade spread 13.5 points per SD (was 12.5) replaces the +1 grade shift.
 function v39to40(s) { const q = s.config?.QB; if (q) { if (q.gradeShift === 1) q.gradeShift = 0; if (q.gradeSd == null || q.gradeSd === GRADE_SD) q.gradeSd = 13.5; } s.version = 40; return s; }
 // v39: every grade shifted up 1 point (grade shift setting, default +1).
@@ -861,6 +863,7 @@ function migrate(s) {
   if (s.version === 37) s = v37to38(s);
   if (s.version === 38) s = v38to39(s);
   if (s.version === 39) s = v39to40(s);
+  if (s.version === 40) s = v40to41(s);
   return s;
 }
 function load() {
@@ -1098,13 +1101,14 @@ const TP_FIELDS = [
   ["youthW","Youth bonus per year",0.05], ["finalW","Peak: final season share (rest = best)",0.05],
   ["oldAt","Peak: age penalty starts at",0.1], ["oldW","Peak: penalty per year older",0.05],
   ["blosW","Behind-LOS penalty per SD below average",0.05], ["blosWaive","Repeat-grade credit that waives it",0.1], ["blosCap","Behind-LOS penalty cap",0.05],
+  ["wpnW","Weapons penalty per SD of receiver talent",0.05], ["wpnFrom","Weapons penalty starts at (SD above average)",0.1], ["wpnCap","Weapons penalty cap",0.05], ["wpnWaiveLo","Weapons penalty fades out from grade",0.5], ["wpnWaiveHi","Weapons penalty gone at grade",0.5],
   ["zBoostFrom","Outlier boost starts at (SD)",0.1], ["zBoostW","Outlier boost weight (0 = off)",0.05]];
 function twoPathNote(r) {
   const t = r.two, f = x => (x >= 0 ? "+" : "") + x.toFixed(2);
   return ` Grade path: <b>${t.path === "peak" ? "Peak" : "Sustained"}</b> (peak ${t.peak.toFixed(2)}, sustained ${t.sust.toFixed(2)}; the higher counts).`
     + ` Peak = best season ${t.best.year} (${t.best.v.toFixed(2)}) and final season ${t.fin.year} (${t.fin.v.toFixed(2)})${t.old ? `, ${f(-t.old)} for age in the best season` : ""}.`
     + ` Sustained = top-season average ${t.topAvg.toFixed(2)}, youth ${f(t.youth)} yrs, repeat-grade credit ${t.multiS.toFixed(2)}, low-grade seasons ${t.low.toFixed(2)}.`
-    + `${t.blosPen ? ` Behind-LOS penalty ${f(-t.blosPen)}.` : t.waive > 0 && (r.two?.best?.o?.mz?.blos ?? 0) < 0 ? ` Behind-LOS penalty waived ${Math.round(t.waive * 100)}% by repeat high grades.` : ""}` + ` Size, behind-LOS and breakout add ${f(t.modT)}. Scores are in SD units; the bars and stats show the best season.`;
+    + `${t.blosPen ? ` Behind-LOS penalty ${f(-t.blosPen)}.` : t.waive > 0 && (r.two?.best?.o?.mz?.blos ?? 0) < 0 ? ` Behind-LOS penalty waived ${Math.round(t.waive * 100)}% by repeat high grades.` : ""}` + `${t.wpnPen ? ` Receiver talent ${f(t.wpnZ)} SD: penalty ${f(-t.wpnPen)}${t.wpnWaive > 0 ? ` (${Math.round(t.wpnWaive * 100)}% waived for an elite grade)` : ""}.` : t.wpnRaw > 0 ? ` Receiver talent ${f(t.wpnZ)} SD: penalty waived for an elite grade.` : ""}` + ` Size, behind-LOS and breakout add ${f(t.modT)}. Scores are in SD units; the bars and stats show the best season.`;
 }
 function computeTwoPath(pos, players, cfgOverride) {
   const base = computeBlend(pos, players, cfgOverride), cfg = base.cfg, tp = cfg.twoPath;
@@ -1130,7 +1134,7 @@ function computeTwoPath(pos, players, cfgOverride) {
     const pg = num(x.s.pff?.grades_pass), f = pg === null ? 0 : Math.max(0, (pg - tp.eliteFrom) / 10) ** 2;
     const cz = cHalf ? (o.mult - 1) / cHalf : 0;
     const v = t / w + tp.compW * cz + tp.eliteW * f * cred - (tier === "G5" ? tp.g5Disc : 0);
-    (per.get(x.p.id) || per.set(x.p.id, []).get(x.p.id)).push({ v, o, year: num(x.s.year) ?? 0, pg, f, cred, tier, age: o.age });
+    (per.get(x.p.id) || per.set(x.p.id, []).get(x.p.id)).push({ v, o, year: num(x.s.year) ?? 0, pg, f, cred, tier, age: o.age, wz: TEAM_WPN.get(`${num(x.s.year)}|${String(x.s.school || "").trim().toUpperCase()}`)?.z ?? null });
   });
   const score = new Map();
   for (const p of list) { const ss = per.get(p.id); if (!ss?.length) continue;
@@ -1147,12 +1151,22 @@ function computeTwoPath(pos, players, cfgOverride) {
     // repeat-grade credit, about one more 90 season against a Power 4 schedule)
     const bz = best.o.mz?.blos, waive = tp.blosWaive > 0 ? clamp(multiS / tp.blosWaive, 0, 1) : 0;
     const blosPen = Math.min(tp.blosCap ?? Infinity, (tp.blosW ?? 0) * (bz == null ? 0 : Math.max(0, -bz))) * (1 - waive);
+    // receiver talent: weapons z of the seasons the grade rests on (peak: best and final season, sustained: top seasons)
+    const used = peak >= sust ? [[best, 1 - tp.finalW], [fin, tp.finalW]] : srt.slice(0, tp.topN).map(z => [z, 1]);
+    const wu = used.filter(([z]) => z.wz !== null), wsum = wu.reduce((a, [, w]) => a + w, 0);
+    const wpnZ = wsum ? wu.reduce((a, [z, w]) => a + w * z.wz, 0) / wsum : null;
+    const wpnRaw = wpnZ === null ? 0 : Math.min(tp.wpnCap ?? Infinity, (tp.wpnW ?? 0) * Math.max(0, wpnZ - (tp.wpnFrom ?? 1)));
     const prod = Math.max(peak, sust) - blosPen;
     let modT = 0; for (const m of modMs) { const z = best.o.mz?.[m.id]; if (z === null || z === undefined) continue;
       modT += m.weight * (m.zmap ? zmapPull(m.zmap, clamp(50 + z * CURVE_SD, 0, 100)) : z); }
-    score.set(p.id, { s: wAll ? (prod * wProd + modT) / wAll : prod, info: { path: peak >= sust ? "peak" : "sustained", peak, sust, best, fin, topAvg, youth, multiS, low, old, blosPen, waive, modT: wAll ? modT / wAll : 0 } });
+    score.set(p.id, { s: wAll ? (prod * wProd + modT) / wAll : prod, info: { path: peak >= sust ? "peak" : "sustained", peak, sust, best, fin, topAvg, youth, multiS, low, old, blosPen, waive, modT: wAll ? modT / wAll : 0, wpnZ, wpnRaw, wpnK: wAll ? wProd / wAll : 1 } });
   }
   const st = meanSd(pop.map(p => score.get(p.id)?.s).filter(x => x !== undefined));
+  // weapons penalty fades out between two grades (before the penalty), so elite QBs are not marked down for their receivers;
+  // the curve keeps the pre-penalty scale, so the penalty lowers only the QBs it hits
+  if (st && st.sd) for (const x of score.values()) { const i = x.info, g0 = curveG((x.s - st.mean) / st.sd, cfg.gradeSd ?? GRADE_SD, cfg.gradeShift);
+    const lo = tp.wpnWaiveLo ?? 82, hi = tp.wpnWaiveHi ?? 86; i.wpnWaive = hi > lo ? clamp((g0 - lo) / (hi - lo), 0, 1) : g0 >= hi ? 1 : 0;
+    i.wpnPen = i.wpnRaw * (1 - i.wpnWaive); x.s -= i.wpnPen * i.wpnK; }
   const res = new Map();
   for (const p of list) { const b = base.res.get(p.id), x = score.get(p.id);
     if (!x || !st || !st.sd) { res.set(p.id, b); continue; }
@@ -2167,7 +2181,7 @@ function renderGlossary() {
     <div class="method">
       <p><b>The curve.</b> Each stat is converted to a z-score against the population (drafted ${pos}s unless changed in Settings): how many standard deviations above or below the population average it is. The score is 50 + 16.7 x z, capped at 0 and 100. So 50 is average, 66.7 is one standard deviation above, and 83.3 is two above.</p>
       <p><b>Overall grade.</b> The weighted average of the stat z-scores (and film, when included), scaled by the competition and age multipliers, then placed on a wider curve: 50 + 12.5 x z, so 100 is four standard deviations above average and the best seasons stay separated. A stat with no data is skipped and the grade shows an asterisk.</p>
-      <p><b>Peak or sustained (default).</b> Two ways to grade high. Peak: the average of the best and final seasons, less a penalty for every year past ${cfg.twoPath?.oldAt ?? 23} in the best season. Sustained: a multiple of the top ${cfg.twoPath?.topN ?? 3} seasons' average, plus a youth bonus for a young first season and credit for repeat high PFF pass grades, minus a penalty for every season graded below ${cfg.twoPath?.lowFrom ?? 80}. The higher path counts, less a behind-LOS penalty when the best season leans on throws behind the line; repeat high PFF pass grades waive that penalty (fully at about two 90+ Power 4 seasons). Season scores use the production stats only; PFF pass grades above ${cfg.twoPath?.eliteFrom ?? 80} earn credit that grows faster near the top, Group of 5 seasons are discounted and earn a quarter of that credit, and FCS seasons earn none. Size, behind-LOS and breakout from the best season are added afterward. All settings are under Settings, Peak or sustained.</p>
+      <p><b>Peak or sustained (default).</b> Two ways to grade high. Peak: the average of the best and final seasons, less a penalty for every year past ${cfg.twoPath?.oldAt ?? 23} in the best season. Sustained: a multiple of the top ${cfg.twoPath?.topN ?? 3} seasons' average, plus a youth bonus for a young first season and credit for repeat high PFF pass grades, minus a penalty for every season graded below ${cfg.twoPath?.lowFrom ?? 80}. The higher path counts, less a behind-LOS penalty when the best season leans on throws behind the line; repeat high PFF pass grades waive that penalty (fully at about two 90+ Power 4 seasons). Season scores use the production stats only; PFF pass grades above ${cfg.twoPath?.eliteFrom ?? 80} earn credit that grows faster near the top, Group of 5 seasons are discounted and earn a quarter of that credit, and FCS seasons earn none. Size, behind-LOS and breakout from the best season are added afterward. Weapons: QBs throwing to top receivers lose 0.15 per SD of receiver talent above +1 SD (cap 1). Receiver talent is each team-season's three most-targeted receivers, weighted by targets, using each receiver's PFF offense grade averaged over all his seasons (so one QB's year moves it less), standardized within the season. The penalty fades out between grades 82 and 86 before it is applied, so elite QBs (Mendoza, Daniels, Stroud) are not marked down for their receivers. PFF receiving data starts in 2022, so earlier seasons get no weapons adjustment. All settings are under Settings, Peak or sustained.</p>
       <p><b>Seasons.</b> Final season uses the player's last graded season. Final + best season (the default) grades every season on its own against all graded seasons in the population and averages the final-season grade with the best single-season grade; the stats and bars shown are the best season's. A single season (from a player's View menu) is compared against every starting season by players in the population.</p>
       <p><b>Tiers.</b> ${ts}.</p>
       <p><b>Weight Lab.</b> Fit is a Spearman rank correlation between the grade and the NFL outcome score (or draft pick), from -1 to +1. +1 means the grade orders players exactly the same way. The test-year split checks whether weights tuned on older classes still hold up on newer ones.</p>
@@ -2510,7 +2524,8 @@ const appDoc = () => { const { players, ...rest } = state; return rest; };
 async function fetchAll(table, select) {
   const out = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from(table).select(select).range(from, from + 999);
+    let q = sb.from(table).select(select); if (table === "pff_rows") q = q.neq("table_key", "receiving_summary");
+    const { data, error } = await q.range(from, from + 999);
     if (error) throw error;
     out.push(...data); if (data.length < 1000) break;
   }
@@ -2518,7 +2533,9 @@ async function fetchAll(table, select) {
 }
 // Build QB seasons from the stored PFF rows. QBs not on the board are added (id "pff-<PFF id>") when they have a season
 // with enough pass attempts. Returns the ids of players it created.
+const TEAM_WPN = new Map();   // "season|TEAM" -> {z, raw, top3}: receiver talent around each team (PFF receiving, 2022 on)
 function mergePff(rows) {
+  for (const r of rows) if (r.table_key === "team_weapons" && r.row?.team) TEAM_WPN.set(`${r.season}|${String(r.row.team).trim().toUpperCase()}`, r.row);
   const minDb = minAtt(state.config.QB), hidden = new Set(state.hiddenPff || []);
   const byId = new Map(); for (const r of rows) { if (!PFF_TABLES[r.table_key]) continue; if (!byId.has(r.pff_id)) byId.set(r.pff_id, []); byId.get(r.pff_id).push(r); }
   const byPf = new Map(state.players.filter(p => p.pff?.id).map(p => [String(p.pff.id), p]));
