@@ -1336,7 +1336,7 @@ function openSettings() {
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
         ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier, max +/- % (FCS gets the minimum; 0 = off)</label><input id="sCm" type="number" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
-        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Team talent share of competition, % (rest = opponent pass defense)</label><input id="sTs" type="number" min="0" max="100" step="5" value="${Math.round((cfg.compTalentShare ?? 0.33) * 100)}"></div>` : ""}
+        ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Team talent share of competition: <b id="sTsV">${Math.round((cfg.compTalentShare ?? 0.33) * 100)}%</b> (rest = opponent pass defense)</label><input id="sTs" type="range" min="0" max="100" step="1" value="${Math.round((cfg.compTalentShare ?? 0.33) * 100)}"></div>` : ""}
         ${pos === "QB" ? `<div class="f"><label>Age multiplier, max +/- % (0 = off)</label><input id="sAm" type="number" min="0" max="50" step="1" value="${cfg.ageMult ?? 0}"></div>` : ""}
         ${pos === "QB" ? `<div class="f"><label>Min pass attempts for a season to count</label><input id="sDb" type="number" min="0" value="${minAtt(cfg)}"></div>` : ""}
         ${(cfg.seasonFields || []).some(f => f.id === "qbr") ? `<div class="f"><label>Breakout = first season QBR above</label><input id="sBko" type="number" min="0" max="100" value="${cfg.breakoutQbr ?? 50}"></div>` : ""}
@@ -1357,7 +1357,7 @@ function openSettings() {
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
-    if ($("#sTs")) $("#sTs").oninput = e => cfg.compTalentShare = clamp(num(e.target.value) ?? 0, 0, 100) / 100;
+    if ($("#sTs")) $("#sTs").oninput = e => { cfg.compTalentShare = clamp(num(e.target.value) ?? 0, 0, 100) / 100; $("#sTsV").textContent = Math.round(cfg.compTalentShare * 100) + "%"; };
     if ($("#sAm")) $("#sAm").oninput = e => cfg.ageMult = clamp(num(e.target.value) ?? 0, 0, 50);
     if ($("#sCm")) $("#sCm").oninput = e => cfg.compMult = clamp(num(e.target.value) ?? 0, 0, 50);
     if ($("#sDb")) $("#sDb").oninput = e => cfg.minAttempts = Math.max(0, num(e.target.value) ?? 0);
@@ -1486,7 +1486,7 @@ function openLab() {
         <input type="range" min="0" max="100" step="5" value="${w}"><span class="wv">${w}</span></div>`;
     $("#lSliders").innerHTML = work.metrics.map(m => row("m:" + m.id, m.name, m.weight)).join("") +
       row("film", "Film grade", work.film.weight, `<label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px;cursor:pointer"><input type="checkbox" id="lFilmInc" style="accent-color:var(--accent)" ${work.film.include ? "checked" : ""}>Included in grade</label>`);
-    $("#lSliders").querySelectorAll(".wrow").forEach(r => {
+    $("#lSliders").querySelectorAll(".wrow:not([data-k=tshare])").forEach(r => {
       const rng = r.querySelector("input[type=range]"), out = r.querySelector(".wv"), k = r.dataset.k;
       rng.oninput = () => {
         const w = Number(rng.value); out.textContent = w;
@@ -1495,6 +1495,13 @@ function openLab() {
       };
     });
     $("#lFilmInc").onchange = e => { work.film.include = e.target.checked; results(); };
+    if (work.metrics.some(m => m.id === "comp")) {
+      const ts = Math.round((work.compTalentShare ?? 0.33) * 100);
+      $("#lSliders").insertAdjacentHTML("beforeend", `<div class="wrow" data-k="tshare"><div><b style="font-weight:600">Team talent share of competition</b><div class="muted" style="font-size:12px;margin-top:2px">Rest = opponent pass defense</div></div>
+        <input type="range" min="0" max="100" step="1" value="${ts}"><span class="wv">${ts}%</span></div>`);
+      const r = $("#lSliders").querySelector('[data-k="tshare"]'), rng = r.querySelector("input"), out = r.querySelector(".wv");
+      rng.oninput = () => { work.compTalentShare = Number(rng.value) / 100; out.textContent = rng.value + "%"; results(); };
+    }
   }
 
   function results() {
@@ -1547,6 +1554,7 @@ function openLab() {
   $("#lApply").onclick = () => {
     state.config[pos].metrics.forEach(m => { const w = work.metrics.find(x => x.id === m.id); if (w) m.weight = w.weight; });
     state.config[pos].film.weight = work.film.weight; state.config[pos].film.include = work.film.include;
+    if (work.compTalentShare !== undefined) state.config[pos].compTalentShare = work.compTalentShare;
     save(); closeDrawer(true); renderAll();
   };
   sliders(); results();
