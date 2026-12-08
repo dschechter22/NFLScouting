@@ -486,18 +486,19 @@ function qbConfig() {
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
-      metric("epa",  "EPA/play", "EPA", 1, "season"),
+      {...metric("epa",  "EPA/play", "EPA", 1, "season"), weight:30},
       metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"),
-      metric("ypa",  "Y/A", "Y/A", 1, "season"),
-      metric("aypa", "AY/A", "AY/A", 1, "season"),
-      metric("adot", "aDOT", "aDOT", 1, "season"),
-      metric("offt", "Off-target %", "OT%", -1, "season"),
-      metric("rush", "Rushing ability", "RUSH", 1, "season", [
+      // Y/A is off by default: it correlates 0.94 with AY/A, so weighting both counts yardage efficiency twice
+      {...metric("ypa",  "Y/A", "Y/A", 1, "season"), weight:0},
+      {...metric("aypa", "AY/A", "AY/A", 1, "season"), weight:70},
+      {...metric("adot", "aDOT", "aDOT", 1, "season"), weight:65},
+      {...metric("offt", "Off-target %", "OT%", -1, "season"), weight:70},
+      {...metric("rush", "Rushing ability", "RUSH", 1, "season", [
         {id:"rYds", name:"Rushing yards", short:"Rush Yds"},
         {id:"rYpa", name:"Rushing yards/attempt", short:"Rush Y/A"},
         {id:"rBtk", name:"Broken tackle rate %", short:"BTkl%"},
         {id:"rYac", name:"Yards after contact/attempt", short:"YACo/A"},
-        {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]),
+        {id:"rTd",  name:"Rushing TDs", short:"Rush TD"}]), weight:30},
       // weight 0 by default: schedule strength is applied through the competition multiplier instead
       {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (starts)"}]), weight:0},
       metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]),
@@ -519,7 +520,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:11, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:12, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -562,6 +563,13 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v12: new default weights (AY/A 70, OT% 70, aDOT 65, EPA 30, rushing 30, Y/A 0). Only weights still at the old
+// default of 50 change, so anything set by hand is kept.
+const V12_WEIGHTS = { aypa:70, offt:70, adot:65, epa:30, rush:30, ypa:0 };
+function v11to12(s) {
+  for (const m of s.config?.QB?.metrics || []) if (m.id in V12_WEIGHTS && m.weight === 50) m.weight = V12_WEIGHTS[m.id];
+  s.version = 12; return s;
 }
 // v11: competition uses opponents' opponent-adjusted passing yards per attempt allowed (sports-reference; lower = tougher).
 function v10to11(s) {
@@ -616,6 +624,7 @@ function migrate(s) {
   if (s.version === 8) s = v8to9(s);
   if (s.version === 9) s = v9to10(s);
   if (s.version === 10) s = v10to11(s);
+  if (s.version === 11) s = v11to12(s);
   return s;
 }
 function load() {
