@@ -472,7 +472,7 @@ const GRADE_SD = 50 / 4;
 const COMP_SHRINK = 6;
 // combine height and weight of NFL starting QBs (250+ attempts in a season, 2016-2024; 77 players with combine data)
 const NFL_QB_SIZE = { ht: { mean: 75.04, sd: 1.77 }, wt: { mean: 223.0, sd: 9.8 } };
-const curveG = z => clamp(50 + z * GRADE_SD, 0, 100);
+const curveG = (z, sd = GRADE_SD) => clamp(50 + z * sd, 0, 100);
 const fmt = v => v === null || v === undefined ? "-" : String(Math.round(v * 1000) / 1000);
 
 const QB_GROUPS = { epa:"Passing", p2s:"Passing", ypa:"Passing", aypa:"Passing", adot:"Passing", offt:"Passing",
@@ -843,7 +843,7 @@ function scoreRows(cfg, popRows, rows) {
   const ageMultOf = r => (aMax || cfg.ageOldPen) ? ageMultiplier(cfg, r.age, aC, aSpan) : 1;
   const adjOf = r => { const o = one(r); return o.wz === null || !comp ? null : (50 + (o.wz - comp.mean) / comp.sd * CURVE_SD) * multOf(r) * ageMultOf(r); };
   const adjSt = meanSd(popRows.map(adjOf));
-  return rows.map(r => { const o = one(r); o.mult = multOf(r); o.amult = ageMultOf(r); o.age = r.age; const a = adjOf(r); o.grade = a !== null && adjSt ? curveG((a - adjSt.mean) / adjSt.sd) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
+  return rows.map(r => { const o = one(r); o.mult = multOf(r); o.amult = ageMultOf(r); o.age = r.age; const a = adjOf(r); o.grade = a !== null && adjSt ? curveG((a - adjSt.mean) / adjSt.sd, cfg.gradeSd ?? GRADE_SD) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
 }
 // Age on Sept 1 of the season year (roughly season start)
 function ageInSeason(dob, year) {
@@ -1429,6 +1429,7 @@ function openSettings() {
       <div class="fgrid">
         <div class="f"><label>Population</label><select id="sPop"><option value="drafted">Drafted ${pos}s (pick entered)</option><option value="all">All ${pos}s in the model</option></select></div>
         <div class="f"><label>Min starts for best-season stats</label><input id="sMin" type="number" min="0" value="${cfg.minStartsForMax ?? 1}"></div>
+        <div class="f" style="grid-column:1/-1"><label>Grade spread: <b id="sGsV"></b> (wider = easier to reach the top tiers)</label><input id="sGs" type="range" min="8" max="20" step="0.5" value="${cfg.gradeSd ?? GRADE_SD}" style="max-width:420px"><p class="note" id="sGsPrev" style="margin:6px 0 0"></p></div>
         ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Competition multiplier: <b id="sCmV">+/-${cfg.compMult ?? 0}%</b> (FCS gets the minimum; 0 = off)</label><input id="sCm" type="range" min="0" max="50" step="1" value="${cfg.compMult ?? 0}"></div>` : ""}
         ${cfg.metrics.some(m => m.id === "comp") ? `<div class="f"><label>Team strength share of competition: <b id="sTsV">${Math.round((cfg.compTalentShare ?? 0.33) * 100)}%</b> (rest = opponent pass defense)</label><input id="sTs" type="range" min="0" max="100" step="1" value="${Math.round((cfg.compTalentShare ?? 0.33) * 100)}"></div>` : ""}
         ${pos === "QB" ? (() => { const a = ageAuto(cfg); return `<div class="f"><label>Age multiplier: <b id="sAmV">+/-${cfg.ageMult ?? 0}%</b> (younger scores higher; 0 = off)</label><input id="sAm" type="range" min="0" max="30" step="1" value="${cfg.ageMult ?? 0}"></div>
@@ -1458,6 +1459,21 @@ function openSettings() {
     $("#sPop").value = cfg.population;
     $("#sPop").onchange = e => cfg.population = e.target.value;
     $("#sMin").oninput = e => cfg.minStartsForMax = Math.max(0, num(e.target.value) ?? 0);
+    {
+      // Preview: SD-units of every qualifying ${pos} under the saved settings, re-graded at the slider's spread.
+      const cur = state.config[pos]?.gradeSd ?? GRADE_SD; let zs = [];
+      try { const o = computePos(pos, state.players, "final");
+        zs = state.players.filter(p => p.pos === pos && qualifies(p)).map(p => o.res.get(p.id)?.grade).filter(g => g !== null && g !== undefined).map(g => (g - 50) / cur); } catch (e) { console.error(e); }
+      const paint = () => {
+        const sd = cfg.gradeSd ?? GRADE_SD, ts = [...work.tiers].sort((a, b) => b.min - a.min);
+        $("#sGsV").textContent = `${sd} grade points per SD`;
+        const need = ts.filter(t => t.min > 50).slice(0, 2).map(t => `${t.label} (${t.min}) needs ${((t.min - 50) / sd).toFixed(1)} SD`).join("; ");
+        const gs = zs.map(z => curveG(z, sd)), cnt = ts.map((t, k) => `${esc(t.label)} <b>${gs.filter(g => g >= t.min && (k === 0 || g < ts[k - 1].min)).length}</b>`);
+        $("#sGsPrev").innerHTML = `${esc(need)}. Top grade <b>${gs.length ? Math.max(...gs).toFixed(1) : "-"}</b>.<br>${pos}s per tier: ${cnt.join(", ")}`;
+      };
+      paint();
+      $("#sGs").oninput = e => { cfg.gradeSd = clamp(num(e.target.value) ?? GRADE_SD, 8, 20); paint(); };
+    }
     if ($("#sTs")) $("#sTs").oninput = e => { cfg.compTalentShare = clamp(num(e.target.value) ?? 0, 0, 100) / 100; $("#sTsV").textContent = Math.round(cfg.compTalentShare * 100) + "%"; };
     if ($("#sCm")) $("#sCm").oninput = e => { cfg.compMult = clamp(num(e.target.value) ?? 0, 0, 50); $("#sCmV").textContent = "+/-" + cfg.compMult + "%"; };
     if ($("#sAm")) {
