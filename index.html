@@ -522,18 +522,19 @@ function qbConfig() {
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
       {...metric("epa",  "EPA/play", "EPA", 1, "season"), weight:30},
-      metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"),
+      {...metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"), weight:30},
       // Y/A is off by default: it correlates 0.94 with AY/A, so weighting both counts yardage efficiency twice
       {...metric("ypa",  "Y/A", "Y/A", 1, "season"), weight:0},
       {...metric("aypa", "AY/A", "AY/A", 1, "season"), weight:70},
       {...metric("adot", "aDOT", "aDOT", 1, "season"), weight:65},
       {...metric("offt", "Off-target %", "OT%", -1, "season"), weight:70},
       // PFF throw-quality rates: graded on the throw itself, so they hold up when the supporting cast inflates the results stats
+      {...metric("pgr", "PFF pass grade", "PASS GRD", 1, "season"), weight:80},
       metric("btt", "Big-time throw %", "BTT%", 1, "season"),
-      metric("twp", "Turnover-worthy play %", "TWP%", -1, "season"),
+      {...metric("twp", "Turnover-worthy play %", "TWP%", -1, "season"), weight:80},
       // under pressure: the part of the game the supporting cast helps least
-      {...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}},
-      {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}},
+      {...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}, weight:30},
+      {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}, weight:30},
       {...metric("blos", "Behind-LOS yards %", "BLOS%", -1, "season"), shrink:{n:"dep", k:100}, spread:1.5, weight:70, mid:10},
       {...metric("palift", "Play-action Y/A lift", "PA LIFT", -1, "season"), weight:0, shrink:{n:"pa", k:80}},
       {...metric("rush", "Rushing ability", "RUSH", 1, "season", [
@@ -567,7 +568,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:25, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:26, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -610,6 +611,15 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v26: adds the overall PFF pass grade (weight 80) and raises TWP% to 80; the pressure stats (sack rate, pressured grade,
+// pressured TWP%) drop to 30 each so pressure is not counted three times.
+function v25to26(s) {
+  const q = s.config?.QB; if (!q) { s.version = 26; return s; }
+  if (!q.metrics.some(m => m.id === "pgr")) { const i = q.metrics.findIndex(m => m.id === "btt"); q.metrics.splice(i < 0 ? q.metrics.length : i, 0, {...metric("pgr", "PFF pass grade", "PASS GRD", 1, "season"), weight:80}); }
+  const set = (id, from, to) => { const m = q.metrics.find(m => m.id === id); if (m && m.weight === from) m.weight = to; };
+  set("twp", 50, 80); set("p2s", 50, 30); set("pgrd", 50, 30); set("ptwp", 50, 30);
+  s.version = 26; return s;
 }
 // v25: size display less harsh (bad side back to 1.6x); its pull on the grade is reshaped by SIZE_ZMAP.
 function v24to25(s) {
@@ -765,6 +775,7 @@ function migrate(s) {
   if (s.version === 22) s = v22to23(s);
   if (s.version === 23) s = v23to24(s);
   if (s.version === 24) s = v24to25(s);
+  if (s.version === 25) s = v25to26(s);
   return s;
 }
 function load() {
@@ -1878,6 +1889,7 @@ const DEFAULT_GLOSSARY = {
     twp:  { desc:"Turnover-worthy play rate: share of dropbacks with a PFF-charted turnover-worthy play (a pass or ball-security mistake with a high chance of a turnover, whether or not it was caught). Lower is better. Counts dropped interceptions that the INT column misses.", source:"PFF passing summary (twp_rate).", coverage:PFF_COV },
     pgrd: { desc:"PFF's passing grade on dropbacks where the QB was pressured. PFF grades every throw on its own merit, so this shows how well he plays when the play breaks down, the part of the game the supporting cast helps least. Higher is better. Pressured dropbacks are a small sample (about 90 in a typical season), so the value is blended with the average: (pressured dropbacks x value + 60 x average) / (pressured dropbacks + 60).", source:"PFF passing pressure report (pressure_grades_pass).", coverage:PFF_COV },
     palift: { desc:"Yards per attempt on play-action passes minus yards per attempt on straight dropbacks. A big positive gap means the production leans on play action and drops off when he has to win from a straight dropback. Lower is better; a negative number means he is better without play action. Blended with the average by play-action attempts (80-attempt weight), since play-action samples are small. Off by default (weight 0): running a lot of play action well is a plus, not a flaw. Give it a weight in Settings to count it.", source:"PFF passing concept report (pa_ypa minus npa_ypa).", coverage:"2026 FBS only so far; other seasons and FCS show blank until those concept reports are loaded." },
+    pgr: { desc:"PFF's overall passing grade for the season: every throw graded on its own merits (accuracy, decision, difficulty, timing), regardless of the catch or the result.", source:"PFF passing summary (grades_pass).", coverage:PFF_COV },
     blos: { desc:"Share of passing yards gained on throws caught at or behind the line of scrimmage (screens, swings, flares). A high share means the yardage came from scheme and receivers rather than from throwing. Lower is better. Blended with the average by attempts (100-attempt weight). Scores on the good side (below-average share) are stretched 1.5x, so a low share earns more than an average share; the bad side is not stretched. The midpoint is 10%: a 10% share scores 50, so the average QB (about 12%) scores a little below 50.", source:"PFF passing depth report (behind_los_yards over total yards).", coverage:"2022-2026, FBS and FCS." },
     ptwp: { desc:"Turnover-worthy play rate on pressured dropbacks: whether he protects the ball or forces it under duress. Lower is better. Blended with the average by pressured dropbacks, the same way as the pressured grade.", source:"PFF passing pressure report (pressure_twp_rate).", coverage:PFF_COV },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate (missed tackles forced per carry) and yards after contact per attempt: PFF rushing summary.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: loaded for 2026 so far; seasons without them are graded on the other three inputs." },
@@ -2025,7 +2037,7 @@ const PFF_TABLES = {
       const n = k => num(r[k]), r2 = (x, d) => x === null ? null : Math.round(x * 10 ** d) / 10 ** d;
       const att = n("attempts"), yds = n("yards"), td = n("touchdowns"), int = n("interceptions"), acc = n("accuracy_percent");
       return {
-        epa: n("epa"), p2s: n("pressure_to_sack_rate"), ypa: n("ypa"), btt: n("btt_rate"), twp: n("twp_rate"),
+        epa: n("epa"), p2s: n("pressure_to_sack_rate"), ypa: n("ypa"), btt: n("btt_rate"), twp: n("twp_rate"), pgr: n("grades_pass"),
         aypa: att && yds !== null && td !== null && int !== null ? r2((yds + 20 * td - 45 * int) / att, 2) : null,
         adot: n("avg_depth_of_target"),
         // off-target %: 100 minus PFF accuracy % (accuracy = completions plus drops over aimed passes)
