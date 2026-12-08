@@ -16,7 +16,7 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Favorites: a star next to a player's name
 - [x] Saved weights: save model weights in named slots, and export or import them as a file
 - [x] Tags: default tags plus your own
-  - Defaults: Plus arm, Plus athleticism, Weak arm, Poor athleticism, Plus leadership
+  - Defaults: Plus arm, Plus athleticism, Weak arm, Poor athleticism, Plus leadership, Plus creation OOS, Poor creation OOS (OOS = out of structure)
   - Plus arm and Plus athleticism give a grade boost (size to be agreed) (now +1.5 each as a starting point, editable per tag on My Board)
 
 ## Look and feel
