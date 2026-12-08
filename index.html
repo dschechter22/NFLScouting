@@ -513,7 +513,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function twoPathDefaults() {
   return { minDb:100, compW:0.5, eliteFrom:80, eliteW:0.3, multiW:0.4, multiCap:2, g5Disc:0.5, g5Credit:0.25,
-    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.4, blosWaive:1,
+    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.6, blosWaive:1,
     mods:["size","blos","bko"] };
 }
 function qbConfig() {
@@ -581,7 +581,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:32, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:33, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -625,6 +625,8 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v33: behind-LOS penalty raised to 0.6 per SD.
+function v32to33(s) { const t = s.config?.QB?.twoPath; if (t && t.blosW === 0.4) t.blosW = 0.6; s.version = 33; return s; }
 // v32: behind-LOS penalty on the two-path grade (0.4 per SD below average), waived by repeat high PFF grades.
 function v31to32(s) { const t = s.config?.QB?.twoPath; if (t) { t.blosW ??= 0.4; t.blosWaive ??= 1; } s.version = 32; return s; }
 // v31: two-path grading (elite peak season or sustained great play) becomes the default basis.
@@ -831,6 +833,7 @@ function migrate(s) {
   if (s.version === 29) s = v29to30(s);
   if (s.version === 30) s = v30to31(s);
   if (s.version === 31) s = v31to32(s);
+  if (s.version === 32) s = v32to33(s);
   return s;
 }
 function load() {
