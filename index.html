@@ -413,7 +413,7 @@
 <div class="toolbar">
   <div class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></div>
   <div class="ctrl" id="basisWrap"><span>Season</span>
-    <select id="fBasis"><option value="final">Final season</option><option value="max">Best season</option></select></div>
+    <select id="fBasis"><option value="blend">Final + best season</option><option value="final">Final season</option><option value="max">Best of each stat</option></select></div>
   <button class="btn mobile-only" id="btnFilters">Filters</button>
   <label class="check mf" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
   <div class="ctrl mf"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
@@ -512,33 +512,33 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function qbConfig() {
   return {
-    population: "all", minStartsForMax: 1, breakoutQbr: 50, minAttempts: 150,
+    population: "all", minStartsForMax: 1, breakoutQbr: 50, breakoutGrade: 80, minAttempts: 150,
     // competition multiplier: the overall grade is scaled up or down by up to this many percent, by schedule strength
-    compMult: 25,
+    compMult: 15,
     // share of the competition blend that comes from the team talent edge (the rest is opponent pass defense)
-    compTalentShare: 0.33,
+    compTalentShare: 0,
     // age multiplier: younger than average in the graded season scales the grade up, older scales it down
-    ageMult: 10,
+    ageMult: 20,
     // extra age penalty: this % per year over ageOldAt, compounding
     ageOldAt: 24, ageOldPen: 10,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
       {...metric("epa",  "EPA/play", "EPA", 1, "season"), weight:30},
-      {...metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"), weight:30},
+      {...metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"), weight:15},
       // Y/A is off by default: it correlates 0.94 with AY/A, so weighting both counts yardage efficiency twice
       {...metric("ypa",  "Y/A", "Y/A", 1, "season"), weight:0},
       {...metric("aypa", "AY/A", "AY/A", 1, "season"), weight:70},
       {...metric("adot", "aDOT", "aDOT", 1, "season"), weight:65},
       {...metric("offt", "Off-target %", "OT%", -1, "season"), weight:70},
       // PFF throw-quality rates: graded on the throw itself, so they hold up when the supporting cast inflates the results stats
-      {...metric("pgr", "PFF pass grade", "PASS GRD", 1, "season"), weight:80},
-      metric("btt", "Big-time throw %", "BTT%", 1, "season"),
+      {...metric("pgr", "PFF pass grade", "PASS GRD", 1, "season"), weight:120},
+      {...metric("btt", "Big-time throw %", "BTT%", 1, "season"), weight:70},
       {...metric("twp", "Turnover-worthy play %", "TWP%", -1, "season"), weight:80},
       // under pressure: the part of the game the supporting cast helps least
-      {...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}, weight:30},
-      {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}, weight:30},
-      {...metric("blos", "Behind-LOS yards %", "BLOS%", -1, "season"), shrink:{n:"dep", k:100}, spread:1.5, weight:70, mid:10},
+      {...metric("pgrd", "PFF pass grade when pressured", "PRS GRD", 1, "season"), shrink:{n:"prs", k:60}, weight:15},
+      {...metric("ptwp", "Turnover-worthy play % when pressured", "PRS TWP", -1, "season"), shrink:{n:"prs", k:60}, weight:15},
+      {...metric("blos", "Behind-LOS yards %", "BLOS%", -1, "season"), shrink:{n:"dep", k:100}, weight:30},
       {...metric("palift", "Play-action Y/A lift", "PA LIFT", -1, "season"), weight:0, shrink:{n:"pa", k:80}},
       {...metric("rush", "Rushing ability", "RUSH", 1, "season", [
         {id:"rYds", name:"Rushing yards", short:"Rush Yds"},
@@ -550,12 +550,12 @@ function qbConfig() {
       {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (starts)"}, {id:"tgap", name:"Team strength edge over opponents, SRS (starts)"}]), weight:0},
       // shown for reference only (weight 0): experience is a draft consideration, not part of the prospect grade
       {...metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]), weight:0},
-      metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age"}]),
+      metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first PFF pass grade of 80+)"}]),
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
       // Size is scored against NFL starters, not college QBs: 50 = the combine size of an average NFL starting QB
       // (QBs with a 250+ attempt season since 2016, nflverse combine data: 75.0 in, SD 1.77; 223 lb, SD 9.8),
       // stretched 1.6x. Most college QBs land below 50.
-      {...metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}]), spread:1.6, baseline:NFL_QB_SIZE, zmap:SIZE_ZMAP}
+      {...metric("size", "Size", "SIZE", 1, "career", [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}]), spread:1.6, baseline:NFL_QB_SIZE, zmap:SIZE_ZMAP, weight:30}
     ],
     film: { include:true, weight:50, categories: [
       cat("accS","Accuracy: short",10), cat("accM","Accuracy: middle",10), cat("accD","Accuracy: deep",10),
@@ -571,7 +571,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:28, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:29, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -614,6 +614,18 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v29: retuned toward how top prospects grade: PFF grade 120, BTT 70, behind-LOS 30 at the average midpoint, pressure trio 15
+// each, size 30, competition 15% with no team-strength share, age multiplier 20%, breakout from the first 80+ PFF grade.
+function v28to29(s) {
+  const q = s.config?.QB; if (!q) { s.version = 29; return s; }
+  const set = (id, from, to) => { const m = q.metrics.find(m => m.id === id); if (m && m.weight === from) m.weight = to; };
+  set("pgr", 80, 120); set("btt", 50, 70); set("p2s", 30, 15); set("pgrd", 30, 15); set("ptwp", 30, 15); set("size", 50, 30);
+  const b = q.metrics.find(m => m.id === "blos"); if (b && b.weight === 70) { b.weight = 30; delete b.mid; delete b.spread; }
+  if (q.compMult === 25) q.compMult = 15; if (q.compTalentShare === 0.33) q.compTalentShare = 0; if (q.ageMult === 10) q.ageMult = 20;
+  q.breakoutGrade ??= 80;
+  const k = q.metrics.find(m => m.id === "bko"); if (k) k.inputs = [{id:"bko", name:"Breakout age (first PFF pass grade of 80+)"}];
+  s.version = 29; return s;
 }
 // v28: softer size penalty curve (SIZE_ZMAP); a curve you edited is kept.
 function v27to28(s) {
@@ -793,6 +805,7 @@ function migrate(s) {
   if (s.version === 25) s = v25to26(s);
   if (s.version === 26) s = v26to27(s);
   if (s.version === 27) s = v27to28(s);
+  if (s.version === 28) s = v28to29(s);
   return s;
 }
 function load() {
@@ -802,7 +815,7 @@ function load() {
 let state = load();
 function save() { if (cloud) queueSync(); else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
-let ui = { pos:"QB", view:"stats", basis:"final", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", cmp:[], cmpOn:false };
+let ui = { pos:"QB", view:"stats", basis:"blend", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", cmp:[], cmpOn:false };
 try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; } catch (e) {}
 const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, cmp: ui.cmp, cmpOn: ui.cmpOn }));
 
@@ -961,6 +974,15 @@ function ageInSeason(dob, year) {
 // Breakout age: age in the first season with QBR above the threshold. Falls back to a manually entered value.
 // A QB with QBR entered but no season above the threshold "never broke out" and scores 0 on this component.
 function breakoutOf(p, cfg) {
+  // PFF seasons: breakout = age in the first season with the minimum attempts and a PFF pass grade at or above breakoutGrade
+  const gthr = cfg.breakoutGrade;
+  if (gthr != null && (p.seasons || []).some(s => s.pff)) {
+    const ss = seasonsOf(p).filter(s => s.pff && num(s.pff.attempts) >= minAtt(cfg) && num(s.stats?.pgr) !== null);
+    const first = ss.find(s => num(s.stats.pgr) >= gthr), manualB = num(p.career?.bko);
+    if (first) { const a = ageAt(p, first.year); if (a) return { age: a.age, auto:true, year:first.year, grade:num(first.stats.pgr), est:a.est }; }
+    if (manualB !== null) return { age: manualB, auto:false };
+    return { age: null, auto:false, neverBrokeOut: ss.length > 0 && !first, needsDob: !!first };
+  }
   const thr = cfg.breakoutQbr ?? 50, manual = num(p.career?.bko);
   const ss = seasonsOf(p), first = ss.find(s => { const q = num(s.stats?.qbr); return q !== null && q > thr; });
   if (first && p.dob) { const age = ageInSeason(p.dob, first.year); if (age !== null) return { age, auto:true, year:first.year, qbr:num(first.stats.qbr) }; }
@@ -969,12 +991,28 @@ function breakoutOf(p, cfg) {
   return { age: null, auto:false, neverBrokeOut: hasQbr && !first, needsDob: !!first && !p.dob };
 }
 function computePos(pos, players, basis, cfgOverride) {
+  if (basis === "blend") return computeBlend(pos, players, cfgOverride);
   const cfg = cfgOverride || state.config[pos], inPop = inPopFn(cfg);
   const list = players.filter(p => p.pos === pos), pop = list.filter(inPop);
   const out = scoreRows(cfg, pop.map(p => rowFor(p, cfg, basis)), list.map(p => rowFor(p, cfg, basis)));
   const res = new Map();
   list.forEach((p, i) => res.set(p.id, {...out[i], inPop: inPop(p), filmInfo: filmOf(p, cfg)}));
   return { res, popN: pop.length, cfg };
+}
+// Blend: half the final-season grade, half the best single-season grade. Every graded season is scored on its own
+// against all graded seasons by players in the population; the components shown stay the final season's.
+function computeBlend(pos, players, cfgOverride) {
+  const fin = computePos(pos, players, "final", cfgOverride), cfg = fin.cfg, inPop = inPopFn(cfg);
+  const list = players.filter(p => p.pos === pos), pop = list.filter(inPop);
+  const popRows = pop.flatMap(p => gradedSeasons(p, cfg).map(s => rowFor(p, cfg, s.id)));
+  const items = list.flatMap(p => gradedSeasons(p, cfg).map(s => ({ p, s })));
+  const sc = scoreRows(cfg, popRows, items.map(x => rowFor(x.p, cfg, x.s.id)));
+  const best = new Map();
+  items.forEach((x, i) => { const g = sc[i].grade; if (g === null || g === undefined) return; const b = best.get(x.p.id); if (!b || g > b.grade) best.set(x.p.id, { grade: g, year: x.s.year }); });
+  const res = new Map();
+  for (const p of list) { const r = fin.res.get(p.id), b = best.get(p.id);
+    res.set(p.id, r && r.grade !== null && r.grade !== undefined && b ? { ...r, finalGrade: r.grade, bestGrade: b.grade, bestYear: b.year, grade: (r.grade + b.grade) / 2 } : r); }
+  return { res, popN: fin.popN, cfg };
 }
 // One season graded against every starting season by players in the population
 function computeSeason(player, players, seasonId) {
@@ -1794,7 +1832,7 @@ function openLab() {
         <button class="close" id="lClose">${CLOSE_SVG}</button></div>
       <div class="viewsel" style="margin-top:14px">
         <div class="ctrl"><span>Measure against</span><select id="lTarget"><option value="outcome">NFL outcome score</option><option value="pick">Draft pick (NFL consensus)</option></select></div>
-        <div class="ctrl"><span>Season</span><select id="lBasis"><option value="final">Final season</option><option value="max">Best season (max)</option></select></div>
+        <div class="ctrl"><span>Season</span><select id="lBasis"><option value="blend">Final + best season</option><option value="final">Final season</option><option value="max">Best of each stat</option></select></div>
         <div class="ctrl"><span>Test on classes from</span><input id="lSplit" type="number" placeholder="year" style="width:80px;border:none;background:transparent;outline:none;font-weight:600"></div>
       </div>
     </div>
@@ -1912,12 +1950,12 @@ const DEFAULT_GLOSSARY = {
     pgrd: { desc:"PFF's passing grade on dropbacks where the QB was pressured. PFF grades every throw on its own merit, so this shows how well he plays when the play breaks down, the part of the game the supporting cast helps least. Higher is better. Pressured dropbacks are a small sample (about 90 in a typical season), so the value is blended with the average: (pressured dropbacks x value + 60 x average) / (pressured dropbacks + 60).", source:"PFF passing pressure report (pressure_grades_pass).", coverage:PFF_COV },
     palift: { desc:"Yards per attempt on play-action passes minus yards per attempt on straight dropbacks. A big positive gap means the production leans on play action and drops off when he has to win from a straight dropback. Lower is better; a negative number means he is better without play action. Blended with the average by play-action attempts (80-attempt weight), since play-action samples are small. Off by default (weight 0): running a lot of play action well is a plus, not a flaw. Give it a weight in Settings to count it.", source:"PFF passing concept report (pa_ypa minus npa_ypa).", coverage:"2026 FBS only so far; other seasons and FCS show blank until those concept reports are loaded." },
     pgr: { desc:"PFF's overall passing grade for the season: every throw graded on its own merits (accuracy, decision, difficulty, timing), regardless of the catch or the result.", source:"PFF passing summary (grades_pass).", coverage:PFF_COV },
-    blos: { desc:"Share of passing yards gained on throws caught at or behind the line of scrimmage (screens, swings, flares). A high share means the yardage came from scheme and receivers rather than from throwing. Lower is better. Blended with the average by attempts (100-attempt weight). Scores on the good side (below-average share) are stretched 1.5x, so a low share earns more than an average share; the bad side is not stretched. The midpoint is 10%: a 10% share scores 50, so the average QB (about 12%) scores a little below 50.", source:"PFF passing depth report (behind_los_yards over total yards).", coverage:"2022-2026, FBS and FCS." },
+    blos: { desc:"Share of passing yards gained on throws caught at or behind the line of scrimmage (screens, swings, flares). A high share means the yardage came from scheme and receivers rather than from throwing. Lower is better. Blended with the average by attempts (100-attempt weight). Weight 30: a high share often says more about the offense (Clemson, Lincoln Riley) than the QB.", source:"PFF passing depth report (behind_los_yards over total yards).", coverage:"2022-2026, FBS and FCS." },
     ptwp: { desc:"Turnover-worthy play rate on pressured dropbacks: whether he protects the ball or forces it under duress. Lower is better. Blended with the average by pressured dropbacks, the same way as the pressured grade.", source:"PFF passing pressure report (pressure_twp_rate).", coverage:PFF_COV },
     rush: { desc:"Average, on the curve, of five inputs: rushing yards, yards per attempt, broken tackle rate, yards after contact per attempt, and rushing TDs. College box scores count sacks as rushing attempts, so raw totals understate scrambling unless sacks are removed using play-by-play.", source:"Yards, attempts, TDs: box scores (Sports Reference, CollegeFootballData.com). Broken tackle rate (missed tackles forced per carry) and yards after contact per attempt: PFF rushing summary.", coverage:"Yards, attempts, TDs: decades. Broken tackles and yards after contact: loaded for 2026 so far; seasons without them are graded on the other three inputs." },
     comp: { desc:"How hard it was to produce: the pass defenses faced, and how much better the player's team was than those opponents. Lower = tougher on both. Used mainly through the competition multiplier; its own weight defaults to 0.", source:"Two inputs. (1) Opponents' passing yards per attempt allowed, adjusted for strength of opposition (sports-reference.com School Ratings, Passing Def), in games started. (2) Team strength edge: the team's own SRS minus the average SRS of the opponents in games started (CollegeFootballData); a team far better than its opponents plays ahead with easier looks. Team SRS includes the QB's own play, so this partly counts his production against him; that is why it gets a minority share (default 33%, slider in Settings and the Weight Lab). A start is a game where the QB led the team in pass attempts. Opponents without a rating (FCS teams) count as the worst FBS pass defense that year. For the multiplier each input is blended with the FBS average by games started, (starts x value + 6 x average) / (starts + 6), capped at 2 SD, blended by the share, and re-standardized. FCS QBs get the minimum multiplier.", coverage:"Sports-reference School Ratings 2008 to 2026 (FBS); CFBD SRS 2022 to 2026." },
     exp:  { desc:"Shown for reference, weight 0 by default: experience is a draft consideration, not part of the prospect grade. Career starts: the sum of the Starts column across his seasons. When viewing a single season, counts starts through that season.", source:"Counted from CollegeFootballData game stats: a start is a game where the QB led the team in pass attempts. A QB pulled early, or who split time, can be miscounted. Edit the Starts column to correct.", coverage:"Loaded for 2022 to 2026." },
-    bko:  { desc:"Age on September 1 of the first season with QBR above the breakout threshold (default 50). Younger is better. A QB with QBR entered but no season above the threshold never broke out and scores 0.", source:"Calculated from ESPN college QBR and date of birth.", coverage:"Limited by QBR: ESPN's all-time college QBR leaderboard reaches back to 2004." },
+    bko:  { desc:"Age on September 1 of the first season with the minimum pass attempts and a PFF pass grade of 80 or higher. Younger is better: early production is one of the strongest prospect signals. A QB whose PFF seasons never reach 80 never broke out and scores 0. Seasons before the first one loaded (2019 for now) are not seen, so an earlier breakout reads later than it was.", source:"Calculated from the PFF passing summary and date of birth (or the high school class estimate).", coverage:PFF_COV },
     size: { desc:"Height and weight against an average NFL starting QB, averaged, so taller and heavier both score higher. 50 = 6'2.5\" and 218 lb, a little under the average NFL starter (6'3\", 223 lb at the combine), so most college QBs still score below 50. Stretched 1.6x, so for example Bryce Young (6'0\" 194) scores 0, Jayden Daniels (6'4\" 210) 50, Fernando Mendoza (6'5\" 225) 78. The stretch also gives size more pull on the overall grade; lower its weight to offset. In the overall grade, size above 50 is barely a plus (100 counts like +0.3 SD), while below 50 the penalty grows faster than the score drops: 30 counts as -1.2 SD, 10 as -2.7, 0 as -3.8.", source:"Player size: school roster listings via CollegeFootballData (latest season); type combine or pro day numbers on the Stats tab and they are kept. Baseline: nflverse combine data for the 77 QBs with a 250+ attempt NFL season since 2016 (height 75.0 in, SD 1.77; weight 223 lb, SD 9.8). College listings are often a few pounds generous, so roster weights may score slightly high.", coverage:"Players with no listed height or weight are graded without size." },
     qbr:  { desc:"ESPN Total QBR, 0 to 100, where 50 is roughly average. Adjusted for the strength of opposing defenses. Used only to find the breakout season; not graded directly.", source:"ESPN college football QBR pages.", coverage:"ESPN's all-time college QBR leaderboard includes seasons from 2004; earlier seasons not confirmed." }
   }
