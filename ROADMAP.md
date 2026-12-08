@@ -21,6 +21,8 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Automatic "Not draft eligible" tag (fewer than 3 years since high school from high school class or date of birth; otherwise fewer than 3 seasons logged by PFF)
 - [x] Filter on tags (+ Filter, "has" or "does not have")
 - [x] Weight Lab: tag grade boosts, included in its fit and ranking, saved with Apply
+- [x] Default tags for everyone (shared, loaded as default_tags rows), each login can change them; Restore default tags for one player, selected players or the whole board
+- [ ] Load the default tags the user sends, class by class
 
 ## Look and feel
 - [x] Rename "Scouting Board" to "My Scout"

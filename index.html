@@ -1728,9 +1728,16 @@ function saveMineCfg() { if (!mineCloud) return; const j = JSON.stringify({ c: s
 const isFav = id => mine.favs.includes(id);
 function toggleFav(id) { mine.favs = isFav(id) ? mine.favs.filter(x => x !== id) : [...mine.favs, id]; saveMine(); }
 const allTags = () => [...DEFAULT_TAGS, ...mine.custom.filter(t => !DEFAULT_TAGS.includes(t))];
-const tagsOf = id => mine.tags[id] || [];
+// a player's tags: your own set once you change them (even to none), otherwise the defaults everyone starts with
+const tagsOf = id => Object.hasOwn(mine.tags, id) ? mine.tags[id] : (DEFAULT_PTAGS.get(id) || []);
+const tagsChanged = id => Object.hasOwn(mine.tags, id);
+const sameTags = (a, b) => a.length === b.length && a.every(t => b.includes(t));
+function setTags(id, list) { if (sameTags(list, DEFAULT_PTAGS.get(id) || [])) delete mine.tags[id]; else mine.tags[id] = list; }
 function toggleTag(id, t) { const s = new Set(tagsOf(id));
-  if (s.has(t)) s.delete(t); else { for (const g of TAG_GROUPS) if (g.includes(t)) for (const o of g) s.delete(o); s.add(t); } if (s.size) mine.tags[id] = [...s]; else delete mine.tags[id]; saveMine(); }
+  if (s.has(t)) s.delete(t); else { for (const g of TAG_GROUPS) if (g.includes(t)) for (const o of g) s.delete(o); s.add(t); }
+  setTags(id, [...s]); saveMine(); }
+// restore default tags: for the given players, or everyone when ids is null; returns how many changed
+function restoreTags(ids) { const list = ids ? [...ids].filter(tagsChanged) : Object.keys(mine.tags); for (const id of list) delete mine.tags[id]; saveMine(); return list.length; }
 // automatic tags (not set by hand): an undrafted prospect still in college is not draft eligible until 3 years after
 // high school, counted to the next draft. From the high school class, else a date of birth (graduating at 18, or 19 if
 // born September to December), else the number of seasons PFF logged for him: fewer than 3 is not eligible. The count is
@@ -1779,6 +1786,7 @@ function renderSelBar() {
     <button class="btn" id="selFav"${sel.size ? "" : " disabled"}>Favorite</button>
     <div class="ctrl"><span>Tag</span><select id="selTag">${allTags().map(t => `<option>${esc(t)}</option>`).join("")}</select></div>
     <button class="btn" id="selTagGo"${sel.size ? "" : " disabled"}>Add tag</button>
+    <button class="btn ghost" id="selRestore"${sel.size ? "" : " disabled"} title="Put the selected players' tags back to the defaults">Restore default tags</button>
     <button class="btn ghost" id="selAll" title="Every player that passes the filters, on every page">Select all (${boardRows.length})</button>
     <button class="btn ghost" id="selElig" title="Every player that passes the filters, on every page, except those tagged Not draft eligible">Select draft eligible (${boardRows.filter(x => !autoTags(x.p).includes(AUTO_NE)).length})</button>
     <button class="btn ghost" id="selNone">Clear</button>
@@ -1789,6 +1797,7 @@ function renderSelBar() {
     const k = addToBoard(b, [...sel]); toast(`${k} added to ${b.name}${k < sel.size ? ` (${sel.size - k} already on it)` : ""}`); sel.clear(); renderAll(); };
   $("#selFav").onclick = () => { for (const id of sel) if (!isFav(id)) mine.favs.push(id); saveMine(); toast(`${sel.size} added to favorites`); sel.clear(); renderAll(); };
   $("#selTagGo").onclick = () => { const t = $("#selTag").value; for (const id of sel) if (!tagsOf(id).includes(t)) toggleTag(id, t); toast(`Tagged ${sel.size}: ${t}`); sel.clear(); renderAll(); };
+  $("#selRestore").onclick = () => { const k = restoreTags(sel); toast(`Default tags restored for ${k} player${k === 1 ? "" : "s"}`); renderBoard(lastResults); };
   $("#selAll").onclick = () => { for (const x of boardRows) sel.add(x.p.id); renderBoard(lastResults); };
   $("#selElig").onclick = () => { for (const x of boardRows) if (!autoTags(x.p).includes(AUTO_NE)) sel.add(x.p.id); renderBoard(lastResults); };
   $("#selNone").onclick = () => { sel.clear(); renderBoard(lastResults); };
@@ -1837,7 +1846,8 @@ function renderMine() {
       ${mine.favs.map(id => byId.get(id)).filter(Boolean).map(p => `<div class="frow" data-pid="${esc(p.id)}">${starBtn(p.id)}<span>${esc(p.name)}</span><span class="dimt">${esc(classOf(p) ?? "")}</span></div>`).join("") || `<p class="note">Click the star next to a player's name to add him.</p>`}</div>
     <div class="card side"><h4>Tag grade boosts</h4><p class="note">Grade points added to a player for each of your tags. Yours only; the model is unchanged.</p>
       ${allTags().map(t => `<div class="brow"><span>${esc(t)}</span><input type="number" step="0.5" data-boost="${esc(t)}" value="${esc(mine.boost[t] ?? 0)}">${DEFAULT_TAGS.includes(t) ? "" : `<button class="btn ghost sm" data-rmtag="${esc(t)}">Remove</button>`}</div>`).join("")}
-      <div class="brow"><input id="mNewTag" placeholder="New tag"><button class="btn sm" id="mNewTagGo">Add tag</button></div></div>
+      <div class="brow"><input id="mNewTag" placeholder="New tag"><button class="btn sm" id="mNewTagGo">Add tag</button></div>
+      <div class="brow"><span class="note" style="margin:0">${Object.keys(mine.tags).length} player${Object.keys(mine.tags).length === 1 ? "" : "s"} with tags changed from the defaults</span><button class="btn ghost sm" id="mRestoreAll"${Object.keys(mine.tags).length ? "" : " disabled"}>Restore all</button></div></div>
     <div class="card side"><h4>Saved weights</h4><p class="note">Snapshots of the QB model settings. Loading one replaces your current settings${mineCloud ? " (yours only; other logins keep theirs)" : ""}.</p>
       ${mine.slots.map((s, i) => `<div class="brow"><span><b>${esc(s.name)}</b> <span class="dimt">${esc(s.date)}</span></span><button class="btn sm" data-load="${i}">Load</button><button class="btn ghost sm" data-rmslot="${i}">Delete</button></div>`).join("") || `<p class="note">None saved yet.</p>`}
       <div class="brow"><input id="mSlotName" placeholder="Name"><button class="btn sm" id="mSlotGo">Save current</button></div>
@@ -1852,7 +1862,9 @@ function renderMine() {
   el.querySelectorAll(".frow, #mBody tr[data-pid]").forEach(r => r.querySelector(".pname, span:not(.dimt)")?.addEventListener("click", () => openPlayer(r.dataset.pid)));
   el.querySelectorAll("[data-boost]").forEach(i => i.onchange = () => { const v = num(i.value); if (v === null || v === 0) delete mine.boost[i.dataset.boost]; else mine.boost[i.dataset.boost] = v; saveMine(); });
   el.querySelectorAll("[data-rmtag]").forEach(x => x.onclick = () => { const t = x.dataset.rmtag; if (!confirm(`Remove the tag "${t}" from every player?`)) return;
-    mine.custom = mine.custom.filter(c => c !== t); delete mine.boost[t]; for (const id of Object.keys(mine.tags)) { mine.tags[id] = mine.tags[id].filter(c => c !== t); if (!mine.tags[id].length) delete mine.tags[id]; } redo(); });
+    mine.custom = mine.custom.filter(c => c !== t); delete mine.boost[t]; for (const id of Object.keys(mine.tags)) setTags(id, mine.tags[id].filter(c => c !== t)); redo(); });
+  $("#mRestoreAll").onclick = () => { if (!confirm("Put every player's tags back to the defaults? Your tag changes on all players are removed.")) return;
+    const k = restoreTags(null); toast(`Default tags restored for ${k} player${k === 1 ? "" : "s"}`); renderMine(); };
   $("#mNewTagGo").onclick = () => { const t = $("#mNewTag").value.trim(); if (t && !allTags().includes(t)) { mine.custom.push(t); redo(); } };
   $("#mSlotGo").onclick = () => { const n = $("#mSlotName").value.trim() || `Weights ${mine.slots.length + 1}`;
     mine.slots.push({ name: n, date: today(), pos: "QB", config: structuredClone(state.config.QB) }); redo(); };
@@ -1978,11 +1990,13 @@ function openPlayer(id, tab = "overview") {
     if (existing) { const ht0 = $("#hTags");
       ht0.innerHTML = starBtn(draft.id) + allTags().map(t => `<button class="utag pick${tagsOf(draft.id).includes(t) ? " on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")
         + `<input class="newtag" placeholder="New tag">`
+        + (tagsChanged(draft.id) ? `<button class="btn ghost sm" id="hRestore" title="Put this player's tags back to the defaults">Restore default tags</button>` : "")
         + `<select class="addb"><option value="">Add to board</option>${mine.boards.map(x => `<option value="${esc(x.id)}"${x.items.some(i => i.p === draft.id) ? " disabled" : ""}>${esc(x.name)}${x.items.some(i => i.p === draft.id) ? " (on it)" : ""}</option>`).join("")}<option value="__new">New board...</option></select>`;
       ht0.querySelector(".addb").onchange = e => { let bd = mine.boards.find(x => x.id === e.target.value);
         if (e.target.value === "__new") { const n = prompt("Name for the new board", `Board ${mine.boards.length + 1}`); if (n && n.trim()) bd = newBoard(n.trim()); }
         if (bd) { addToBoard(bd, [draft.id]); toast(`Added to ${bd.name}`); } header(); if (ui.pos === "MINE") renderMine(); };
       wireStars(ht0);
+      ht0.querySelector("#hRestore")?.addEventListener("click", () => { restoreTags([draft.id]); header(); if (ui.pos !== "MINE") renderAll(); else renderMine(); });
       ht0.querySelectorAll("[data-tag]").forEach(x => x.onclick = () => { toggleTag(draft.id, x.dataset.tag); header(); if (ui.pos !== "MINE") renderAll(); else renderMine(); });
       ht0.querySelector(".newtag").onkeydown = e => { const t = e.target.value.trim(); if (e.key !== "Enter" || !t) return;
         if (!allTags().includes(t)) mine.custom.push(t); if (!tagsOf(draft.id).includes(t)) toggleTag(draft.id, t); else saveMine(); header(); renderAll(); }; }
@@ -2489,7 +2503,7 @@ function openLab() {
 
   function tagRows() {
     const here = new Set(state.players.filter(p => p.pos === pos).map(p => p.id));
-    const n = t => Object.entries(mine.tags).filter(([id, ts]) => here.has(id) && ts.includes(t)).length;
+    const n = t => [...here].filter(id => tagsOf(id).includes(t)).length;
     $("#lTags").innerHTML = `<p class="note" style="margin:0 0 6px">Grade points for each of your tags (yours only). The fit and ranking here include them.</p>`
       + allTags().map(t => `<div class="wrow"><div><b style="font-weight:600">${esc(t)}</b><div class="muted" style="font-size:12px;margin-top:2px">${n(t)} ${pos}${n(t) === 1 ? "" : "s"} tagged</div></div>
         <input type="number" step="0.5" min="-20" max="20" data-tb="${esc(t)}" value="${esc(workBoost[t] ?? 0)}" style="width:70px"><span class="wv"></span></div>`).join("");
@@ -2991,9 +3005,11 @@ async function fetchAll(table, select) {
 }
 // Build QB seasons from the stored PFF rows. QBs not on the board are added (id "pff-<PFF id>") when they have a season
 // with enough pass attempts. Returns the ids of players it created.
+const DEFAULT_PTAGS = new Map();   // player id -> default tags for everyone (rows with table_key "default_tags")
 const TEAM_SEASONS = new Set();   // "TEAM|season" with any PFF passing row: whether a team's earlier seasons are covered
 const TEAM_WPN = new Map();   // "season|TEAM" -> {z, raw, top3}: receiver talent around each team (PFF receiving, 2018 on)
 function mergePff(rows) {
+  for (const r of rows) if (r.table_key === "default_tags" && Array.isArray(r.row?.tags)) DEFAULT_PTAGS.set("pff-" + r.pff_id, r.row.tags);
   for (const r of rows) if (r.table_key === "passing_summary" && r.row?.team_name) TEAM_SEASONS.add(`${String(r.row.team_name).trim().toUpperCase()}|${r.season}`);
   for (const r of rows) if (r.table_key === "team_weapons" && r.row?.team) TEAM_WPN.set(`${r.season}|${String(r.row.team).trim().toUpperCase()}`, r.row);
   const minDb = minAtt(state.config.QB), hidden = new Set(state.hiddenPff || []);
