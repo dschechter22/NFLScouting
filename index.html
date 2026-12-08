@@ -510,6 +510,7 @@
   <button class="btn mf" id="btnCmp">Compare</button>
   <button class="btn mf" id="btnLab">Weight Lab</button>
   <button class="btn mf" id="btnSel" title="Pick players to add to a draft board, favorite or tag">Select players</button>
+  <button class="btn mf" id="btnRestoreAll" title="Put every player's tags back to the shared defaults">Restore default tags</button>
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
@@ -3149,6 +3150,10 @@ document.getElementById("fileImport").onchange = async e => {
   e.target.value = "";
 };
 document.getElementById("btnSel").onclick = () => { ui.selMode = !ui.selMode; sel.clear(); renderAll(); };
+document.getElementById("btnRestoreAll").onclick = () => { const n = Object.keys(mine.tags).length;
+  if (!n) { toast("All players already have the default tags"); return; }
+  if (!confirm(`Put every player's tags back to the defaults? Your tag changes on ${n} player${n === 1 ? "" : "s"} are removed.`)) return;
+  const k = restoreTags(null); toast(`Default tags restored for ${k} player${k === 1 ? "" : "s"}`); renderAll(); };
 document.querySelectorAll("#numSeg button").forEach(b => b.onclick = () => { ui.raw = b.dataset.n === "raw"; saveFilters(); renderAll(); });
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
