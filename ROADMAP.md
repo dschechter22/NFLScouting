@@ -56,9 +56,11 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 
 ## WR (v1 shipped)
 - [x] PFF receiving 2018 to 2026 loaded as compact WR seasons (50+ routes; 150+ routes to be graded), with team shares from every receiving row
-- [x] WR bio: date of birth and draft slot (nflverse, then CFBD), recruiting class (CFBD), roster height and weight. Age is known for about half of graded WRs
+- [x] WR bio: date of birth and draft slot (nflverse, then CFBD), recruiting class (CFBD), roster height and weight
 - [x] Model: yards per route run leads (weight 150), PFF route grade 100, YAC/rec 40, dominator 20, drops 10, contested catch 10, breakout age 10, weight 60; FCS x0.6, Group of 5 x0.8; age multiplier 20. Fit against draft slot (2019 to 2026 classes): drafted AUC 0.94, round 1 AUC 0.985, rank correlation 0.58
 - [x] WR tags (no boost yet): speed, route running, hands, contested catch, YAC, release
 - [ ] WR default tags and tag boosts
-- [ ] Check the WR model against NFL production (nflverse), not only draft slot
+- [x] WR model refit to NFL production (best season receiving yards per game, 2019 to 2025 classes): YPRR 200, route grade 100, dominator 60, breakout age 80 (15% dominator), contested catch 10, age +/-60%, size/YAC/drops 0. Late-round hit AUC 0.52 to 0.60
+- [x] WR ages: 95% of graded WRs (date of birth, recruiting class by roster link or name, JUCO class, or an estimate from the first college season)
+- [ ] PFF data for BYU, Liberty and New Mexico State 2018 to 2022 is missing (no receiving or passing): Puka Nacua, Zach Wilson, Malik Willis
 - [ ] Combine testing (40 time) if a source is added

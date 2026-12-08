@@ -681,28 +681,29 @@ function qbConfig() {
     ]}
   };
 }
-// WR: yards per route run leads (the user's call: "YPRR is king"); fit against draft slot for the 2019-2026 classes.
-// A season counts with 150+ routes (minAttempts holds routes for WRs). Breakout = first such season with a dominator of 20%+.
+// WR: yards per route run leads (the user's call: "YPRR is king"). v49: fit against NFL production (best season receiving
+// yards per game, 2019-2025 classes), which rewards youth and an early breakout far more than the draft does.
+// A season counts with 150+ routes (minAttempts holds routes for WRs). Breakout = first such season with a dominator of 15%+.
 function wrConfig() {
   return {
-    population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 20,
+    population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 15,
     // level of play, fit against draft slot: FCS seasons x0.6 (compMult 40), Group of 5 seasons x0.8 (g5Mult 20)
-    zCap: 4, compMult: 40, g5Mult: 20, compTalentShare: 0, gradeShift: 0, gradeSd: 12, ageMult: 20, ageOldAt: 24, ageOldPen: 0,
+    zCap: 4, compMult: 40, g5Mult: 20, compTalentShare: 0, gradeShift: 0, gradeSd: 12, ageMult: 60, ageOldAt: 24, ageOldPen: 0,
     seasonFields: [],
     metrics: [
-      {...metric("yprr", "Yards per route run", "YPRR", 1, "season"), group:"Receiving", weight:150},
+      {...metric("yprr", "Yards per route run", "YPRR", 1, "season"), group:"Receiving", weight:200},
       {...metric("grd",  "PFF route grade", "RTE GRD", 1, "season"), group:"Receiving", weight:100},
-      {...metric("dom",  "Dominator: share of team receiving yards and TDs (avg of the two)", "DOM%", 1, "season"), group:"Receiving", weight:20},
+      {...metric("dom",  "Dominator: share of team receiving yards and TDs (avg of the two)", "DOM%", 1, "season"), group:"Receiving", weight:60},
       {...metric("tprr", "Targets per route %", "TPRR", 1, "season"), group:"Receiving", weight:0},
-      {...metric("yac",  "Yards after catch per reception", "YAC/R", 1, "season"), group:"Receiving", weight:40},
+      {...metric("yac",  "Yards after catch per reception", "YAC/R", 1, "season"), group:"Receiving", weight:0},
       {...metric("avt",  "Avoided tackles per 100 receptions", "AVT", 1, "season"), group:"Receiving", weight:0},
-      {...metric("drop", "Drop rate %", "DROP%", -1, "season"), group:"Receiving", weight:10},
+      {...metric("drop", "Drop rate %", "DROP%", -1, "season"), group:"Receiving", weight:0},
       {...metric("cc",   "Contested catch rate %", "CC%", 1, "season"), group:"Receiving", weight:10},
       {...metric("adot", "Average depth of target", "ADOT", 1, "season"), group:"Receiving", weight:0},
       {...metric("slot", "Slot rate %", "SLOT%", -1, "season"), group:"Receiving", weight:0},
-      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first 150-route season with a 20%+ dominator)"}]), weight:10},
-      // height showed no link to draft slot for WRs (AUC 0.49); weight did (0.78), so size here is weight alone
-      {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:60}
+      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first 150-route season with a 15%+ dominator)"}]), weight:80},
+      // height showed no link to draft slot (AUC 0.49); weight did (0.78) but not to NFL production (rank correlation 0.00), so weight 0
+      {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:0}
     ],
     film: { include:true, weight:50, categories: PLACEHOLDER_FILM.WR.map(n => cat(uid(), n, 10)) }
   };
@@ -714,7 +715,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : p === "WR" ? wrConfig() : placeholderConfig(p);
-  return { version:48, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:49, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -766,6 +767,14 @@ function v3to4(s) {
 // Round 1 85, Round 2 80, Day 2 70, Day 3 55. Tiers you edited are kept.
 // v48: WR model (replaces the empty WR placeholder; film categories you set are kept)
 function v47to48(s) { const w = s.config?.WR; if (s.config && (!w || !(w.metrics || []).length)) { const n = wrConfig(); if (w?.film?.categories?.length) n.film = w.film; s.config.WR = n; } s.version = 48; return s; }
+// v49: WR defaults refit to NFL production; values still at the v48 defaults move, ones you changed stay
+function v48to49(s) { const w = s.config?.WR;
+  if (w && (w.metrics || []).length) {
+    for (const [k, a, b] of [["ageMult", 20, 60], ["breakoutGrade", 20, 15]]) if (w[k] === a) w[k] = b;
+    for (const [id, a, b] of [["yprr", 150, 200], ["dom", 20, 60], ["yac", 40, 0], ["drop", 10, 0], ["bko", 10, 80], ["size", 60, 0]]) { const m = w.metrics.find(m => m.id === id); if (m && m.weight === a) m.weight = b; }
+    const bk = w.metrics.find(m => m.id === "bko"); if (bk?.inputs?.[0] && w.breakoutGrade === 15) bk.inputs[0].name = "Breakout age (first 150-route season with a 15%+ dominator)";
+  }
+  s.version = 49; return s; }
 function v46to47(s) { const mins = (s.tiers || []).map(t => t.min).sort((a, b) => b - a);
   if (!s.tiers || JSON.stringify(mins) === JSON.stringify(V36_TIERS)) s.tiers = structuredClone(DEFAULT_TIERS); s.version = 47; return s; }
 function v45to46(s) { const q = s.config?.QB, t = q?.twoPath; if (t) { if (t.oldW === 0.8) t.oldW = 0;
@@ -1024,6 +1033,7 @@ function migrate(s) {
   if (s.version === 45) s = v45to46(s);
   if (s.version === 46) s = v46to47(s);
   if (s.version === 47) s = v47to48(s);
+  if (s.version === 48) s = v48to49(s);
   return s;
 }
 function load() {
@@ -1596,7 +1606,7 @@ function renderBoard(results) {
   col("", c => th("name", "Player", "sticky left " + c), (p, r, c) =>
     `<td class="sticky ${c}"><div class="pcell"><span class="selbox${sel.has(p.id) ? " on" : ""}" data-sel="${esc(p.id)}" title="Select to add to a board, favorite or tag"></span>${starBtn(p.id)}<div><div class="pname">${esc(p.name)}${tagChips(p.id)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
   col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Grey = estimated from the high school recruiting class; enter a date of birth for the exact age."), (p, r, c) => { const a = ageOf(p, r);
-    return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.est ? `<span class="dimt" title="Estimated from high school class of ${esc(p.hsClass)}">${a.age.toFixed(1)}</span>` : a.age.toFixed(1)}</td>`; });
+    return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.est ? `<span class="dimt" title="${p.hsSrc === "first_season" ? "Estimated from his first college season (often off by about a year)" : `Estimated from high school class of ${esc(Math.round(num(p.hsClass)))}`}">${a.age.toFixed(1)}</span>` : a.age.toFixed(1)}</td>`; });
   if (film) {
     col("Film", c => th("film", "Grade", c), (p, r, c) => `<td class="${c}"><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`);
     for (const fc of cfg.film.categories) col("Film", c => th("f:" + fc.id, fc.name, c, `${fc.pts} pts`), (p, r, c) => {
@@ -2894,7 +2904,7 @@ const PFF_TABLES = {
         const mine = p[k] !== "" && p[k] !== null && p[k] !== undefined && String(p[k]) !== String(prev ?? "");
         if (!mine) { p[k] = v; p.nsrc[k] = v; } };
       set("dob", r.dob); set("pick", r.draft_pick); set("year", r.draft_year);
-      if (num(r.hs_class) !== null) p.hsClass = num(r.hs_class);
+      if (num(r.hs_class) !== null) { p.hsClass = num(r.hs_class); p.hsSrc = r.hs_src || null; }
       for (const k of ["ht", "wt"]) { const v = num(r[k]), prev = p.csrc[k], mine = num(p.career[k]) !== null && !(prev && num(p.career[k]) === prev.v);
         if (v !== null && !mine) { p.career[k] = v; p.csrc[k] = { y: 0, v }; } }
     }
