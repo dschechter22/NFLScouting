@@ -3,20 +3,21 @@
 Requests recorded 2026-12-08. Status is updated as items ship.
 
 ## Accounts and saved views (per login)
-- [ ] Separate "My Board" tab, apart from the overall stats board
-- [ ] Draft boards: create as many as you want, each with a name (for example "Draft board 2026")
-- [ ] Draft boards: drag players up and down, not just sort
-- [ ] Draft boards: tier breaks
-- [ ] Draft boards: choose which players are on them
-  - [ ] Add one player from his row or profile ("Add to draft board")
-  - [ ] Select several players and add them at once
-  - [ ] Import a whole draft class
-  - [ ] Import all favorites, or all favorites from one draft class
-- [ ] Favorites: a star next to a player's name
-- [ ] Saved weights: save model weights in named slots, and export or import them as a file
-- [ ] Tags: default tags plus your own
+Stored per user in the user_data table (supabase/user_data.sql); this browser only until that table exists.
+- [x] Separate "My Board" tab, apart from the overall stats board
+- [x] Draft boards: create as many as you want, each with a name (for example "Draft board 2026")
+- [x] Draft boards: drag players up and down, not just sort
+- [x] Draft boards: tier breaks
+- [x] Draft boards: choose which players are on them
+  - [x] Add one player from his row or profile ("Add to draft board")
+  - [x] Select several players and add them at once
+  - [x] Import a whole draft class
+  - [x] Import all favorites, or all favorites from one draft class
+- [x] Favorites: a star next to a player's name
+- [x] Saved weights: save model weights in named slots, and export or import them as a file
+- [x] Tags: default tags plus your own
   - Defaults: Plus arm, Plus athleticism, Weak arm, Poor athleticism, Plus leadership
-  - Plus arm and Plus athleticism give a grade boost (size to be agreed)
+  - Plus arm and Plus athleticism give a grade boost (size to be agreed) (now +1.5 each as a starting point, editable per tag on My Board)
 
 ## Look and feel
 - [x] Rename "Scouting Board" to "My Scout"

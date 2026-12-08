@@ -132,6 +132,39 @@
 
   /* ---------- toolbar ---------- */
   .toolbar { display:flex; align-items:center; gap:8px; padding:16px 24px; flex-wrap:wrap; }
+  .star { background:none; border:0; padding:0 6px 0 0; cursor:pointer; line-height:0; flex:none; }
+  .star svg { fill:none; stroke:var(--dim); stroke-width:1.8; } .star:hover svg { stroke:var(--accent); }
+  .star.on svg { fill:#e0a800; stroke:#e0a800; }
+  .utag { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:3px; border:1px solid var(--line2); font-family:var(--font-cond); font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; color:var(--muted); vertical-align:middle; background:var(--surface); }
+  .utag.up { border-color:var(--accent); color:var(--label); } .utag.dn { border-color:var(--f0); color:var(--f0); }
+  .htags { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
+  .htags .utag { margin:0; cursor:pointer; font-size:12px; padding:3px 8px; } .htags .utag.on { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .htags .newtag { height:26px; width:110px; font-size:12px; }
+  .htags .addb { height:26px; font-size:12px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; }
+  .bst { margin-left:4px; font-size:11px; font-weight:700; color:var(--label); }
+  .selbox { width:15px; height:15px; border:2px solid var(--line2); border-radius:3px; margin-right:8px; flex:none; display:inline-block; vertical-align:middle; }
+  .selbox.on { background:var(--accent); border-color:var(--accent); }
+  tr.picked td, .mcard.picked { background:color-mix(in srgb, var(--accent) 14%, var(--surface)) !important; }
+  .selbar { align-items:center; gap:10px; flex-wrap:wrap; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); background:var(--text); color:var(--surface); padding:9px 16px; border-radius:4px; font-weight:600; opacity:0; transition:.2s; pointer-events:none; z-index:99; }
+  #toast.on { opacity:1; transform:translateX(-50%); }
+  .minegrid { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+  @media (max-width:900px) { .minegrid { grid-template-columns:1fr; } }
+  .mbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:10px 12px; margin-bottom:12px; overflow:visible; }
+  .mtable td { cursor:default; } .mtable td:nth-child(3), .mtable th.left { text-align:left; } .mtable .pcell { justify-content:flex-start; }
+  .side { text-align:left; } .frow .dimt { white-space:nowrap; } .mtable .pname { cursor:pointer; }
+  .mtable .grip { width:22px; cursor:grab; } .mtable .grip i { display:block; width:12px; height:10px; margin:auto; border-top:2px solid var(--dim); border-bottom:2px solid var(--dim); position:relative; }
+  .mtable .grip i:after { content:""; position:absolute; left:0; right:0; top:2px; border-top:2px solid var(--dim); }
+  .mtable tr.dragging { opacity:.4; } .mtable tr.dropb td { box-shadow:inset 0 3px 0 var(--accent); } .mtable tr.dropa td { box-shadow:inset 0 -3px 0 var(--accent); }
+  .mtable tr.tbreak td { background:var(--bar-bg); color:var(--bar-text); }
+  .mtable .tlabel { background:transparent; border:0; color:inherit; font-family:var(--font-cond); font-weight:800; font-size:15px; letter-spacing:.05em; text-transform:uppercase; width:100%; }
+  .btn.sm { height:26px; padding:0 9px; font-size:12px; }
+  .side { padding:12px 14px; margin-bottom:12px; } .side h4 { margin:0 0 6px; font-family:var(--font-cond); font-size:15px; text-transform:uppercase; letter-spacing:.05em; } .side h4 .n { color:var(--muted); }
+  .side .note { margin:0 0 8px; } .frow, .brow { display:flex; align-items:center; gap:8px; padding:4px 0; } .frow span:first-of-type { cursor:pointer; flex:1; }
+  .brow > span { flex:1; } .brow input { height:28px; } .brow input[type=number] { width:64px; } .brow input:not([type]) { flex:1; }
+  .warnline { color:var(--f0); }
+  .side input, .mbar input, .htags input { background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; padding:0 8px; font:inherit; }
+  .side input:focus, .mbar input:focus, .htags input:focus { outline:none; border-color:var(--accent); }
   .seg { display:inline-flex; border:1px solid var(--line2); border-radius:4px; overflow:hidden; background:var(--surface); }
   .seg button { border:none; background:none; height:32px; padding:0 16px; color:var(--muted); font-family:var(--font-cond); font-weight:700; font-size:14px; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
   .seg button + button { border-left:1px solid var(--line2); }
@@ -470,11 +503,13 @@
     <input id="fSearch" placeholder="Search players or schools"></div>
   <button class="btn mf" id="btnCmp">Compare</button>
   <button class="btn mf" id="btnLab">Weight Lab</button>
+  <button class="btn mf" id="btnSel" title="Pick players to add to a draft board, favorite or tag">Select</button>
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
 <div class="fbar mf" id="fBar"></div>
 <div class="fbar cmpbar" id="cmpBar" style="display:none"></div>
+<div class="fbar selbar" id="selBar" style="display:none"></div>
 <datalist id="cmpNames"></datalist>
 <main>
   <div class="samplebar" id="sampleBar" style="display:none">
@@ -483,6 +518,7 @@
   </div>
   <div class="card" id="boardCard"><div class="scroll" id="board"></div></div>
   <div id="glossary" style="display:none"></div>
+  <div id="mine" style="display:none"></div>
 </main>
 <div id="layer"></div>
 <div id="auth" style="display:none">
@@ -1268,7 +1304,7 @@ function computeSeason(player, players, seasonId) {
   const [r] = scoreRows(cfg, popRows, [rowFor(player, cfg, seasonId)]);
   return { r, popN: popRows.length, cfg };
 }
-function computeAll(basis = ui.basis) { const o = {}; for (const p of POSITIONS) o[p] = computePos(p, state.players, basis); return o; }
+function computeAll(basis = ui.basis) { const o = {}; for (const p of POSITIONS) o[p] = applyBoost(computePos(p, state.players, basis)); return o; }
 
 function tierInfo(g) {
   if (g === null || g === undefined) return null;
@@ -1294,7 +1330,8 @@ function renderNav() {
   const counts = {}; for (const p of state.players) counts[p.pos] = (counts[p.pos]||0) + 1;
   document.getElementById("posnav").innerHTML = ["ALL", ...POSITIONS].map(p =>
     `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}<span class="n">${p==="ALL"?state.players.length:(counts[p]||0)}</span></button>`).join("") +
-    `<button data-pos="GLOSSARY" class="${ui.pos==="GLOSSARY"?"active":""}" style="margin-left:auto">Glossary</button>`;
+    `<button data-pos="MINE" class="${ui.pos==="MINE"?"active":""}" style="margin-left:auto">My Board</button>` +
+    `<button data-pos="GLOSSARY" class="${ui.pos==="GLOSSARY"?"active":""}">Glossary</button>`;
   document.querySelectorAll("#posnav button").forEach(b => b.onclick = () => { ui.pos = b.dataset.pos; ui.sort = {key:"grade", dir:-1}; if (ui.pos === "ALL") ui.view = "stats"; renderAll(); });
 }
 function renderToolbar(results) {
@@ -1481,7 +1518,7 @@ function renderBoard(results) {
   const sc = (cls, s, text, title = "") => `<td class="${cls}" title="${esc(title)}"><span class="sc ${scoreCls(s)}">${text}</span></td>`;
   col("", c => `<th class="rank left ${c}">Rk</th>`, (p, r, c, i) => `<td class="rank ${c}">${i + 1}</td>`);
   col("", c => th("name", "Player", "sticky left " + c), (p, r, c) =>
-    `<td class="sticky ${c}"><div class="pcell"><div><div class="pname">${esc(p.name)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
+    `<td class="sticky ${c}"><div class="pcell">${ui.selMode ? `<span class="selbox${sel.has(p.id) ? " on" : ""}"></span>` : starBtn(p.id)}<div><div class="pname">${esc(p.name)}${tagChips(p.id)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
   col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Grey = estimated from the high school recruiting class; enter a date of birth for the exact age."), (p, r, c) => { const a = ageOf(p, r);
     return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.est ? `<span class="dimt" title="Estimated from high school class of ${esc(p.hsClass)}">${a.age.toFixed(1)}</span>` : a.age.toFixed(1)}</td>`; });
   if (film) {
@@ -1492,7 +1529,7 @@ function renderBoard(results) {
   } else {
     col("Overall", c => th("grade", "Grade", c), (p, r, c) => {
       const partial = r.grade !== null && r.used < r.total;
-      return `<td class="${c}" title="${[r.mult && r.mult !== 1 ? `Competition x${r.mult.toFixed(3)}` : "", r.amult && r.amult !== 1 ? `Age x${r.amult.toFixed(3)}` : ""].filter(Boolean).join(", ")}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
+      return `<td class="${c}" title="${[r.mult && r.mult !== 1 ? `Competition x${r.mult.toFixed(3)}` : "", r.amult && r.amult !== 1 ? `Age x${r.amult.toFixed(3)}` : ""].filter(Boolean).join(", ")}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${r.boost ? `<span class="bst" title="Includes your tag boost">${r.boost > 0 ? "+" : ""}${r.boost}</span>` : ""}${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
     });
     col("Overall", c => `<th class="${c}">Tier</th>`, (p, r, c) => `<td class="${c}">${chipHtml(r.grade)}</td>`);
     if (!all) {
@@ -1515,15 +1552,18 @@ function renderBoard(results) {
     i0 = j + 1;
   }
   let h = `<table class="board"><thead><tr class="groups">${gRow}</tr><tr>${cols.map(c => c.head(c.cls)).join("")}</tr></thead><tbody>`;
-  rows.forEach(({p, r}, i) => { h += `<tr data-id="${p.id}">${cols.map(c => c.cell(p, r, c.cls, i)).join("")}</tr>`; });
+  rows.forEach(({p, r}, i) => { h += `<tr data-id="${p.id}"${sel.has(p.id) ? ` class="picked"` : ""}>${cols.map(c => c.cell(p, r, c.cls, i)).join("")}</tr>`; });
   el.innerHTML = h + `</tbody></table>`;
   el.querySelectorAll("th[data-k]").forEach(t => t.onclick = () => {
     const k = t.dataset.k;
     ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:["name","pick","pos"].includes(k) ? 1 : -1};
     renderBoard(computeAll());
   });
-  el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id, film ? "film" : "overview"));
+  el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => ui.selMode ? pickRow(tr) : openPlayer(tr.dataset.id, film ? "film" : "overview"));
+  wireStars(el);
 }
+function pickRow(r) { const id = r.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); r.classList.toggle("picked", sel.has(id));
+  r.querySelector(".selbox")?.classList.toggle("on", sel.has(id)); renderSelBar(); }
 // Age multiplier: linear around the center (younger = higher), full effect at +/- span years, then an extra penalty
 // of ageOldPen % for every year over ageOldAt (compounding), floored at x0.5.
 function ageMultiplier(cfg, age, center, span) {
@@ -1557,23 +1597,201 @@ function renderBoardMobile(el, rows, all, film, cfg) {
   el.innerHTML = `<div class="msort"><span>Sort</span><select id="mSort">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
       <button id="mDir" title="Reverse order">${dir < 0 ? "High" : "Low"}</button></div>`
     + rows.map(({p, r}, i) => `<div class="mcard" data-id="${p.id}"><div class="mtop"><div class="mrk">${i + 1}</div>
-        <div><div class="mname">${esc(p.name)}</div><div class="msub">${subline(p)}${age(p) ? SEP + age(p) : ""}</div></div>
+        <div><div class="mname">${ui.selMode ? `<span class="selbox${sel.has(p.id) ? " on" : ""}"></span>` : starBtn(p.id)}${esc(p.name)}${tagChips(p.id)}</div><div class="msub">${subline(p)}${age(p) ? SEP + age(p) : ""}</div></div>
         <div class="mgrade"><span class="gnum">${g(r) === null ? "-" : g(r).toFixed(1)}</span>${film ? "" : chipHtml(r.grade)}</div></div>
         ${comps(p, r) ? `<div class="mcomps">${comps(p, r)}</div>` : ""}</div>`).join("");
   el.querySelector("#mSort").onchange = e => { const k = e.target.value; ui.sort = {key:k, dir:["name","pick","pos"].includes(k) ? 1 : -1}; renderBoard(computeAll()); };
   el.querySelector("#mDir").onclick = () => { ui.sort = {key, dir:-dir}; renderBoard(computeAll()); };
-  el.querySelectorAll(".mcard").forEach(c => c.onclick = () => openPlayer(c.dataset.id, film ? "film" : "overview"));
+  el.querySelectorAll(".mcard").forEach(c => { if (sel.has(c.dataset.id)) c.classList.add("picked"); c.onclick = () => ui.selMode ? pickRow(c) : openPlayer(c.dataset.id, film ? "film" : "overview"); });
+  wireStars(el);
 }
 function renderAll() {
   renderNav();
-  const gloss = ui.pos === "GLOSSARY";
-  document.querySelector(".toolbar").style.display = gloss ? "none" : "";
-  document.getElementById("boardCard").style.display = gloss ? "none" : "";
+  const gloss = ui.pos === "GLOSSARY", mineP = ui.pos === "MINE", other = gloss || mineP;
+  document.querySelector(".toolbar").style.display = other ? "none" : "";
+  document.getElementById("fBar").style.display = other ? "none" : "";
+  document.getElementById("boardCard").style.display = other ? "none" : "";
   document.getElementById("glossary").style.display = gloss ? "" : "none";
-  document.getElementById("sampleBar").style.display = !gloss && state.players.some(p => p.sample) ? "" : "none";
+  document.getElementById("mine").style.display = mineP ? "" : "none";
+  document.getElementById("sampleBar").style.display = !other && state.players.some(p => p.sample) ? "" : "none";
+  if (other) { ui.selMode = false; sel.clear(); }
+  renderSelBar();
   if (gloss) { renderGlossary(); return; }
+  if (mineP) { renderMine(); return; }
   const r = computeAll(); renderToolbar(r); renderBoard(r);
 }
+// ---------- per-user data: draft boards, favorites, tags, saved weights ----------
+// Signed in: one row per user in user_data (row level security: each user reads and writes only their own row).
+// Not signed in, or before that table exists: this browser's storage.
+const MINE_KEY = "nflScoutingMine";
+const DEFAULT_TAGS = ["Plus arm", "Plus athleticism", "Weak arm", "Poor athleticism", "Plus leadership"];
+const STAR_SVG = `<svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
+const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ "Plus arm":1.5, "Plus athleticism":1.5 } });
+let mine = mineBlank(), mineCloud = false, mineUid = null, mineTimer = null, mineNote = "";
+const mineLocal = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "null"); } catch (e) { return null; } };
+function loadMineLocal() { mine = { ...mineBlank(), ...(mineLocal() || {}) }; mineCloud = false; }
+async function loadMineCloud() {
+  try {
+    const { data: u } = await sb.auth.getUser(); mineUid = u?.user?.id;
+    const { data, error } = await sb.from("user_data").select("data").eq("user_id", mineUid).maybeSingle();
+    if (error) throw error;
+    mine = { ...mineBlank(), ...(data?.data || mineLocal() || {}) }; mineCloud = true; mineNote = "";
+    if (!data) saveMine();
+  } catch (err) {
+    console.warn("user_data not available, keeping My Board in this browser", err);
+    loadMineLocal(); mineNote = "My Board is saved in this browser only: the user_data table was not found.";
+  }
+}
+function saveMine() {
+  if (!mineCloud) { localStorage.setItem(MINE_KEY, JSON.stringify(mine)); return; }
+  clearTimeout(mineTimer);
+  mineTimer = setTimeout(async () => {
+    const { error } = await sb.from("user_data").upsert({ user_id: mineUid, data: mine, updated_at: new Date().toISOString() });
+    if (error) { console.error(error); setSync("My Board save failed", true); } }, 600);
+}
+const isFav = id => mine.favs.includes(id);
+function toggleFav(id) { mine.favs = isFav(id) ? mine.favs.filter(x => x !== id) : [...mine.favs, id]; saveMine(); }
+const allTags = () => [...DEFAULT_TAGS, ...mine.custom.filter(t => !DEFAULT_TAGS.includes(t))];
+const tagsOf = id => mine.tags[id] || [];
+function toggleTag(id, t) { const s = new Set(tagsOf(id)); s.has(t) ? s.delete(t) : s.add(t); if (s.size) mine.tags[id] = [...s]; else delete mine.tags[id]; saveMine(); }
+const tagBoost = id => tagsOf(id).reduce((a, t) => a + (num(mine.boost[t]) ?? 0), 0);
+// your tag boosts add grade points on top of the model grade (yours only; the model and the draft-fit tests ignore them)
+function applyBoost(o) {
+  for (const [id, r] of o.res) { const b = tagBoost(id); if (b && r && r.grade !== null && r.grade !== undefined) o.res.set(id, { ...r, grade: clamp(r.grade + b, 0, 100), boost: b }); }
+  return o;
+}
+const curBoard = () => mine.boards.find(b => b.id === mine.cur) || mine.boards[0] || null;
+function newBoard(name) { const b = { id: uid(), name, items: [] }; mine.boards.push(b); mine.cur = b.id; saveMine(); return b; }
+function addToBoard(b, ids) { const on = new Set(b.items.filter(x => x.p).map(x => x.p)); let n = 0;
+  for (const id of ids) if (!on.has(id)) { b.items.push({ p: id }); on.add(id); n++; } saveMine(); return n; }
+const tagChips = id => tagsOf(id).map(t => `<span class="utag${(num(mine.boost[t]) ?? 0) > 0 ? " up" : (num(mine.boost[t]) ?? 0) < 0 ? " dn" : ""}">${esc(t)}</span>`).join("");
+const starBtn = id => `<button class="star${isFav(id) ? " on" : ""}" data-star="${esc(id)}" title="${isFav(id) ? "Remove from favorites" : "Add to favorites"}">${STAR_SVG}</button>`;
+function wireStars(root) {
+  root.querySelectorAll("[data-star]").forEach(b => b.onclick = e => { e.stopPropagation(); toggleFav(b.dataset.star);
+    b.classList.toggle("on", isFav(b.dataset.star)); b.title = isFav(b.dataset.star) ? "Remove from favorites" : "Add to favorites"; });
+}
+
+// select mode on the main board: click rows to pick players, then add them to a board, favorite or tag them
+const sel = new Set();
+function renderSelBar() {
+  const bar = document.getElementById("selBar"); if (!bar) return;
+  bar.style.display = ui.selMode ? "" : "none"; if (!ui.selMode) return;
+  const opts = mine.boards.map(b => `<option value="${esc(b.id)}"${b.id === curBoard()?.id ? " selected" : ""}>${esc(b.name)}</option>`).join("");
+  bar.innerHTML = `<b>${sel.size} selected</b><span class="note">Click rows to select.</span>
+    <div class="ctrl"><span>Board</span><select id="selBoard">${opts}<option value="__new">New board...</option></select></div>
+    <button class="btn" id="selAdd"${sel.size ? "" : " disabled"}>Add to board</button>
+    <button class="btn" id="selFav"${sel.size ? "" : " disabled"}>Favorite</button>
+    <div class="ctrl"><span>Tag</span><select id="selTag">${allTags().map(t => `<option>${esc(t)}</option>`).join("")}</select></div>
+    <button class="btn" id="selTagGo"${sel.size ? "" : " disabled"}>Add tag</button>
+    <button class="btn ghost" id="selAll">Select all shown</button><button class="btn ghost" id="selNone">Clear</button>
+    <span class="spacer"></span><button class="btn primary" id="selDone">Done</button>`;
+  const $ = s => bar.querySelector(s);
+  $("#selAdd").onclick = () => { let b = mine.boards.find(x => x.id === $("#selBoard").value);
+    if (!b) { const n = prompt("Name for the new board", `Board ${mine.boards.length + 1}`); if (!n) return; b = newBoard(n.trim()); }
+    const k = addToBoard(b, [...sel]); toast(`${k} added to ${b.name}${k < sel.size ? ` (${sel.size - k} already on it)` : ""}`); sel.clear(); renderAll(); };
+  $("#selFav").onclick = () => { for (const id of sel) if (!isFav(id)) mine.favs.push(id); saveMine(); toast(`${sel.size} added to favorites`); sel.clear(); renderAll(); };
+  $("#selTagGo").onclick = () => { const t = $("#selTag").value; for (const id of sel) if (!tagsOf(id).includes(t)) toggleTag(id, t); toast(`Tagged ${sel.size}: ${t}`); sel.clear(); renderAll(); };
+  $("#selAll").onclick = () => { document.querySelectorAll("#board tbody tr[data-id], #board .mcard[data-id]").forEach(r => sel.add(r.dataset.id)); renderAll(); };
+  $("#selNone").onclick = () => { sel.clear(); renderAll(); };
+  $("#selDone").onclick = () => { ui.selMode = false; sel.clear(); renderAll(); };
+}
+function toast(msg) { let t = document.getElementById("toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2200); }
+
+// ---------- My Board page ----------
+function renderMine() {
+  const el = document.getElementById("mine"), res = computeAll(), byId = new Map(state.players.map(p => [p.id, p]));
+  const rOf = p => res[p.pos]?.res.get(p.id) || {};
+  const b = curBoard();
+  const classes = [...new Set(state.players.map(classOf).filter(c => c !== null))].sort((a, c) => c - a);
+  const favYears = [...new Set(mine.favs.map(id => byId.get(id)).filter(Boolean).map(classOf).filter(c => c !== null))].sort((a, c) => c - a);
+  let rank = 0;
+  const rows = !b ? "" : b.items.map((it, i) => {
+    if (it.t !== undefined) return `<tr class="tbreak" draggable="true" data-i="${i}"><td class="grip"><i></i></td><td colspan="5"><input class="tlabel" data-i="${i}" value="${esc(it.t)}" placeholder="Tier name"></td><td class="right"><button class="btn ghost sm" data-rm="${i}">Remove</button></td></tr>`;
+    const p = byId.get(it.p); if (!p) return "";
+    const r = rOf(p); rank++;
+    return `<tr draggable="true" data-i="${i}" data-pid="${esc(p.id)}"><td class="grip"><i></i></td><td class="rank">${rank}</td>
+      <td><div class="pcell">${starBtn(p.id)}<div><div class="pname">${esc(p.name)}</div><div class="psub">${subline(p)}</div></div></div></td>
+      <td><span class="gnum">${r.grade === null || r.grade === undefined ? "-" : r.grade.toFixed(1)}</span>${r.boost ? `<span class="bst" title="Includes your tag boost">${r.boost > 0 ? "+" : ""}${r.boost}</span>` : ""}</td>
+      <td>${chipHtml(r.grade)}</td><td class="tagcell">${tagChips(p.id)}</td>
+      <td class="right"><button class="btn ghost sm" data-rm="${i}">Remove</button></td></tr>`;
+  }).join("");
+  const names = state.players.map(p => `<option value="${esc(p.name)}">${esc([p.pos, p.school, classOf(p)].filter(Boolean).join(" "))}</option>`).join("");
+  el.innerHTML = `${mineNote ? `<p class="note warnline">${esc(mineNote)}</p>` : ""}
+  <div class="minegrid"><div>
+    <div class="card mbar">
+      <div class="ctrl"><span>Board</span><select id="mBoard">${mine.boards.map(x => `<option value="${esc(x.id)}"${x.id === b?.id ? " selected" : ""}>${esc(x.name)}</option>`).join("") || `<option value="">No boards yet</option>`}</select></div>
+      <button class="btn" id="mNew">New board</button>${b ? `<button class="btn ghost" id="mRen">Rename</button><button class="btn ghost" id="mDel">Delete</button>` : ""}
+    </div>
+    ${b ? `<div class="card mbar">
+      <div class="search"><input id="mAddName" list="mNames" placeholder="Add a player by name"></div><datalist id="mNames">${names}</datalist><button class="btn" id="mAddGo">Add</button>
+      <div class="ctrl"><span>Draft class</span><select id="mClass">${classes.map(c => `<option>${c}</option>`).join("")}</select></div><div class="ctrl"><span>Top</span><input id="mTop" type="number" min="1" value="32" style="width:52px"></div><button class="btn" id="mClassGo">Import class</button>
+      <div class="ctrl"><span>Favorites</span><select id="mFav"><option value="">All</option>${favYears.map(c => `<option>${c}</option>`).join("")}</select></div><button class="btn" id="mFavGo">Import favorites</button>
+      <button class="btn" id="mTier">Add tier break</button>
+      <span class="note">Or use Select on the main board to add several at once.</span>
+    </div>
+    <div class="card"><table class="board mtable"><thead><tr><th></th><th class="rank">Rk</th><th class="left">Player</th><th>Grade</th><th>Tier</th><th>Your tags</th><th></th></tr></thead>
+      <tbody id="mBody">${rows || `<tr><td colspan="7" class="empty">This board is empty. Add players by name, import a draft class or your favorites, or use Select on the main board.</td></tr>`}</tbody></table></div>`
+    : `<div class="card empty"><h3>No draft boards yet</h3>Make a board, then drag players into your own order and add tier breaks.<div style="margin-top:14px"><button class="btn primary" id="mNew2">New board</button></div></div>`}
+  </div><div>
+    <div class="card side"><h4>Favorites <span class="n">${mine.favs.length}</span></h4>
+      ${mine.favs.map(id => byId.get(id)).filter(Boolean).map(p => `<div class="frow" data-pid="${esc(p.id)}">${starBtn(p.id)}<span>${esc(p.name)}</span><span class="dimt">${esc(classOf(p) ?? "")}</span></div>`).join("") || `<p class="note">Click the star next to a player's name to add him.</p>`}</div>
+    <div class="card side"><h4>Tag grade boosts</h4><p class="note">Grade points added to a player for each of your tags. Yours only; the model is unchanged.</p>
+      ${allTags().map(t => `<div class="brow"><span>${esc(t)}</span><input type="number" step="0.5" data-boost="${esc(t)}" value="${esc(mine.boost[t] ?? 0)}">${DEFAULT_TAGS.includes(t) ? "" : `<button class="btn ghost sm" data-rmtag="${esc(t)}">Remove</button>`}</div>`).join("")}
+      <div class="brow"><input id="mNewTag" placeholder="New tag"><button class="btn sm" id="mNewTagGo">Add tag</button></div></div>
+    <div class="card side"><h4>Saved weights</h4><p class="note">Snapshots of the QB model settings. Loading one replaces the current settings.</p>
+      ${mine.slots.map((s, i) => `<div class="brow"><span><b>${esc(s.name)}</b> <span class="dimt">${esc(s.date)}</span></span><button class="btn sm" data-load="${i}">Load</button><button class="btn ghost sm" data-rmslot="${i}">Delete</button></div>`).join("") || `<p class="note">None saved yet.</p>`}
+      <div class="brow"><input id="mSlotName" placeholder="Name"><button class="btn sm" id="mSlotGo">Save current</button></div>
+      <div class="brow"><button class="btn ghost sm" id="mSlotExp"${mine.slots.length ? "" : " disabled"}>Export file</button><button class="btn ghost sm" id="mSlotImp">Import file</button><input type="file" id="mSlotFile" accept="application/json" hidden></div></div>
+  </div></div>`;
+  const $ = s => el.querySelector(s), redo = () => { saveMine(); renderMine(); };
+  wireStars(el);
+  el.querySelectorAll("[data-star]").forEach(x => { const f = x.onclick; x.onclick = e => { f(e); renderMine(); }; });
+  const mk = () => { const n = prompt("Name for the new board", `Board ${mine.boards.length + 1}`); if (n && n.trim()) { newBoard(n.trim()); renderMine(); } };
+  $("#mNew") && ($("#mNew").onclick = mk); $("#mNew2") && ($("#mNew2").onclick = mk);
+  $("#mBoard").onchange = e => { mine.cur = e.target.value; redo(); };
+  el.querySelectorAll(".frow, #mBody tr[data-pid]").forEach(r => r.querySelector(".pname, span:not(.dimt)")?.addEventListener("click", () => openPlayer(r.dataset.pid)));
+  el.querySelectorAll("[data-boost]").forEach(i => i.onchange = () => { const v = num(i.value); if (v === null || v === 0) delete mine.boost[i.dataset.boost]; else mine.boost[i.dataset.boost] = v; saveMine(); });
+  el.querySelectorAll("[data-rmtag]").forEach(x => x.onclick = () => { const t = x.dataset.rmtag; if (!confirm(`Remove the tag "${t}" from every player?`)) return;
+    mine.custom = mine.custom.filter(c => c !== t); delete mine.boost[t]; for (const id of Object.keys(mine.tags)) { mine.tags[id] = mine.tags[id].filter(c => c !== t); if (!mine.tags[id].length) delete mine.tags[id]; } redo(); });
+  $("#mNewTagGo").onclick = () => { const t = $("#mNewTag").value.trim(); if (t && !allTags().includes(t)) { mine.custom.push(t); redo(); } };
+  $("#mSlotGo").onclick = () => { const n = $("#mSlotName").value.trim() || `Weights ${mine.slots.length + 1}`;
+    mine.slots.push({ name: n, date: today(), pos: "QB", config: structuredClone(state.config.QB) }); redo(); };
+  el.querySelectorAll("[data-load]").forEach(x => x.onclick = () => { const s = mine.slots[+x.dataset.load];
+    if (!confirm(`Load "${s.name}"? It replaces the current QB model settings.`)) return; state.config[s.pos || "QB"] = structuredClone(s.config); save(); toast(`Loaded ${s.name}`); renderMine(); });
+  el.querySelectorAll("[data-rmslot]").forEach(x => x.onclick = () => { if (confirm("Delete this saved weight set?")) { mine.slots.splice(+x.dataset.rmslot, 1); redo(); } });
+  $("#mSlotExp").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ myscoutWeights: 1, slots: mine.slots }, null, 1)], { type: "application/json" }));
+    a.download = `myscout-weights-${today()}.json`; a.click(); };
+  $("#mSlotImp").onclick = () => $("#mSlotFile").click();
+  $("#mSlotFile").onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    try { const d = JSON.parse(await f.text()), ss = (d.slots || []).filter(s => s && s.name && s.config?.metrics);
+      if (!ss.length) throw new Error("no weight sets in this file"); mine.slots.push(...ss); redo(); toast(`Imported ${ss.length} weight set${ss.length > 1 ? "s" : ""}`); }
+    catch (err) { alert("Could not import: " + err.message); } };
+  if (!b) return;
+  $("#mRen").onclick = () => { const n = prompt("Rename board", b.name); if (n && n.trim()) { b.name = n.trim(); redo(); } };
+  $("#mDel").onclick = () => { if (!confirm(`Delete the board "${b.name}"?`)) return; mine.boards = mine.boards.filter(x => x !== b); mine.cur = mine.boards[0]?.id ?? null; redo(); };
+  $("#mAddGo").onclick = () => { const n = $("#mAddName").value.trim().toLowerCase(), ps = state.players.filter(p => p.name.toLowerCase() === n);
+    if (!ps.length) { toast("No player with that name"); return; } addToBoard(b, ps.map(p => p.id)); renderMine(); };
+  $("#mAddName").onkeydown = e => { if (e.key === "Enter") $("#mAddGo").click(); };
+  const byGrade = ps => ps.sort((x, y) => (rOf(y).grade ?? -1) - (rOf(x).grade ?? -1)).map(p => p.id);
+  $("#mClassGo").onclick = () => { const c = num($("#mClass").value); const k = addToBoard(b, byGrade(state.players.filter(p => classOf(p) === c)).slice(0, num($("#mTop").value) ?? 32)); toast(`${k} added from the ${c} class`); renderMine(); };
+  $("#mFavGo").onclick = () => { const c = num($("#mFav").value); const k = addToBoard(b, byGrade(mine.favs.map(id => byId.get(id)).filter(p => p && (c === null || classOf(p) === c))));
+    toast(`${k} favorites added`); renderMine(); };
+  $("#mTier").onclick = () => { b.items.push({ t: `Tier ${b.items.filter(x => x.t !== undefined).length + 1}` }); redo(); };
+  el.querySelectorAll(".tlabel").forEach(i => i.onchange = () => { b.items[+i.dataset.i].t = i.value; saveMine(); });
+  el.querySelectorAll("[data-rm]").forEach(x => x.onclick = () => { b.items.splice(+x.dataset.rm, 1); redo(); });
+  // drag to reorder (players and tier breaks alike)
+  let from = null;
+  el.querySelectorAll("#mBody tr[draggable]").forEach(tr => {
+    tr.ondragstart = e => { from = +tr.dataset.i; tr.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", tr.dataset.i); };
+    tr.ondragend = () => tr.classList.remove("dragging");
+    tr.ondragover = e => { e.preventDefault(); const r = tr.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+      el.querySelectorAll(".dropb,.dropa").forEach(x => x.classList.remove("dropb", "dropa")); tr.classList.add(after ? "dropa" : "dropb"); };
+    tr.ondrop = e => { e.preventDefault(); if (from === null) return; const r = tr.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+      let to = +tr.dataset.i + (after ? 1 : 0); const [it] = b.items.splice(from, 1); if (from < to) to--; b.items.splice(to, 0, it); from = null; redo(); };
+  });
+}
+
 
 // ---------- drawer shell ----------
 let drawerGuard = null;
@@ -1610,7 +1828,7 @@ function donut(rk, t1, t2) {
 function openPlayer(id, tab = "overview") {
   const existing = state.players.find(p => p.id === id);
   const draft = existing ? structuredClone(existing) : {
-    id: uid(), name:"", pos: ui.pos === "ALL" ? "QB" : ui.pos, school:"",
+    id: uid(), name:"", pos: POSITIONS.includes(ui.pos) ? ui.pos : "QB", school:"",
     year: ui.yearTo !== "" ? Number(ui.yearTo) : new Date().getFullYear(),
     evalDate: today(), pick:"", outcome:"", notes:"", career:{}, seasons:[], film:{}
   };
@@ -1626,6 +1844,7 @@ function openPlayer(id, tab = "overview") {
           <div class="hname"><span class="dtitle" id="hName"></span><span class="hpos" id="hPos"></span></div>
           <div class="dmeta" id="hMeta"></div>
           <div class="facts" id="hFacts"></div>
+          ${existing ? `<div class="htags" id="hTags"></div>` : ""}
         </div>
         <div class="hpanel" id="hChart"></div>
         <div style="display:flex;gap:10px;align-items:flex-start"><div id="hGrade" class="hgrade"></div><button class="close" id="dClose" title="Close">${CLOSE_SVG}</button></div>
@@ -1657,6 +1876,17 @@ function openPlayer(id, tab = "overview") {
     const cfg = state.config[draft.pos], o = computePos(draft.pos, others(), ui.basis), r = o.res.get(draft.id);
     const cls = rankIn(o, others().filter(p => p.pos === draft.pos && String(p.year) === String(draft.year)), draft.id, x => x.grade);
     $("#hName").textContent = draft.name || "New player";
+    if (existing) { const ht0 = $("#hTags");
+      ht0.innerHTML = starBtn(draft.id) + allTags().map(t => `<button class="utag pick${tagsOf(draft.id).includes(t) ? " on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")
+        + `<input class="newtag" placeholder="New tag">`
+        + `<select class="addb"><option value="">Add to board</option>${mine.boards.map(x => `<option value="${esc(x.id)}"${x.items.some(i => i.p === draft.id) ? " disabled" : ""}>${esc(x.name)}${x.items.some(i => i.p === draft.id) ? " (on it)" : ""}</option>`).join("")}<option value="__new">New board...</option></select>`;
+      ht0.querySelector(".addb").onchange = e => { let bd = mine.boards.find(x => x.id === e.target.value);
+        if (e.target.value === "__new") { const n = prompt("Name for the new board", `Board ${mine.boards.length + 1}`); if (n && n.trim()) bd = newBoard(n.trim()); }
+        if (bd) { addToBoard(bd, [draft.id]); toast(`Added to ${bd.name}`); } header(); if (ui.pos === "MINE") renderMine(); };
+      wireStars(ht0);
+      ht0.querySelectorAll("[data-tag]").forEach(x => x.onclick = () => { toggleTag(draft.id, x.dataset.tag); header(); if (ui.pos !== "MINE") renderAll(); else renderMine(); });
+      ht0.querySelector(".newtag").onkeydown = e => { const t = e.target.value.trim(); if (e.key !== "Enter" || !t) return;
+        if (!allTags().includes(t)) mine.custom.push(t); if (!tagsOf(draft.id).includes(t)) toggleTag(draft.id, t); else saveMine(); header(); renderAll(); }; }
     $("#hPos").innerHTML = `${esc(draft.pos)}${cls.k ?? ""}<small>${draft.year ? esc(draft.year) + " class" : ""}</small>`;
     $("#hMeta").innerHTML = [esc(draft.school), esc(draft.outcome)].filter(Boolean).join(SEP) || "&nbsp;";
     const ht = num(draft.career?.ht), wt = num(draft.career?.wt), b = breakoutOf(draft, cfg);
@@ -2774,6 +3004,7 @@ document.getElementById("fileImport").onchange = async e => {
   } catch (err) { alert("Could not read that file as a scouting backup."); }
   e.target.value = "";
 };
+document.getElementById("btnSel").onclick = () => { ui.selMode = !ui.selMode; sel.clear(); renderAll(); };
 document.querySelectorAll("#numSeg button").forEach(b => b.onclick = () => { ui.raw = b.dataset.n === "raw"; saveFilters(); renderAll(); });
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
@@ -2809,7 +3040,7 @@ document.getElementById("btnRemoveSample").onclick = () => {
 const SAMPLE_VERSION = 2;
 const LOCAL_ONLY = "nflScoutingLocalOnly";
 function startLocal() {
-  cloud = false; state = load();
+  cloud = false; state = load(); loadMineLocal();
   // empty board and sample never removed: show sample QBs so the board is not empty
   if (!state.players.length && !state.sampleDismissed) { state.players = sampleQBs(); state.sampleVersion = SAMPLE_VERSION; save(); }
   else if (state.players.some(p => p.sample) && state.sampleVersion !== SAMPLE_VERSION) {
@@ -2823,7 +3054,7 @@ function startLocal() {
 async function startCloud() {
   document.getElementById("auth").style.display = "none";
   document.getElementById("btnAuth").textContent = "Sign out";
-  try { await loadCloud(); renderAll(); }
+  try { await loadCloud(); await loadMineCloud(); renderAll(); }
   catch (err) {
     console.error(err); cloud = false;
     document.getElementById("auth").style.display = "";
