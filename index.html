@@ -1372,7 +1372,12 @@ function computeSeason(player, players, seasonId) {
   const [r] = scoreRows(cfg, popRows, [rowFor(player, cfg, seasonId)]);
   return { r, popN: popRows.length, cfg };
 }
-function computeAll(basis = ui.basis) { const o = {}; for (const p of POSITIONS) o[p] = applyBoost(computePos(p, state.players, basis)); return o; }
+// each position is graded on first read, so a page that shows one position grades only that one
+function computeAll(basis = ui.basis) {
+  const o = {};
+  for (const p of POSITIONS) Object.defineProperty(o, p, { enumerable: true, configurable: true, get() { const v = applyBoost(computePos(p, state.players, basis)); Object.defineProperty(o, p, { value: v, enumerable: true }); return v; } });
+  return o;
+}
 
 function tierInfo(g) {
   if (g === null || g === undefined) return null;
@@ -1726,6 +1731,7 @@ function renderBoardMobile(el, rows, all, film, cfg) {
 }
 function renderAll() {
   renderNav();
+  if (wrNeed()) ensureWr();
   const gloss = ui.pos === "GLOSSARY", mineP = ui.pos === "MINE", other = gloss || mineP;
   document.querySelector(".toolbar").style.display = other ? "none" : "";
   document.getElementById("fBar").style.display = other ? "none" : "";
@@ -3092,17 +3098,36 @@ function setSync(text, err) { const el = document.getElementById("sync"); el.tex
 let sharedCfg = null;
 const appDoc = () => { const { players, ...rest } = state; return mineCloud && sharedCfg ? { ...rest, ...JSON.parse(sharedCfg) } : rest; };
 
-async function fetchAll(table, select) {
+// WR rows (about 18,000) are fetched only when a view needs WRs, so the QB board opens fast
+let wrState = "", wrNeed = () => ["WR", "ALL", "MINE"].includes(ui.pos);
+async function ensureWr() {
+  if (!cloud || wrState) return;
+  wrState = "loading"; setSync("Loading WRs");
+  try {
+    const out = await fetchPages(() => sb.from("pff_rows").select("table_key,season,pff_id,row").in("table_key", ["wr_bio", "wr_season"])
+      .order("table_key").order("season").order("pff_id"));
+    pffCache = pffCache.concat(out);
+    const created = new Set(mergePff(out));
+    // players built from PFF rows are not edits: snapshot them so they are not written back
+    for (const p of state.players) if (created.has(p.id)) synced.set(p.id, JSON.stringify(p));
+    wrState = "done"; if (document.getElementById("sync").textContent === "Loading WRs") setSync("Saved"); renderAll();
+  } catch (err) { console.error(err); wrState = ""; setSync("WR load failed"); }
+}
+// Pages of 1000 rows, 6 requests at a time (one after another took 15+ seconds for the WR rows).
+// mk() must sort on a unique key: without a stable sort, page boundaries shift between requests and rows come back duplicated or missing
+async function fetchPages(mk, par = 6) {
   const out = [];
-  for (let from = 0; ; from += 1000) {
-    // a stable sort is required: without one, page boundaries shift between requests and rows come back duplicated or missing
-    let q = sb.from(table).select(select);
-    q = table === "pff_rows" ? q.not("table_key", "in", "(receiving_summary,receiving_depth)").order("table_key").order("season").order("pff_id") : q.order("id");
-    const { data, error } = await q.range(from, from + 999);
-    if (error) throw error;
-    out.push(...data); if (data.length < 1000) break;
+  for (let from = 0; ; from += 1000 * par) {
+    const got = await Promise.all(Array.from({ length: par }, (_, i) => mk().range(from + i * 1000, from + i * 1000 + 999)));
+    for (const { data, error } of got) { if (error) throw error; out.push(...data); }
+    if (got.some(g => g.data.length < 1000)) break;
   }
   return out;
+}
+async function fetchAll(table, select) {
+  return fetchPages(() => table === "pff_rows"
+    ? sb.from(table).select(select).not("table_key", "in", "(receiving_summary,receiving_depth,wr_season,wr_bio)").order("table_key").order("season").order("pff_id")
+    : sb.from(table).select(select).order("id"));
 }
 // Build QB seasons from the stored PFF rows. QBs not on the board are added (id "pff-<PFF id>") when they have a season
 // with enough pass attempts. Returns the ids of players it created.
