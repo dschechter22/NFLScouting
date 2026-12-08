@@ -512,6 +512,7 @@
   <div class="ctrl mf"><span>Min grade</span><input id="fMinGrade" type="number" min="0" max="120" step="1" placeholder="Any" style="width:52px"></div>
   <button class="btn mf" id="btnAddF">+ Filter</button>
   <button class="btn ghost mf" id="btnClrF">Clear filters</button>
+  <div class="ctrl mf" id="fArchWrap"><span>Type</span><select id="fArch"></select></div>
   <div class="ctrl mf"><span>Status</span><select id="fStatus"><option value="all">All</option><option value="drafted">Drafted</option><option value="prospect">Prospects</option></select></div>
   <div class="search">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -603,7 +604,9 @@ const COMP_SHRINK = 6;
 // Size midpoint (scores 50): set a little under the average NFL starter (75.0 in, 223 lb) so QBs of 6'2"-6'3" and
 // about 218 lb sit at average; the spread (SDs) is the NFL starters' own.
 const NFL_QB_SIZE = { ht: { mean: 74.5, sd: 1.77 }, wt: { mean: 218.0, sd: 9.8 } };
-const curveG = (z, sd = GRADE_SD, shift = 0) => clamp(50 + (shift || 0) + z * sd, 0, 100);
+// soft: above soft points, grades bend toward 100 instead of stopping there, so the very top keeps its order (no ties at 100)
+const curveG = (z, sd = GRADE_SD, shift = 0, soft = 0) => { const g = 50 + (shift || 0) + z * sd;
+  return soft > 0 && g > soft ? soft + (100 - soft) * Math.tanh((g - soft) / (100 - soft)) : clamp(g, 0, 100); };
 const fmt = v => v === null || v === undefined ? "-" : String(Math.round(v * 1000) / 1000);
 
 const QB_GROUPS = { epa:"Passing", p2s:"Passing", ypa:"Passing", aypa:"Passing", adot:"Passing", offt:"Passing",
@@ -684,26 +687,126 @@ function qbConfig() {
 // WR: yards per route run leads (the user's call: "YPRR is king"). v49: fit against NFL production (best season receiving
 // yards per game, 2019-2025 classes), which rewards youth and an early breakout far more than the draft does.
 // A season counts with 150+ routes (minAttempts holds routes for WRs). Breakout = first such season with a dominator of 15%+.
+// Drops, contested catches, avoided tackles and YAC depend on how a WR is used: deep targets are dropped more and
+// screens give more YAC. Each is measured against what an average WR would do on the same targets (league rates by target
+// depth from PFF's depth splits, or from aDOT before 2019), then shrunk toward average by volume, so a clean season on 150
+// targets beats a clean season on 30 and a 0% drop rate no longer ties.
+const WR_SHRINK = { drop: 20, cc: 8, avt: 20, yac: 20 };
+const WR_ADJ = [["yac", "YAC per reception over expected for his target depths", "YAC+", 1], ["avt", "Avoided tackles per 100 receptions over expected", "AVT+", 1],
+  ["drop", "Drop rate over expected for his target depths (lower is better)", "DROP+", -1], ["cc", "Contested catches per 100 contested targets over expected", "CC+", 1]];
+const WR_ADJ_W = { yac: 0, avt: 10, drop: 20, cc: 20 };
+function wrSeasonStats(r) {
+  const n = k => num(r[k]), rec = n("receptions") ?? 0, dr = n("dr") ?? 0, r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100;
+  return { yprr: n("yprr"), grd: n("grd"), dom: n("dom"), tprr: n("tprr"), adot: n("adot"), slot: n("slot"), ysh: n("ysh"), tsh: n("tsh"),
+    drop: n("xd") === null ? null : r1(100 * (dr - n("xd")) / (rec + dr + WR_SHRINK.drop)),
+    cc: n("xcr") === null ? null : r1(100 * ((n("ccr") ?? 0) - n("xcr")) / ((n("cct") ?? 0) + WR_SHRINK.cc)),
+    avt: n("xat") === null ? null : r1(100 * ((n("at") ?? 0) - n("xat")) / (rec + WR_SHRINK.avt)),
+    yac: n("xyac") === null || n("yac") === null ? null : r2((n("yac") - n("xyac")) * rec / (rec + WR_SHRINK.yac)),
+    dsh: n("dsh"), bsh: n("bsh"), msh: n("msh"), dgr: n("dgr") };
+}
+// ---------- WR archetypes and stat-based tags ----------
+// Career usage (seasons with 100+ routes, weighted by routes or targets) against every WR with a 150-route season.
+// Style scores are in SD units: deep = deep target share and aDOT; RAC = avoided tackles and YAC over expected, plus
+// behind-the-line share; contested = contested target share and contested catches over expected. Production = YPRR and
+// route grade. Checked in order:
+//  Slot: slot rate 60%+.  Complete: production 1.5+ SD with all three styles at +0.3 or better.
+//  Vertical X: deep and contested both +1.0 or better.  Field stretcher: deep +0.8.
+//  Otherwise the strongest style at +0.8: RAC weapon (Screen and gadget when the route grade is below average and 25%+
+//  of targets come behind the line) or Contested catch winner.  Else Possession (aDOT under 11) or Balanced outside.
+const WR_ARCH = { "Complete":"Produces at a high level and wins deep, after the catch and in contested spots",
+  "Slot":"Lines up in the slot on most snaps (60%+)", "Vertical X":"Wins deep and in contested catches; little after the catch",
+  "Field stretcher":"Deep target share and aDOT well above average", "RAC weapon":"Breaks tackles and gains yards after the catch beyond what his target depths predict",
+  "Screen and gadget":"After-the-catch production built on screens (25%+ of targets behind the line) with a below-average route grade",
+  "Contested catch winner":"Many contested targets, caught above the expected rate", "Possession":"Short to intermediate targets (aDOT under 11), no standout style",
+  "Balanced outside":"Outside receiver with no standout style" };
+let wrVer = 0, wrCache = null;
+function wrCareer(p) {
+  const all = (p.seasons || []).filter(s => s.pff && num(s.pff.attempts) !== null), q0 = all.filter(s => num(s.pff.attempts) >= 100), q = q0.length ? q0 : all;
+  if (!q.length) return null;
+  const st = (s, k) => num(s.stats?.[k]), pf = (s, k) => num(s.pff?.[k]) ?? 0;
+  const avg = (k, w) => { let a = 0, b = 0; for (const s of q) { const v = st(s, k), x = w(s); if (v !== null && x > 0) { a += v * x; b += x; } } return b ? a / b : null; };
+  const rt = s => pf(s, "attempts"), tg = s => pf(s, "targets"), sum = f => q.reduce((a, s) => a + f(s), 0);
+  const T = sum(tg), rec = sum(s => pf(s, "receptions")), cct = sum(s => pf(s, "cct"));
+  const ccr = sum(s => pf(s, "ccr")), xcr = sum(s => num(s.pff?.xcr) ?? 0), at = sum(s => pf(s, "at")), xat = sum(s => num(s.pff?.xat) ?? 0);
+  let ya = 0, yn = 0; for (const s of q) { const y = num(s.pff?.yac), x = num(s.pff?.xyac), r = pf(s, "receptions"); if (y !== null && x !== null) { ya += (y - x) * r; yn += r; } }
+  return { yprr: avg("yprr", rt), grd: avg("grd", rt), slot: avg("slot", rt), adot: avg("adot", tg), dsh: avg("dsh", tg), bsh: avg("bsh", tg),
+    ctsh: T ? 100 * cct / T : null, ccx: 100 * (ccr - xcr) / (cct + WR_SHRINK.cc), avtx: 100 * (at - xat) / (rec + WR_SHRINK.avt), yacx: yn ? ya / (yn + WR_SHRINK.yac) : null };
+}
+function wrData() {
+  const key = wrVer + ":" + state.players.length;
+  if (wrCache?.key === key) return wrCache;
+  const C = new Map(); for (const p of state.players) if (p.pos === "WR" && (p.seasons || []).some(s => num(s.pff?.attempts) >= 150)) { const c = wrCareer(p); if (c) C.set(p.id, c); }
+  const ms = {}; for (const k of ["yprr", "grd", "adot", "dsh", "bsh", "ctsh", "ccx", "avtx", "yacx"]) ms[k] = meanSd([...C.values()].map(c => c[k]).filter(v => v !== null && v !== undefined));
+  const z = (c, k) => c[k] === null || c[k] === undefined || !ms[k]?.sd ? null : (c[k] - ms[k].mean) / ms[k].sd;
+  const arch = new Map();
+  for (const [id, c] of C) {
+    const z0 = k => z(c, k) ?? 0, prod = (z0("yprr") + z0("grd")) / 2;
+    const deep = ((z(c, "dsh") ?? z0("adot")) + z0("adot")) / 2;
+    const rac = (z0("avtx") + z0("yacx")) / 2 + 0.5 * Math.max(0, z(c, "bsh") ?? -z0("adot")), con = (z0("ctsh") + z0("ccx")) / 2;
+    const sty = { deep, rac, con }; let a;
+    if ((c.slot ?? 0) >= 60) a = "Slot";
+    else if (prod >= 1.5 && deep >= 0.3 && rac >= 0.3 && con >= 0.3) a = "Complete";
+    else if (deep >= 1 && con >= 1) a = "Vertical X";
+    else if (deep >= 0.8) a = "Field stretcher";
+    else { const top = rac >= con ? "rac" : "con";
+      if (sty[top] >= 0.8) a = top === "rac" ? (z0("grd") < 0 && (c.bsh ?? 0) >= 25 ? "Screen and gadget" : "RAC weapon") : "Contested catch winner";
+      else a = (c.adot ?? 11) < 11 ? "Possession" : "Balanced outside"; }
+    arch.set(id, { a, sty, prod, c, grdZ: z(c, "grd") });
+  }
+  wrCache = { key, arch, ms }; return wrCache;
+}
+const wrArch = p => p?.pos === "WR" ? wrData().arch.get(p.id) || null : null;
+// athletic score from the combine: average z of speed score (weight x 200 / 40 time^4), vertical, broad jump, 3-cone and
+// shuttle (lower is better for the last two) against every combine WR on the board; needs 2+ measurements
+function wrAthZ() {
+  const rows = state.players.filter(p => p.pos === "WR" && p.combine).map(p => { const c = p.combine, wt = c.cwt || num(p.career?.wt);
+    return { id: p.id, v: { ss: c.forty && wt ? wt * 200 / c.forty ** 4 : null, vert: c.vert, broad: c.broad, cone: c.cone ? -c.cone : null, shuttle: c.shuttle ? -c.shuttle : null } }; });
+  const ms = {}; for (const k of ["ss", "vert", "broad", "cone", "shuttle"]) ms[k] = meanSd(rows.map(r => r.v[k]).filter(v => v !== null && v !== undefined));
+  const out = new Map(); for (const r of rows) { const zs = Object.entries(r.v).filter(([k, v]) => v !== null && v !== undefined && ms[k]?.sd).map(([k, v]) => (v - ms[k].mean) / ms[k].sd);
+    if (zs.length >= 2) out.set(r.id, zs.reduce((a, b) => a + b, 0) / zs.length); }
+  return out;
+}
+// stat-based default tags (no grade boost): route running from career route grade (Elite +2 SD, Plus +1 SD, Poor -1 SD
+// against WRs with a 150-route season) and athleticism from the combine (Elite athlete +1.0, Plus athlete +0.4 of the
+// athletic score)
+const WR_STAT_TAGS = new Set(["Elite route running", "Plus route running", "Poor route running", "Elite athlete", "Plus athlete"]);
+function setWrStatTags() {
+  const { arch } = wrData(), ath = wrAthZ();
+  for (const p of state.players) { if (p.pos !== "WR") continue;
+    const t = [], g = arch.get(p.id)?.grdZ, a = ath.get(p.id);
+    if (g !== null && g !== undefined) { if (g >= 2) t.push("Elite route running"); else if (g >= 1) t.push("Plus route running"); else if (g <= -1) t.push("Poor route running"); }
+    if (a !== undefined) { if (a >= 1) t.push("Elite athlete"); else if (a >= 0.4) t.push("Plus athlete"); }
+    const base = (DEFAULT_PTAGS.get(p.id) || []).filter(x => !WR_STAT_TAGS.has(x)), all = [...base, ...t];
+    if (all.length) DEFAULT_PTAGS.set(p.id, all); else DEFAULT_PTAGS.delete(p.id); }
+}
+// player page: archetype with its style scores, and combine results
+function wrFacts(p, fact) {
+  if (p.pos !== "WR") return "";
+  const a = wrArch(p), c = p.combine, sg = x => (x >= 0 ? "+" : "") + x.toFixed(1);
+  let h = a ? `<div class="fact" title="${esc(WR_ARCH[a.a])}. Style scores in SD against college WRs: deep ${sg(a.sty.deep)}, after the catch ${sg(a.sty.rac)}, contested ${sg(a.sty.con)}; production ${sg(a.prod)}."><div class="k">Type</div><div class="v">${esc(a.a)}<small>deep ${sg(a.sty.deep)}, RAC ${sg(a.sty.rac)}, contested ${sg(a.sty.con)}</small></div></div>` : "";
+  if (c) h += fact("Combine", [c.forty ? `${c.forty.toFixed(2)} 40` : "", c.vert ? `${c.vert}" vert` : "", c.broad ? `${c.broad}" broad` : ""].filter(Boolean).join(", ") || "-");
+  return h;
+}
 function wrConfig() {
   return {
     population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 15,
     // level of play, fit against draft slot: FCS seasons x0.6 (compMult 40), Group of 5 seasons x0.8 (g5Mult 20)
-    zCap: 4, compMult: 40, g5Mult: 20, compTalentShare: 0, gradeShift: 0, gradeSd: 12, ageMult: 60, ageOldAt: 24, ageOldPen: 0,
+    // softTop 85: grades above 85 bend toward 100 instead of tying there
+    zCap: 4, compMult: 40, g5Mult: 20, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
     seasonFields: [],
     metrics: [
-      {...metric("yprr", "Yards per route run", "YPRR", 1, "season"), group:"Receiving", weight:200},
+      // weights refit against NFL production and draft slot (v50); drops, contested catches and size add little measurable
+      // signal beyond YPRR, route grade and breakout age, so they carry small weights
+      {...metric("yprr", "Yards per route run", "YPRR", 1, "season"), group:"Receiving", weight:250},
       {...metric("grd",  "PFF route grade", "RTE GRD", 1, "season"), group:"Receiving", weight:100},
-      {...metric("dom",  "Dominator: share of team receiving yards and TDs (avg of the two)", "DOM%", 1, "season"), group:"Receiving", weight:60},
+      {...metric("dom",  "Dominator: share of team receiving yards and TDs (avg of the two)", "DOM%", 1, "season"), group:"Receiving", weight:40},
       {...metric("tprr", "Targets per route %", "TPRR", 1, "season"), group:"Receiving", weight:0},
-      {...metric("yac",  "Yards after catch per reception", "YAC/R", 1, "season"), group:"Receiving", weight:0},
-      {...metric("avt",  "Avoided tackles per 100 receptions", "AVT", 1, "season"), group:"Receiving", weight:0},
-      {...metric("drop", "Drop rate %", "DROP%", -1, "season"), group:"Receiving", weight:0},
-      {...metric("cc",   "Contested catch rate %", "CC%", 1, "season"), group:"Receiving", weight:10},
-      {...metric("adot", "Average depth of target", "ADOT", 1, "season"), group:"Receiving", weight:0},
+      ...WR_ADJ.map(([id, name, short, dir]) => ({...metric(id, name, short, dir, "season"), group:"Receiving", weight: WR_ADJ_W[id]})),
+      {...metric("adot", "Average depth of target", "ADOT", 1, "season"), group:"Receiving", weight:20},
       {...metric("slot", "Slot rate %", "SLOT%", -1, "season"), group:"Receiving", weight:0},
       {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first 150-route season with a 15%+ dominator)"}]), weight:80},
-      // height showed no link to draft slot (AUC 0.49); weight did (0.78) but not to NFL production (rank correlation 0.00), so weight 0
-      {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:0}
+      // height showed no link to draft slot (AUC 0.49); weight did (0.78) but barely to NFL production
+      {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:20}
     ],
     film: { include:true, weight:50, categories: PLACEHOLDER_FILM.WR.map(n => cat(uid(), n, 10)) }
   };
@@ -715,7 +818,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : p === "WR" ? wrConfig() : placeholderConfig(p);
-  return { version:49, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:50, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -768,6 +871,16 @@ function v3to4(s) {
 // v48: WR model (replaces the empty WR placeholder; film categories you set are kept)
 function v47to48(s) { const w = s.config?.WR; if (s.config && (!w || !(w.metrics || []).length)) { const n = wrConfig(); if (w?.film?.categories?.length) n.film = w.film; s.config.WR = n; } s.version = 48; return s; }
 // v49: WR defaults refit to NFL production; values still at the v48 defaults move, ones you changed stay
+// v50: drops, contested catches, avoided tackles and YAC are measured against expectation for the WR's target depths
+// (renamed), grades bend toward 100 above 85, and weights still at v49 defaults move to the refit
+function v49to50(s) { const w = s.config?.WR;
+  if (w && (w.metrics || []).length) {
+    for (const [id, name, short] of WR_ADJ) { const m = w.metrics.find(m => m.id === id); if (m) { m.name = name; m.short = short; if (m.inputs?.[0]?.id === id) m.inputs[0].name = name; } }
+    w.softTop ??= 85; if (w.ageMult === 60) w.ageMult = 40;
+    for (const [id, a, b] of [["yprr", 200, 250], ["dom", 60, 40], ["cc", 10, 20], ["drop", 0, 20], ["avt", 0, 10], ["adot", 0, 20], ["size", 0, 20]]) { const m = w.metrics.find(m => m.id === id); if (m && m.weight === a) m.weight = b; }
+  }
+  s.version = 50; return s;
+}
 function v48to49(s) { const w = s.config?.WR;
   if (w && (w.metrics || []).length) {
     for (const [k, a, b] of [["ageMult", 20, 60], ["breakoutGrade", 20, 15]]) if (w[k] === a) w[k] = b;
@@ -1034,6 +1147,7 @@ function migrate(s) {
   if (s.version === 46) s = v46to47(s);
   if (s.version === 47) s = v47to48(s);
   if (s.version === 48) s = v48to49(s);
+  if (s.version === 49) s = v49to50(s);
   return s;
 }
 function load() {
@@ -1044,8 +1158,8 @@ let state = load();
 function save() { if (cloud) { saveMineCfg(); queueSync(); } else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
 let ui = { pos:"QB", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", tier:"", cmp:[], cmpOn:false };
-try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.tags = Array.isArray(f.tags) ? f.tags : []; ui.tagMode = ["all", "any", "only", "none"].includes(f.tagMode) ? f.tagMode : "all"; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; ui.raw = !!f.raw; ui.pageSize = [20, 50, 100, 200].includes(f.pageSize) ? f.pageSize : 50; } catch (e) {}
-const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ raw: !!ui.raw, pageSize: ui.pageSize, minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, tier: ui.tier, tags: ui.tags, tagMode: ui.tagMode, cmp: ui.cmp, cmpOn: ui.cmpOn }));
+try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.arch = f.arch ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.tags = Array.isArray(f.tags) ? f.tags : []; ui.tagMode = ["all", "any", "only", "none"].includes(f.tagMode) ? f.tagMode : "all"; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; ui.raw = !!f.raw; ui.pageSize = [20, 50, 100, 200].includes(f.pageSize) ? f.pageSize : 50; } catch (e) {}
+const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ raw: !!ui.raw, pageSize: ui.pageSize, minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, tier: ui.tier, arch: ui.arch, tags: ui.tags, tagMode: ui.tagMode, cmp: ui.cmp, cmpOn: ui.cmpOn }));
 
 // ---------- grading engine ----------
 function meanSd(values) {
@@ -1195,7 +1309,7 @@ function scoreRows(cfg, popRows, rows) {
   const adjSt = meanSd(popRows.map(adjOf));
   // the Comp column shows the same schedule score the multiplier uses (FBS-only, shrunk); FCS seasons show the minimum (-2 SD)
   const compZ = r => r.fbs === false ? -2 : (x => cSt && x !== null ? clamp((x - cSt.mean) / cSt.sd, -3, 3) : null)(compScore(r));
-  return rows.map(r => { const o = one(r); if (cM && o.mz && "comp" in o.mz) o.mz.comp = compZ(r); o.mult = multOf(r); o.amult = ageMultOf(r); o.age = r.age; const a = adjOf(r); o.grade = a !== null && adjSt ? curveG((a - adjSt.mean) / adjSt.sd, cfg.gradeSd ?? GRADE_SD, cfg.gradeShift) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
+  return rows.map(r => { const o = one(r); if (cM && o.mz && "comp" in o.mz) o.mz.comp = compZ(r); o.mult = multOf(r); o.amult = ageMultOf(r); o.age = r.age; const a = adjOf(r); o.grade = a !== null && adjSt ? curveG((a - adjSt.mean) / adjSt.sd, cfg.gradeSd ?? GRADE_SD, cfg.gradeShift, cfg.softTop) : null; o.v = r.v; o.film = r.film; o.season = r.season; o.force = r.force || {}; return o; });
 }
 // Age on Sept 1 of the season year (roughly season start)
 function ageInSeason(dob, year) {
@@ -1360,7 +1474,7 @@ function computeTwoPath(pos, players, cfgOverride) {
   const res = new Map();
   for (const p of list) { const b = base.res.get(p.id), x = score.get(p.id);
     if (!x || !st || !st.sd) { res.set(p.id, b); continue; }
-    const g = curveG((x.s - st.mean) / st.sd, cfg.gradeSd ?? GRADE_SD, cfg.gradeShift);
+    const g = curveG((x.s - st.mean) / st.sd, cfg.gradeSd ?? GRADE_SD, cfg.gradeShift, cfg.softTop);
     res.set(p.id, { ...(b || {}), ...x.info.best.o, inPop: inPop(p), filmInfo: b?.filmInfo ?? filmOf(p, cfg), grade: g, blendGrade: b?.grade ?? null, two: x.info, bestYear: x.info.best.year }); }
   return { res, popN: base.popN, cfg };
 }
@@ -1426,6 +1540,8 @@ function renderToolbar(results) {
     sel.value = ui[key];
   }
   document.getElementById("fStatus").value = ui.status;
+  document.getElementById("fArchWrap").style.display = ui.pos === "WR" ? "" : "none";
+  document.getElementById("fArch").innerHTML = `<option value="">Any</option>` + Object.keys(WR_ARCH).map(a => `<option${a === ui.arch ? " selected" : ""}>${esc(a)}</option>`).join("");
   renderFilterBar(); renderPlaceFilters(results); renderCompareBar();
   const note = document.getElementById("popNote");
   if (all) { note.innerHTML = `<span class="pop">Grades are relative to each position's own curve</span>`; return; }
@@ -1560,6 +1676,7 @@ function renderBoard(results) {
   let rows = visiblePlayers().map(p => ({p, r: results[p.pos].res.get(p.id)})).filter(({p, r}) => {
     if (ui.cmpOn) return true;   // comparison shows exactly the chosen players
     if (ui.school && schoolOf(p, r) !== ui.school) return false;
+    if (ui.arch && ui.pos === "WR" && wrArch(p)?.a !== ui.arch) return false;
     if (ui.conf) { const c = ui.conf === "FBS" || ui.conf === "FCS" ? divOf(p, r) : confOf(p, r); if (c !== ui.conf) return false; }
     if (ui.tier) { const [op, lab] = [ui.tier.slice(0, 2), ui.tier.slice(3)], t = state.tiers.find(t => t.label === lab);
       if (t) { const g = r?.grade; if (g === null || g === undefined) return false;
@@ -1581,6 +1698,7 @@ function renderBoard(results) {
       case "pos": return p.pos;
       case "pick": return num(p.pick) ?? 9999;
       case "age": return ageOf(p, r)?.age ?? 99;
+      case "arch": return wrArch(p)?.a ?? "~";
     }
     if (key.startsWith("m:")) { const z = r.mz[key.slice(2)]; return z ?? -99; }
     if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]) ?? -1;
@@ -1590,7 +1708,7 @@ function renderBoard(results) {
   rows.sort((a,b) => { const x = val(a,key), y = val(b,key); return (x>y?1:x<y?-1:0) * dir; });
   // pages: a new filter, sort or position starts again at page 1
   boardRows = rows;
-  const sig = JSON.stringify([ui.pos, ui.view, ui.sort, ui.vf, ui.tags, ui.tagMode, ui.school, ui.conf, ui.tier, ui.minAtt, ui.minGrade, ui.status, ui.search, ui.yearFrom, ui.yearTo, ui.basis, ui.cmpOn]);
+  const sig = JSON.stringify([ui.pos, ui.view, ui.sort, ui.vf, ui.arch, ui.tags, ui.tagMode, ui.school, ui.conf, ui.tier, ui.minAtt, ui.minGrade, ui.status, ui.search, ui.yearFrom, ui.yearTo, ui.basis, ui.cmpOn]);
   if (sig !== pageSig) { pageSig = sig; ui.page = 0; ui.cursor = -1; }
   const ps = ui.pageSize || 50; pageCount = Math.max(1, Math.ceil(rows.length / ps)); ui.page = clamp(ui.page || 0, 0, pageCount - 1);
   boardOff = ui.page * ps; renderPager(rows.length); renderSelBar();
@@ -1623,6 +1741,8 @@ function renderBoard(results) {
       return `<td class="${c}" title="${[r.mult && r.mult !== 1 ? `Competition x${r.mult.toFixed(3)}` : "", r.amult && r.amult !== 1 ? `Age x${r.amult.toFixed(3)}` : ""].filter(Boolean).join(", ")}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${r.boost ? `<span class="bst" title="Includes your tag boost">${r.boost > 0 ? "+" : ""}${r.boost}</span>` : ""}${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
     });
     col("Overall", c => `<th class="${c}">Tier</th>`, (p, r, c) => `<td class="${c}">${chipHtml(r.grade)}</td>`);
+    if (ui.pos === "WR") col("Overall", c => th("arch", "Type", c, "WR archetype from college usage and skills (see the glossary)"), (p, r, c) => { const a = wrArch(p);
+      return `<td class="${c}">${a ? `<span class="arch" title="${esc(WR_ARCH[a.a])}">${esc(a.a)}</span>` : `<span class="dimt">-</span>`}</td>`; });
     if (!all) {
       for (const m of cfg.metrics) col(groupOf(m), c => th("m:" + m.id, m.short || m.name, (m.weight > 0 ? "" : "off ") + c, `${m.name}: ${m.dir > 0 ? "higher" : "lower"} is better, weight ${m.weight}`), (p, r, c) => {
         const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
@@ -1647,7 +1767,7 @@ function renderBoard(results) {
   el.innerHTML = h + `</tbody></table>`;
   el.querySelectorAll("th[data-k]").forEach(t => t.onclick = () => {
     const k = t.dataset.k;
-    ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:["name","pick","pos"].includes(k) ? 1 : -1};
+    ui.sort = ui.sort.key === k ? {key:k, dir:-ui.sort.dir} : {key:k, dir:["name","pick","pos","arch"].includes(k) ? 1 : -1};
     renderBoard(computeAll());
   });
   el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => ui.selMode ? pickRow(tr) : openPlayer(tr.dataset.id, film ? "film" : "overview"));
@@ -1752,11 +1872,11 @@ function renderAll() {
 const MINE_KEY = "nflScoutingMine";
 const DEFAULT_TAGS = ["Elite arm", "Plus arm", "Weak arm", "Elite athleticism", "Plus athleticism", "Poor athleticism", "Plus creation OOS", "Poor creation OOS", "Elite pocket awareness", "Plus pocket awareness", "Poor pocket awareness", "Oblivious in pocket", "Plus processing", "Slow processing", "Plus leadership"];
 // WR tags: a starting set with no grade boost (set boosts in My Board); Plus leadership is shared with QBs
-const WR_TAGS = ["Elite speed", "Plus speed", "Poor speed", "Elite route running", "Plus route running", "Poor route running", "Plus hands", "Poor hands", "Plus contested catch", "Poor contested catch", "Plus YAC", "Plus release", "Poor release"];
+const WR_TAGS = ["Elite speed", "Plus speed", "Poor speed", "Elite route running", "Plus route running", "Poor route running", "Plus hands", "Poor hands", "Plus contested catch", "Poor contested catch", "Plus YAC", "Plus release", "Poor release", "Elite athlete", "Plus athlete"];
 const BUILTIN_TAGS = [...DEFAULT_TAGS, ...WR_TAGS];
 const tagPos = t => WR_TAGS.includes(t) ? ["WR"] : t === "Plus leadership" ? ["QB", "WR"] : DEFAULT_TAGS.includes(t) ? ["QB"] : null;   // null = custom, any position
 // one grade per tool: picking one of these clears the others in its group
-const TAG_GROUPS = [["Elite speed", "Plus speed", "Poor speed"], ["Elite route running", "Plus route running", "Poor route running"], ["Plus hands", "Poor hands"], ["Plus contested catch", "Poor contested catch"], ["Plus release", "Poor release"], ["Elite arm", "Plus arm", "Weak arm"], ["Elite athleticism", "Plus athleticism", "Poor athleticism"], ["Plus creation OOS", "Poor creation OOS"], ["Elite pocket awareness", "Plus pocket awareness", "Poor pocket awareness", "Oblivious in pocket"], ["Plus processing", "Slow processing"]];
+const TAG_GROUPS = [["Elite athlete", "Plus athlete"], ["Elite speed", "Plus speed", "Poor speed"], ["Elite route running", "Plus route running", "Poor route running"], ["Plus hands", "Poor hands"], ["Plus contested catch", "Poor contested catch"], ["Plus release", "Poor release"], ["Elite arm", "Plus arm", "Weak arm"], ["Elite athleticism", "Plus athleticism", "Poor athleticism"], ["Plus creation OOS", "Poor creation OOS"], ["Elite pocket awareness", "Plus pocket awareness", "Poor pocket awareness", "Oblivious in pocket"], ["Plus processing", "Slow processing"]];
 const STAR_SVG = `<svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const DEFAULT_BOOST = { "Elite arm":4, "Elite athleticism":3, "Plus arm":2, "Weak arm":-3, "Plus athleticism":1, "Poor athleticism":-3, "Plus creation OOS":3, "Poor creation OOS":-3, "Elite pocket awareness":0, "Plus pocket awareness":0, "Poor pocket awareness":0, "Oblivious in pocket":0, "Plus processing":2, "Slow processing":-3, "Plus leadership":2 };
 const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ ...DEFAULT_BOOST } });
@@ -2089,10 +2209,10 @@ function openPlayer(id, tab = "overview") {
       fact("Weight", wt === null ? "-" : `${wt} lbs`) +
       fact("College", esc(draft.school) || "-") +
       fact("Draft age", draftAge === null ? "-" : draftAge.toFixed(1)) +
-      fact("Breakout age", b.neverBrokeOut ? "Never" : b.age === null ? "-" : Number(b.age).toFixed(1));
+      fact("Breakout age", b.neverBrokeOut ? "Never" : b.age === null ? "-" : Number(b.age).toFixed(1)) + wrFacts(draft, fact);
     const comps = cfg.metrics.map(m => ({ label: m.short || m.name, title: m.name, z: r.mz[m.id], off: m.weight <= 0 }))
       .concat([{ label: "Film", title: "Film grade", z: r.fz, off: !cfg.film.include }]);
-    $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "two" ? "Best season (grade: peak or sustained)" : ui.basis === "blend" ? "Best season (grade: final + best)" : "Final season"}</span></div>
+    $("#hChart").innerHTML = `<div class="hpanel-t"><span>Grade components</span><span style="font-weight:600;opacity:.75">${ui.basis === "two" && cfg.twoPath ? "Best season (grade: peak or sustained)" : ui.basis === "blend" || ui.basis === "two" ? "Best season (grade: final + best)" : "Final season"}</span></div>
       <div class="vbars">${comps.map(c => { const s = c.z === null || c.z === undefined ? null : curve(c.z);
         return `<div class="vbar" title="${esc(c.title)}: ${s === null ? "no data" : Math.round(s)}"><div class="col ${s === null ? "na" : ""} ${c.off ? "off" : ""}" style="height:${s === null ? 3 : Math.max(3, s)}%${s === null ? "" : `;background:var(--f${bucket(s)})`}">${s === null ? "" : `<span class="val">${Math.round(s)}</span>`}</div></div>`; }).join("")}</div>
       <div class="vlabels">${comps.map(c => `<div title="${esc(c.title)}">${esc(c.label)}</div>`).join("")}</div>
@@ -2725,6 +2845,12 @@ function renderGlossary() {
     ${table(row("film", "Film grade", `${cfg.film.include ? `Included, weight ${cfg.film.weight}` : "Excluded from overall grade"}<br>${cfg.film.categories.map(c => `${esc(c.name)} ${c.pts}`).join(", ")} (of ${totalPts} pts)`))}
     <div class="section-title">Draft and outcome</div>
     ${table(row("pick", "Draft pick", "") + row("outcome", "NFL outcome score", "Weight Lab only"))}
+    ${pos === "WR" ? `<div class="section-title">WR archetypes</div>
+    <div class="method"><p>Set from college usage and skills (career seasons with 100+ routes), against every WR with a 150-route season. Style scores are in standard deviations: <b>deep</b> = deep target share and aDOT, <b>RAC</b> = avoided tackles and YAC over expected plus share of targets behind the line, <b>contested</b> = share of targets that were contested and contested catches over expected. Checked in order:</p>
+    <p>${Object.entries(WR_ARCH).map(([k, v]) => `<b>${esc(k)}.</b> ${esc(v)}.`).join(" ")}</p>
+    <p>Rules: Slot at a 60%+ slot rate; Complete with production (YPRR and route grade) 1.5+ SD and all three styles +0.3 or better; Vertical X with deep and contested both +1.0; Field stretcher with deep +0.8; then RAC weapon or Contested catch winner when that style is +0.8; otherwise Possession (aDOT under 11) or Balanced outside. Archetypes describe; they do not change the grade.</p>
+    <p><b>Adjusted stats.</b> DROP+, CC+, AVT+ and YAC+ compare each season with what an average WR would do on the same targets (league rates by target depth from PFF's depth splits, or from aDOT before 2019), then shrink toward average by volume (${WR_SHRINK.drop} catchable balls for drops, ${WR_SHRINK.cc} contested targets, ${WR_SHRINK.avt} receptions). A clean season on 150 targets now beats a clean season on 30, and deep targets are expected to be dropped more often than screens.</p>
+    <p><b>Stat tags</b> (no grade boost): Elite, Plus and Poor route running from career route grade (+2, +1 and -1 SD); Elite and Plus athlete from combine testing (speed score, jumps and agility drills).</p></div>` : ""}
     <div class="section-title">How grades are calculated</div>
     <div class="method">
       <p><b>The curve.</b> Each stat is converted to a z-score against the population (drafted ${pos}s unless changed in Settings): how many standard deviations above or below the population average it is. The score is 50 + 16.7 x z, capped at 0 and 100. So 50 is average, 66.7 is one standard deviation above, and 83.3 is two above.</p>
@@ -2894,8 +3020,8 @@ const PFF_TABLES = {
   wr_season: {
     label: "WR season", src: "PFF receiving", pos: "WR",
     detect: () => false,
-    map: r => ({ yprr: num(r.yprr), grd: num(r.grd), dom: num(r.dom), tprr: num(r.tprr), yac: num(r.yac), avt: num(r.avt), drop: num(r.drop), cc: num(r.cc), adot: num(r.adot), slot: num(r.slot), ysh: num(r.ysh), tsh: num(r.tsh) }),
-    keep: ["routes", "targets", "receptions", "yards", "td", "games", "ogr", "tdsh", "cct"],
+    map: wrSeasonStats,
+    keep: ["routes", "targets", "receptions", "yards", "td", "games", "ogr", "tdsh", "cct", "drop", "cc", "yac", "avt", "dr", "ccr", "at", "xcr", "xat", "xyac"],
     apply(p, se, r) { se.pff.attempts = num(r.routes); se.cfbd = { ...(se.cfbd || {}), fbs: r.fbs === null || r.fbs === undefined ? null : !!r.fbs, conf: r.conf || null }; }
   },
   // WR bio (one row per WR): date of birth and draft slot (nflverse, then CFBD), recruiting class, roster height and weight
@@ -2910,6 +3036,7 @@ const PFF_TABLES = {
         const mine = p[k] !== "" && p[k] !== null && p[k] !== undefined && String(p[k]) !== String(prev ?? "");
         if (!mine) { p[k] = v; p.nsrc[k] = v; } };
       set("dob", r.dob); set("pick", r.draft_pick); set("year", r.draft_year);
+      if ([r.forty, r.vert, r.broad, r.cone, r.shuttle].some(v => num(v) !== null)) p.combine = { forty: num(r.forty), vert: num(r.vert), broad: num(r.broad), cone: num(r.cone), shuttle: num(r.shuttle), cwt: num(r.cwt) };
       if (num(r.hs_class) !== null) { p.hsClass = num(r.hs_class); p.hsSrc = r.hs_src || null; }
       for (const k of ["ht", "wt"]) { const v = num(r[k]), prev = p.csrc[k], mine = num(p.career[k]) !== null && !(prev && num(p.career[k]) === prev.v);
         if (v !== null && !mine) { p.career[k] = v; p.csrc[k] = { y: 0, v }; } }
@@ -3160,6 +3287,7 @@ function mergePff(rows) {
     // each table feeds one position (QB tables have no pos)
     for (const r of rs) if ((PFF_TABLES[r.table_key].pos || "QB") === p.pos) applyPffRow(p, r.table_key, r.season, r.row, true);
   }
+  if (rows.some(r => r.table_key === "wr_season" || r.table_key === "wr_bio")) { wrVer++; setWrStatTags(); }
   return created;
 }
 async function loadCloud() {
@@ -3287,8 +3415,8 @@ document.getElementById("btnAddF").onclick = () => { ui.vf.push({ key: "m:" + (s
 document.getElementById("fFrom").onchange = e => { ui.yearFrom = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fTo").onchange = e => { ui.yearTo = e.target.value; renderBoard(computeAll()); };
 document.getElementById("btnClrF").onclick = () => {
-  Object.assign(ui, { vf: [], tags: [], tier: "", conf: "", school: "", minAtt: "", minGrade: "", status: "all", search: "" });
-  for (const [id, v] of [["fTier", ""], ["fConf", ""], ["fSchool", ""], ["fMinAtt", ""], ["fMinGrade", ""], ["fStatus", "all"], ["fSearch", ""]]) document.getElementById(id).value = v;
+  Object.assign(ui, { vf: [], tags: [], arch: "", tier: "", conf: "", school: "", minAtt: "", minGrade: "", status: "all", search: "" });
+  for (const [id, v] of [["fTier", ""], ["fConf", ""], ["fSchool", ""], ["fMinAtt", ""], ["fMinGrade", ""], ["fStatus", "all"], ["fSearch", ""], ["fArch", ""]]) document.getElementById(id).value = v;
   saveFilters(); renderFilterBar(); renderTagFilter(); renderBoard(computeAll());
 };
 // tag filter: any number of tags, matched as all / any / none of them
@@ -3314,6 +3442,7 @@ document.getElementById("tagMenu").onclick = e => e.stopPropagation();
 document.addEventListener("click", () => document.getElementById("tagMenu").classList.remove("open"));
 renderTagFilter();
 document.getElementById("fStatus").onchange = e => { ui.status = e.target.value; renderBoard(computeAll()); };
+document.getElementById("fArch").onchange = e => { ui.arch = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(computeAll()); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
 document.getElementById("btnSample").onclick = () => {

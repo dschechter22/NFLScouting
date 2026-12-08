@@ -62,5 +62,13 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [ ] WR default tags and tag boosts
 - [x] WR model refit to NFL production (best season receiving yards per game, 2019 to 2025 classes): YPRR 200, route grade 100, dominator 60, breakout age 80 (15% dominator), contested catch 10, age +/-60%, size/YAC/drops 0. Late-round hit AUC 0.52 to 0.60
 - [x] WR ages: 95% of graded WRs (date of birth, recruiting class by roster link or name, JUCO class, or an estimate from the first college season)
+- [x] WR v2 (state v50): drops, contested catches, avoided tackles and YAC measured against expectation for the WR's target depths (PFF depth splits, aDOT before 2019) and shrunk by volume; weights refit to NFL production plus draft slot: YPRR 250, route grade 100, dominator 40, contested 20, drops 20, size 20, aDOT 20, avoided tackles 10, breakout 80, age +/-40%; grades bend toward 100 above 85 (no ties at 100)
+- [x] Tested and not adopted: peak/sustained two-path for WRs (no better than best + final), middle aDOT (no signal), raw drop rate (runs backwards: better WRs see more deep targets)
+- [x] WR archetypes from usage and skills (Complete, Slot, Vertical X, Field stretcher, RAC weapon, Screen and gadget, Contested catch winner, Possession, Balanced outside): board column, filter, player page, glossary
+- [x] Stat tags, no boost: Elite/Plus/Poor route running (career route grade +2/+1/-1 SD), Elite/Plus athlete (nflverse combine)
+- [x] WR rows trimmed to players with a 20-catch season (3,381 players, 8,900 seasons)
+- [ ] QB archetypes
+- [ ] QB rows: skip players who never threw 100 passes in a season (about half the passing rows); needs a check that QB grades do not move
+- [ ] Combine for 2027 prospects (after the February 2027 combine); pro days are not in nflverse
 - [ ] PFF data for BYU, Liberty and New Mexico State 2018 to 2022 is missing (no receiving or passing): Puka Nacua, Zach Wilson, Malik Willis
 - [ ] Combine testing (40 time) if a source is added
