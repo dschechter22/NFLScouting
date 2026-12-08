@@ -30,11 +30,16 @@ Requests recorded 2026-12-08. Status is updated as items ship.
 
 ## Model
 - [ ] Bo Nix and Jaxson Dart grade too low for their production: find why (age?) and fix
+  - Found: Nix loses about 1 SD to the behind-LOS penalty (Oregon screens) and 0.5 to the age-23 penalty. Removing the age penalty raises draft fit (AUC 0.916 to 0.927); awaiting approval. Dart is 12th of all QBs at 87.7, close to his pick.
 - [ ] Size: bigger penalty for small QBs who are not elite producers (Lopez, Mensah, Sayin); smaller for elite producers (Kyler Murray)
+  - Size scaling by best pass grade added in Settings (off). It barely moves Mensah or Sayin, because each had a 92 pass-grade season; fit gain is small (rho +0.005).
 - [ ] Breakout age: weigh it more, together with the other stats
+  - Weight 50 (from 25) raises rho 0.537 to 0.545 alongside the age change; awaiting approval. Fixed a bug: breakout age counted tiny samples (Sellers' 4-pass 2023 season).
 - [ ] Deal-breakers: a non-elite producer with a deal-breaker stat (for example 0 size, very high behind-LOS share) should not climb on other strengths; a QB with no deal-breakers and elite traits should stand out
+  - Deal-breaker penalty added in Settings (off): it lowers draft fit at every setting tested (AUC 0.927 to 0.918 or lower).
 - [ ] Rushing floor relative to passing ability, with credit for rushing production against strong competition (SEC)
 - [ ] Specific cases to check: Arch Manning (elite Y/A, AY/A, EPA, good breakout age and size) below Jared Curtis; Drew Mestemaker below Tyree Davis (West Florida); LaNorris Sellers (elite breakout age and rushing)
+  - Under the current defaults Arch (65.7) is above Curtis (59.7) and Mestemaker (64.9) above Ty'ray Davis (63.1); no Tyree Davis (West Florida) in the data. Sellers never reached an 80 pass grade on 150+ attempts, so he has no breakout.
 
 ## Done
 - [x] Team strength share of competition set to 0

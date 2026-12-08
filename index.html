@@ -557,7 +557,7 @@ function cat(id, name, pts) { return {id, name, pts}; }
 
 function twoPathDefaults() {
   return { minDb:100, compW:0.5, eliteFrom:80, eliteW:0.3, multiW:0.4, multiCap:2, g5Disc:0.5, g5Credit:0.25,
-    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1, wpnW:0.15, wpnFrom:1, wpnCap:1, wpnWaiveLo:82, wpnWaiveHi:86, badW:0.3, badFrom:70, badExempt:89, zBoostFrom:2, zBoostW:0,
+    lowFrom:80, lowW:0.8, susK:1.4, topN:3, fill:0.5, youthAt:20.5, youthW:0.1, finalW:0.5, oldAt:23, oldW:0.8, blosW:0.8, blosWaive:1, blosCap:1, wpnW:0.15, wpnFrom:1, wpnCap:1, wpnWaiveLo:82, wpnWaiveHi:86, badW:0.3, badFrom:70, badExempt:89, blosEliteLo:0, blosEliteHi:0, sizeLo:0, sizeHi:0, sizeLowX:1, sizeHighX:1, dbPen:0, dbZ:-1.5, dbElite:90, zBoostFrom:2, zBoostW:0,
     mods:["size","blos","bko"] };
 }
 function qbConfig() {
@@ -631,7 +631,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:44, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:45, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -676,6 +676,8 @@ function v3to4(s) {
   return s;
 }
 // v44: team strength share of competition back to 0 (it rewarded weak teams in strong conferences and lowered the fit).
+// v45: optional elite-season behind-LOS waiver, size scaling by production and deal-breaker penalty, all off
+function v44to45(s) { const t = s.config?.QB?.twoPath; if (t) for (const [k, v] of Object.entries({ blosEliteLo:0, blosEliteHi:0, sizeLo:0, sizeHi:0, sizeLowX:1, sizeHighX:1, dbPen:0, dbZ:-1.5, dbElite:90 })) t[k] ??= v; s.version = 45; return s; }
 function v43to44(s) { const q = s.config?.QB; if (q && q.compTalentShare === 0.33) q.compTalentShare = 0; s.version = 44; return s; }
 // v43: off-target % weighted 140 (was 70); new medium-depth pass grade (weight 30); offense grade, clean-pocket grade and
 // sack % added for reference at weight 0 (no added draft signal in testing).
@@ -923,6 +925,7 @@ function migrate(s) {
   if (s.version === 41) s = v41to42(s);
   if (s.version === 42) s = v42to43(s);
   if (s.version === 43) s = v43to44(s);
+  if (s.version === 44) s = v44to45(s);
   return s;
 }
 function load() {
@@ -1094,7 +1097,7 @@ function breakoutOf(p, cfg) {
   // PFF seasons: breakout = age in the first season with the minimum attempts and a PFF pass grade at or above breakoutGrade
   const gthr = cfg.breakoutGrade;
   if (gthr != null && (p.seasons || []).some(s => s.pff)) {
-    const ss = seasonsOf(p).filter(s => s.pff && num(s.pff.attempts) >= minAtt(cfg) && num(s.stats?.pgr) !== null);
+    const ss = seasonsOf(p).filter(s => s.pff && num(s.pff.attempts) >= (cfg.bkoMinAttempts ?? minAtt(cfg)) && num(s.stats?.pgr) !== null);
     const first = ss.find(s => num(s.stats.pgr) >= gthr), manualB = num(p.career?.bko);
     if (first) { const a = ageAt(p, first.year); if (a) return { age: a.age, auto:true, year:first.year, grade:num(first.stats.pgr), est:a.est }; }
     if (manualB !== null) return { age: manualB, auto:false };
@@ -1162,6 +1165,9 @@ const TP_FIELDS = [
   ["blosW","Behind-LOS penalty per SD below average",0.05], ["blosWaive","Repeat-grade credit that waives it",0.1], ["blosCap","Behind-LOS penalty cap",0.05],
   ["wpnW","Weapons penalty per SD of receiver talent",0.05], ["wpnFrom","Weapons penalty starts at (SD above average)",0.1], ["wpnCap","Weapons penalty cap",0.05], ["wpnWaiveLo","Weapons penalty fades out from grade",0.5], ["wpnWaiveHi","Weapons penalty gone at grade",0.5],
   ["badW","Peak path: penalty per 10 pass-grade points below the bad-season line",0.05], ["badFrom","Bad-season line (pass grade)",1], ["badExempt","No bad-season penalty once a QB reaches (pass or offense grade)",0.5],
+  ["blosEliteLo","Behind-LOS waiver by best pass grade: starts at (0 = off)",0.5], ["blosEliteHi","Behind-LOS waiver by best pass grade: full at",0.5],
+  ["sizeLo","Size scaling: best pass grade at or under (0 = off)",0.5], ["sizeHi","Size scaling: best pass grade at or over",0.5], ["sizeLowX","Below-average size counts this many times for the lower producer",0.1], ["sizeHighX","... and this many times for the elite producer",0.1],
+  ["dbPen","Deal-breaker penalty per trait (size or behind-LOS z at or below the line), 0 = off",0.05], ["dbZ","Deal-breaker line (z)",0.1], ["dbElite","No deal-breaker penalty with a best pass grade of",0.5],
   ["zBoostFrom","Outlier boost starts at (SD)",0.1], ["zBoostW","Outlier boost weight (0 = off)",0.05]];
 function twoPathNote(r) {
   const t = r.two, f = x => (x >= 0 ? "+" : "") + x.toFixed(2);
@@ -1175,7 +1181,7 @@ function computeTwoPath(pos, players, cfgOverride) {
   if (!tp) return base;
   const inPop = inPopFn(cfg), list = players.filter(p => p.pos === pos), pop = list.filter(inPop);
   const popRows = pop.flatMap(p => gradedSeasons(p, cfg).map(s => rowFor(p, cfg, s.id)));
-  const cfg0 = { ...cfg, minAttempts: 0 }, graded = new Map(list.map(p => [p.id, new Set(gradedSeasons(p, cfg).map(s => s.id))]));
+  const cfg0 = { ...cfg, minAttempts: 0, bkoMinAttempts: minAtt(cfg) }, graded = new Map(list.map(p => [p.id, new Set(gradedSeasons(p, cfg).map(s => s.id))]));
   const counts = (p, s) => s.pff && num(s.pff.dropbacks) !== null ? num(s.pff.dropbacks) >= tp.minDb : graded.get(p.id).has(s.id);
   const items = list.flatMap(p => seasonsOf(p).filter(s => counts(p, s)).map(s => ({ p, s })));
   const sc = scoreRows(cfg, popRows, items.map(x => rowFor(x.p, cfg0, x.s.id)));
@@ -1214,15 +1220,23 @@ function computeTwoPath(pos, players, cfgOverride) {
     const sust = tp.susK * topAvg + tp.youthW * youth + tp.multiW * multiS - tp.lowW * low;
     // behind-LOS penalty: only a below-average best season counts, and repeat high grades waive it (fully at blosWaive of
     // repeat-grade credit, about one more 90 season against a Power 4 schedule)
-    const bz = best.o.mz?.blos, waive = tp.blosWaive > 0 ? clamp(multiS / tp.blosWaive, 0, 1) : 0;
+    // an elite best season (pass grade from blosEliteLo to blosEliteHi) also waives it
+    const eW = tp.blosEliteHi > tp.blosEliteLo && best.pg !== null ? clamp((best.pg - tp.blosEliteLo) / (tp.blosEliteHi - tp.blosEliteLo), 0, 1) : 0;
+    const bz = best.o.mz?.blos, waive = Math.max(eW, tp.blosWaive > 0 ? clamp(multiS / tp.blosWaive, 0, 1) : 0);
     const blosPen = Math.min(tp.blosCap ?? Infinity, (tp.blosW ?? 0) * (bz == null ? 0 : Math.max(0, -bz))) * (1 - waive);
     // receiver talent: weapons z of the seasons the grade rests on (peak: best and final season, sustained: top seasons)
     const used = peak >= sust ? [[best, 1 - tp.finalW], [fin, tp.finalW]] : srt.slice(0, tp.topN).map(z => [z, 1]);
     const wu = used.filter(([z]) => z.wz !== null), wsum = wu.reduce((a, [, w]) => a + w, 0);
     const wpnZ = wsum ? wu.reduce((a, [z, w]) => a + w * z.wz, 0) / wsum : null;
     const wpnRaw = wpnZ === null ? 0 : Math.min(tp.wpnCap ?? Infinity, (tp.wpnW ?? 0) * Math.max(0, wpnZ - (tp.wpnFrom ?? 1)));
-    const prod = Math.max(peak, sust) - blosPen;
-    let modT = 0; for (const m of modMs) { const z = best.o.mz?.[m.id]; if (z === null || z === undefined) continue;
+    // deal-breakers: without an elite season (best pass grade under dbElite), each of size and behind-LOS at or below dbZ costs dbPen
+    const dbN = tp.dbPen && (best.pg ?? 0) < (tp.dbElite ?? 90) ? ["size", "blos"].filter(id => (best.o.mz?.[id] ?? 0) <= (tp.dbZ ?? -1.5)).length : 0;
+    const prod = Math.max(peak, sust) - blosPen - dbN * (tp.dbPen ?? 0);
+    // a below-average size counts sizeLowX times for a best pass grade at or under sizeLo, sizeHighX times at or over sizeHi
+    const sT = tp.sizeHi > tp.sizeLo && best.pg !== null ? clamp((best.pg - tp.sizeLo) / (tp.sizeHi - tp.sizeLo), 0, 1) : null;
+    const sizeX = sT === null ? 1 : (tp.sizeLowX ?? 1) + sT * ((tp.sizeHighX ?? 1) - (tp.sizeLowX ?? 1));
+    let modT = 0; for (const m of modMs) { let z = best.o.mz?.[m.id]; if (z === null || z === undefined) continue;
+      if (m.id === "size" && z < 0) z *= sizeX;
       modT += m.weight * (m.zmap ? zmapPull(m.zmap, clamp(50 + z * CURVE_SD, 0, 100)) : z); }
     score.set(p.id, { s: wAll ? (prod * wProd + modT) / wAll : prod, info: { path: peak >= sust ? "peak" : "sustained", peak, sust, best, fin, topAvg, youth, multiS, low, old, badPen, blosPen, waive, modT: wAll ? modT / wAll : 0, wpnZ, wpnRaw, wpnK: wAll ? wProd / wAll : 1 } });
   }
