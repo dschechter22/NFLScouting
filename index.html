@@ -476,15 +476,17 @@ const PLACEHOLDER_FILM = {
   S:   ["Range","Coverage","Run Support","Ball Skills","Tackling","Instincts"]
 };
 const DEFAULT_TIERS = [
-  {label:"Generational", min:95}, {label:"Elite", min:90}, {label:"Round 1", min:85}, {label:"Round 1/2", min:75},
-  {label:"Day 2", min:60}, {label:"Day 3", min:55}, {label:"UDFA/Camp", min:50}, {label:"Not NFL Ready", min:0}
+  {label:"Generational", min:95}, {label:"Elite", min:90}, {label:"Round 1", min:85}, {label:"Round 2", min:80},
+  {label:"Day 2", min:70}, {label:"Day 3", min:60}, {label:"UDFA", min:0}
 ];
+// the v20-v35 default cutoffs, replaced in v36 when unedited
+const PREV_TIERS = [95, 90, 85, 75, 60, 55, 50, 0];
 // How a size score counts in the overall grade: [score, pull in SD]. Above NFL starter size (50) is barely a plus;
 // below it the penalty grows: 30 counts as -1.2 SD, 10 as -2.7, 0 as -3.8 (a straight line would be -1.2, -2.4, -3).
 const SIZE_ZMAP = [[0, -3.8], [10, -2.7], [30, -1.2], [50, 0], [100, 0.3]];
 const OLD_SIZE_ZMAP = [[0, -5], [10, -3.4], [30, -1.4], [50, 0], [100, 0.3]];
 const OLD_TIERS = [76.3, 68.8, 61.3, 53.8, 46.3, 0];
-const TIER_COLORS = ["#6d3fa8","#c99700","#139a55","#2f9e7a","#1d8a8a","#4f7a5c","#6b7a72","#c2272d"];
+const TIER_COLORS = ["#6d3fa8","#c99700","#139a55","#2f9e7a","#1d8a8a","#4f7a5c","#6b7a72"];
 const SCOPES = { season:"Per season", career:"Career / profile", starts:"Auto: total starts", breakout:"Auto: breakout age" };
 
 const uid = () => Math.random().toString(36).slice(2,10);
@@ -581,7 +583,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:35, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:36, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -625,6 +627,9 @@ function v3to4(s) {
   s.version = 4;
   return s;
 }
+// v36: tiers by grade: Round 2 80-85, Day 2 70-80, Day 3 60-70, UDFA below 60. Tiers you edited are kept.
+function v35to36(s) { const mins = (s.tiers || []).map(t => t.min).sort((a, b) => b - a);
+  if (!s.tiers || JSON.stringify(mins) === JSON.stringify(PREV_TIERS)) s.tiers = structuredClone(DEFAULT_TIERS); s.version = 36; return s; }
 // v35: behind-LOS penalty capped at 1.0.
 function v34to35(s) { const t = s.config?.QB?.twoPath; if (t) t.blosCap ??= 1; s.version = 35; return s; }
 // v34: behind-LOS penalty raised to 0.8 per SD.
@@ -840,6 +845,7 @@ function migrate(s) {
   if (s.version === 32) s = v32to33(s);
   if (s.version === 33) s = v33to34(s);
   if (s.version === 34) s = v34to35(s);
+  if (s.version === 35) s = v35to36(s);
   return s;
 }
 function load() {
