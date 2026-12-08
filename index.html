@@ -513,23 +513,25 @@ function cat(id, name, pts) { return {id, name, pts}; }
 function qbConfig() {
   return {
     population: "all", minStartsForMax: 1, breakoutQbr: 50, breakoutGrade: 80, minAttempts: 150,
+    // stat scores are capped at this many SD from average (shown scores still stop at 0 and 100)
+    zCap: 4,
     // competition multiplier: the overall grade is scaled up or down by up to this many percent, by schedule strength
     compMult: 15,
     // share of the competition blend that comes from the team talent edge (the rest is opponent pass defense)
     compTalentShare: 0,
     // age multiplier: younger than average in the graded season scales the grade up, older scales it down
-    ageMult: 20,
+    ageMult: 10,
     // extra age penalty: this % per year over ageOldAt, compounding
     ageOldAt: 24, ageOldPen: 10,
     // per-season inputs that feed calculations but are not graded directly
     seasonFields: [{id:"qbr", name:"QBR", short:"QBR"}],
     metrics: [
-      {...metric("epa",  "EPA/play", "EPA", 1, "season"), weight:30},
+      {...metric("epa",  "EPA/play", "EPA", 1, "season"), weight:60},
       {...metric("p2s",  "Pressure-to-sack %", "P2S%", -1, "season"), weight:15},
       // Y/A is off by default: it correlates 0.94 with AY/A, so weighting both counts yardage efficiency twice
       {...metric("ypa",  "Y/A", "Y/A", 1, "season"), weight:0},
-      {...metric("aypa", "AY/A", "AY/A", 1, "season"), weight:70},
-      {...metric("adot", "aDOT", "aDOT", 1, "season"), weight:65},
+      {...metric("aypa", "AY/A", "AY/A", 1, "season"), weight:90},
+      {...metric("adot", "aDOT", "aDOT", 1, "season"), weight:40},
       {...metric("offt", "Off-target %", "OT%", -1, "season"), weight:70},
       // PFF throw-quality rates: graded on the throw itself, so they hold up when the supporting cast inflates the results stats
       {...metric("pgr", "PFF pass grade", "PASS GRD", 1, "season"), weight:120},
@@ -550,7 +552,7 @@ function qbConfig() {
       {...metric("comp", "Competition", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (starts)"}, {id:"tgap", name:"Team strength edge over opponents, SRS (starts)"}]), weight:0},
       // shown for reference only (weight 0): experience is a draft consideration, not part of the prospect grade
       {...metric("exp",  "Experience", "EXP", 1, "starts", [{id:"starts", name:"Career starts"}]), weight:0},
-      metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first PFF pass grade of 80+)"}]),
+      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first PFF pass grade of 80+)"}]), weight:25},
       // Size: height and weight each z-scored, then averaged, so taller AND heavier scores highest
       // Size is scored against NFL starters, not college QBs: 50 = the combine size of an average NFL starting QB
       // (QBs with a 250+ attempt season since 2016, nflverse combine data: 75.0 in, SD 1.77; 223 lb, SD 9.8),
@@ -571,7 +573,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : placeholderConfig(p);
-  return { version:29, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:30, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -614,6 +616,14 @@ function v3to4(s) {
   }
   s.version = 4;
   return s;
+}
+// v30: score cap 4 SD, EPA 60, AY/A 90, aDOT 40, age multiplier 10%, breakout 25, minimum attempts 150.
+function v29to30(s) {
+  const q = s.config?.QB; if (!q) { s.version = 30; return s; }
+  const set = (id, from, to) => { const m = q.metrics.find(m => m.id === id); if (m && m.weight === from) m.weight = to; };
+  set("epa", 30, 60); set("aypa", 70, 90); set("adot", 65, 40); set("bko", 50, 25);
+  q.zCap ??= 4; if (q.ageMult === 20) q.ageMult = 10; q.minAttempts = 150;
+  s.version = 30; return s;
 }
 // v29: retuned toward how top prospects grade: PFF grade 120, BTT 70, behind-LOS 30 at the average midpoint, pressure trio 15
 // each, size 30, competition 15% with no team-strength share, age multiplier 20%, breakout from the first 80+ PFF grade.
@@ -806,6 +816,7 @@ function migrate(s) {
   if (s.version === 26) s = v26to27(s);
   if (s.version === 27) s = v27to28(s);
   if (s.version === 28) s = v28to29(s);
+  if (s.version === 29) s = v29to30(s);
   return s;
 }
 function load() {
