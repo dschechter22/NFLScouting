@@ -10,6 +10,10 @@
     var t = localStorage.getItem("nflScoutingTheme");
     if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t);
+    // layout: saved choice, otherwise mobile on narrow screens
+    var l = localStorage.getItem("nflScoutingLayout");
+    if (!l) l = window.matchMedia && window.matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
+    document.documentElement.setAttribute("data-layout", l);
   })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -290,6 +294,70 @@
     .frow { grid-template-columns:120px 1fr 60px 30px; }
     .dbody, .dhead, .dfoot { padding-left:16px; padding-right:16px; }
   }
+  /* ---------- mobile layout ---------- */
+  [data-layout="mobile"] .topbar-in { flex-wrap:wrap; gap:6px; padding:10px 12px; }
+  [data-layout="mobile"] .brand { font-size:22px; width:100%; display:flex; align-items:center; }
+  [data-layout="mobile"] .topbar-in > .spacer { display:none; }
+  [data-layout="mobile"] .topbar .btn { height:32px; padding:0 10px; font-size:13px; }
+  [data-layout="mobile"] .sync { display:none; }
+  [data-layout="mobile"] .posnav { padding:0 6px; }
+  [data-layout="mobile"] .toolbar { padding:10px 12px; gap:6px; }
+  [data-layout="mobile"] .toolbar > .spacer { display:none; }
+  [data-layout="mobile"] .toolbar .search { flex:1 1 100%; }
+  [data-layout="mobile"] .toolbar .search input { width:100%; }
+  [data-layout="mobile"] #popNote { flex:1 1 100%; font-size:12px; }
+  [data-layout="mobile"] main { padding:0 12px 40px; max-width:620px; margin:0 auto; }
+  [data-layout="mobile"] .toolbar, [data-layout="mobile"] .topbar-in { max-width:620px; margin:0 auto; }
+  [data-layout="mobile"] .dbody, [data-layout="mobile"] .dhead, [data-layout="mobile"] .dfoot { padding-left:14px; padding-right:14px; }
+  /* player view on phones: the whole drawer scrolls, close stays in the corner, grade sits under the name */
+  [data-layout="mobile"] .drawer { overflow-y:auto; }
+  [data-layout="mobile"] .dbody { flex:none; overflow:visible; }
+  [data-layout="mobile"] .dfoot { position:sticky; bottom:0; z-index:2; }
+  [data-layout="mobile"] .dhead { padding-top:14px; }
+  [data-layout="mobile"] .dhead .dtitle { font-size:28px; padding-right:44px; }
+  [data-layout="mobile"] .hero { grid-template-columns:1fr; gap:14px; }
+  [data-layout="mobile"] .hero > div:last-child { order:1; }
+  [data-layout="mobile"] .hero > .hpanel { order:2; }
+  [data-layout="mobile"] .hgrade { flex-direction:row; align-items:baseline; gap:10px; }
+  [data-layout="mobile"] .hgrade .n { font-size:40px; }
+  [data-layout="mobile"] #dClose { position:fixed; top:10px; right:10px; z-index:5; background:var(--surface); border:1px solid var(--line2); color:var(--text); }
+  [data-layout="mobile"] .dtabs { overflow-x:auto; scrollbar-width:none; }
+  @media (max-width: 760px) {
+    .drawer { overflow-y:auto; }
+    .dbody { flex:none; overflow:visible; }
+    .dfoot { position:sticky; bottom:0; z-index:2; }
+    .dhead { padding-top:14px; }
+    .dhead .dtitle { font-size:28px; padding-right:44px; }
+    .hero { grid-template-columns:1fr; gap:14px; }
+    .hero > div:last-child { order:1; }
+    .hero > .hpanel { order:2; }
+    .hgrade { flex-direction:row; align-items:baseline; gap:10px; }
+    .hgrade .n { font-size:40px; }
+    #dClose { position:fixed; top:10px; right:10px; z-index:5; background:var(--surface); border:1px solid var(--line2); color:var(--text); }
+    .dtabs { overflow-x:auto; scrollbar-width:none; }
+  }
+  .mobile-only { display:none; }
+  [data-layout="mobile"] .mobile-only { display:inline-flex; }
+  [data-layout="mobile"] .toolbar:not(.showf) .mf { display:none; }
+  .msort { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--head); color:var(--head-t); font-family:var(--font-cond); font-weight:700; font-size:13px; letter-spacing:.05em; text-transform:uppercase; }
+  .msort select { flex:1; height:30px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; padding:0 6px; font-weight:600; text-transform:none; letter-spacing:0; }
+  .msort button { height:30px; min-width:44px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; font-family:var(--font-cond); font-weight:700; cursor:pointer; }
+  .mcard { padding:12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .mcard:last-child { border-bottom:none; }
+  .mcard:nth-child(even) { background-image:linear-gradient(var(--stripe), var(--stripe)); }
+  .mtop { display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; }
+  .mrk { font-family:var(--font-cond); font-weight:700; font-size:16px; color:var(--muted); text-align:center; }
+  .mname { font-family:var(--font-cond); font-weight:700; font-size:19px; line-height:1.1; }
+  .msub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .mgrade { text-align:right; }
+  .mgrade .gnum { font-size:26px; display:block; line-height:1; }
+  .mgrade .chip { margin-top:4px; }
+  .mcomps { display:flex; gap:6px; margin-top:10px; padding-left:38px; overflow-x:auto; scrollbar-width:none; }
+  .mcomps::-webkit-scrollbar { display:none; }
+  .mcomp { flex:none; text-align:center; }
+  .mcomp .sc { min-width:38px; font-size:14px; padding:3px 0; }
+  .mcomp .ml { font-family:var(--font-cond); font-size:11px; font-weight:700; letter-spacing:.04em; color:var(--muted); margin-top:2px; text-transform:uppercase; }
+  .mcomp.off { opacity:.45; }
   .sync { font-size:12px; color:var(--bar-muted); margin-right:4px; white-space:nowrap; }
   .sync.err { color:#ff8a80; }
   #auth { position:fixed; inset:0; z-index:60; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -302,6 +370,7 @@
     <div class="brand">Scouting<b>Board</b></div>
     <span class="spacer"></span>
     <span class="sync" id="sync"></span>
+    <button class="btn" id="btnLayout" title="Switch between the mobile and desktop layouts"></button>
     <button class="btn" id="btnTheme" title="Switch light / dark"></button>
     <button class="btn" id="btnCfg">Settings</button>
     <div class="menu-wrap">
@@ -327,13 +396,14 @@
   <div class="seg" id="viewSeg"><button data-v="stats">Grades</button><button data-v="film">Film</button></div>
   <div class="ctrl" id="basisWrap"><span>Season</span>
     <select id="fBasis"><option value="final">Final season</option><option value="max">Best season</option></select></div>
-  <label class="check" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
-  <div class="ctrl"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
-  <div class="ctrl"><span>Status</span><select id="fStatus"><option value="all">All</option><option value="drafted">Drafted</option><option value="prospect">Prospects</option></select></div>
+  <button class="btn mobile-only" id="btnFilters">Filters</button>
+  <label class="check mf" id="filmWrap"><input type="checkbox" id="fFilm">Film in grade</label>
+  <div class="ctrl mf"><span>Draft class</span><select id="fFrom"></select><span>to</span><select id="fTo"></select></div>
+  <div class="ctrl mf"><span>Status</span><select id="fStatus"><option value="all">All</option><option value="drafted">Drafted</option><option value="prospect">Prospects</option></select></div>
   <div class="search">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="fSearch" placeholder="Search players or schools"></div>
-  <button class="btn" id="btnLab">Weight Lab</button>
+  <button class="btn mf" id="btnLab">Weight Lab</button>
   <span class="spacer"></span>
   <span id="popNote"></span>
 </div>
@@ -792,6 +862,7 @@ function renderBoard(results) {
   rows.sort((a,b) => { const x = val(a,key), y = val(b,key); return (x>y?1:x<y?-1:0) * dir; });
 
   const el = document.getElementById("board");
+  if (rows.length && isMobile()) return renderBoardMobile(el, rows, all, film, cfg);
   if (!rows.length) {
     el.innerHTML = `<div class="empty"><h3>No players yet</h3>Add a player to start building your ${all ? "" : ui.pos + " "}board.${ui.pos === "QB" || all ? `<div style="margin-top:14px"><button class="btn" onclick="loadSample()">Load sample QBs</button></div>` : ""}</div>`;
     return;
@@ -845,6 +916,33 @@ function renderBoard(results) {
     renderBoard(computeAll());
   });
   el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.id, film ? "film" : "overview"));
+}
+const isMobile = () => document.documentElement.getAttribute("data-layout") === "mobile";
+// Phone layout: one card per player (rank, name, age, grade, tier) with the component scores in a swipeable row.
+function renderBoardMobile(el, rows, all, film, cfg) {
+  const {key, dir} = ui.sort;
+  const opts = [["grade", "Overall grade"], ["age", "Age"], ["name", "Name"]];
+  if (film) { opts[0] = ["film", "Film grade"]; for (const fc of cfg.film.categories) opts.push(["f:" + fc.id, fc.name]); }
+  else if (!all) { for (const m of cfg.metrics) opts.push(["m:" + m.id, m.name]); opts.push(["film", "Film"]); }
+  else opts.push(["film", "Film"]);
+  const age = p => { const a = ageOf(p, null); return a ? `${a.est ? "~" : ""}${a.age.toFixed(1)} yrs` : ""; };
+  const comp = (label, s, text, off) => `<div class="mcomp${off ? " off" : ""}"><span class="sc ${scoreCls(s)}">${text}</span><div class="ml">${esc(label)}</div></div>`;
+  const comps = (p, r) => {
+    if (film) return cfg.film.categories.map(fc => { const v = num(p.film?.[fc.id]); return comp(fc.name, v === null ? null : v * 10, v ?? "-", false); }).join("");
+    if (all) return "";
+    return cfg.metrics.map(m => { const z = r.mz[m.id], sc = z === null || z === undefined ? null : curve(z); return comp(m.short || m.name, sc, sc === null ? "-" : Math.round(sc), !(m.weight > 0)); }).join("")
+      + comp("Film", r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), !cfg.film.include);
+  };
+  const g = r => film ? r.film : r.grade;
+  el.innerHTML = `<div class="msort"><span>Sort</span><select id="mSort">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <button id="mDir" title="Reverse order">${dir < 0 ? "High" : "Low"}</button></div>`
+    + rows.map(({p, r}, i) => `<div class="mcard" data-id="${p.id}"><div class="mtop"><div class="mrk">${i + 1}</div>
+        <div><div class="mname">${esc(p.name)}</div><div class="msub">${subline(p)}${age(p) ? SEP + age(p) : ""}</div></div>
+        <div class="mgrade"><span class="gnum">${g(r) === null ? "-" : g(r).toFixed(1)}</span>${film ? "" : chipHtml(r.grade)}</div></div>
+        ${comps(p, r) ? `<div class="mcomps">${comps(p, r)}</div>` : ""}</div>`).join("");
+  el.querySelector("#mSort").onchange = e => { const k = e.target.value; ui.sort = {key:k, dir:["name","pick","pos"].includes(k) ? 1 : -1}; renderBoard(computeAll()); };
+  el.querySelector("#mDir").onclick = () => { ui.sort = {key, dir:-dir}; renderBoard(computeAll()); };
+  el.querySelectorAll(".mcard").forEach(c => c.onclick = () => openPlayer(c.dataset.id, film ? "film" : "overview"));
 }
 function renderAll() {
   renderNav();
@@ -1871,6 +1969,10 @@ document.addEventListener("click", () => menu.classList.remove("open"));
 document.getElementById("btnAdd").onclick = () => openPlayer(null);
 document.getElementById("btnCfg").onclick = openSettings;
 document.getElementById("btnLab").onclick = openLab;
+document.getElementById("btnFilters").onclick = () => {
+  const on = document.querySelector(".toolbar").classList.toggle("showf");
+  document.getElementById("btnFilters").textContent = on ? "Hide filters" : "Filters";
+};
 function paintThemeBtn() {
   const dark = document.documentElement.getAttribute("data-theme") !== "light";
   document.getElementById("btnTheme").textContent = dark ? "Light mode" : "Dark mode";
@@ -1882,6 +1984,16 @@ document.getElementById("btnTheme").onclick = () => {
   paintThemeBtn();
 };
 paintThemeBtn();
+function paintLayoutBtn() { document.getElementById("btnLayout").textContent = isMobile() ? "Desktop view" : "Mobile view"; }
+function setLayout(l, save) {
+  document.documentElement.setAttribute("data-layout", l);
+  if (save) localStorage.setItem("nflScoutingLayout", l);
+  paintLayoutBtn(); renderAll();
+}
+document.getElementById("btnLayout").onclick = () => setLayout(isMobile() ? "desktop" : "mobile", true);
+// follow the screen size until the user picks a layout
+if (window.matchMedia) window.matchMedia("(max-width: 760px)").addEventListener("change", e => { if (!localStorage.getItem("nflScoutingLayout")) setLayout(e.matches ? "mobile" : "desktop", false); });
+paintLayoutBtn();
 document.getElementById("btnCsv").onclick = exportCsv;
 document.getElementById("btnPff").onclick = () => document.getElementById("filePff").click();
 document.getElementById("filePff").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) await openPffImport(fs); };
