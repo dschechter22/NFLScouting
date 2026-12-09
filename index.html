@@ -741,11 +741,15 @@ function wrSeasonStats(r) {
 // Style scores are in SD units: deep = deep target share and aDOT; RAC = avoided tackles and YAC over expected, plus
 // behind-the-line share; contested = contested target share and contested catches over expected. Production = YPRR and
 // route grade. Checked in order:
+//  Alpha: a 150+ route season with YPRR over 2.5, avoided tackles over expected above 0, aDOT 8+, and a dominator of 25%+
+//  or route grade over 88; plus 180+ lb and a model grade of 80+ (the board's current grade).
 //  Slot: slot rate 60%+.  Complete: production 1.5+ SD with all three styles at +0.3 or better.
 //  Vertical X: deep and contested both +1.0 or better.  Field stretcher: deep +0.8.
 //  Otherwise the strongest style at +0.8: RAC weapon (Screen and gadget when the route grade is below average and 25%+
 //  of targets come behind the line) or Contested catch winner.  Else Possession (aDOT under 11) or Balanced outside.
-const WR_ARCH = { "Complete":"Produces at a high level and wins deep, after the catch and in contested spots",
+const WR_ALPHA = { yprr: 2.5, avt: 0, adot: 8, dom: 25, grd: 88, wt: 180, grade: 80 };
+const WR_ARCH = { "Alpha":"A true number one: an efficient, high-volume season (YPRR, dominator or route grade) on real routes that breaks tackles, at 180+ lb and an 80+ grade",
+  "Complete":"Produces at a high level and wins deep, after the catch and in contested spots",
   "Slot":"Lines up in the slot on most snaps (60%+)", "Vertical X":"Wins deep and in contested catches; little after the catch",
   "Field stretcher":"Deep target share and aDOT well above average", "RAC weapon":"Breaks tackles and gains yards after the catch beyond what his target depths predict",
   "Screen and gadget":"After-the-catch production built on screens (25%+ of targets behind the line) with a below-average route grade",
@@ -771,6 +775,7 @@ function wrData() {
   const ms = {}; for (const k of ["yprr", "grd", "adot", "dsh", "bsh", "ctsh", "ccx", "avtx", "yacx"]) ms[k] = meanSd([...C.values()].map(c => c[k]).filter(v => v !== null && v !== undefined));
   const z = (c, k) => c[k] === null || c[k] === undefined || !ms[k]?.sd ? null : (c[k] - ms[k].mean) / ms[k].sd;
   const arch = new Map();
+  const byId = new Map(state.players.map(q => [q.id, q]));
   for (const [id, c] of C) {
     const z0 = k => z(c, k) ?? 0, prod = (z0("yprr") + z0("grd")) / 2;
     const deep = ((z(c, "dsh") ?? z0("adot")) + z0("adot")) / 2;
@@ -783,11 +788,16 @@ function wrData() {
     else { const top = rac >= con ? "rac" : "con";
       if (sty[top] >= 0.8) a = top === "rac" ? (z0("grd") < 0 && (c.bsh ?? 0) >= 25 ? "Screen and gadget" : "RAC weapon") : "Contested catch winner";
       else a = (c.adot ?? 11) < 11 ? "Possession" : "Balanced outside"; }
-    arch.set(id, { a, sty, prod, c, grdZ: z(c, "grd") });
+    const pl = byId.get(id), A = WR_ALPHA;
+    const alphaOk = (num(pl?.career?.wt) ?? 0) >= A.wt && (pl?.seasons || []).some(s => (num(s.pff?.attempts) ?? 0) >= 150 && num(s.stats?.yprr) > A.yprr
+      && (num(s.stats?.avt) ?? -99) > A.avt && num(s.stats?.adot) >= A.adot && (num(s.stats?.dom) >= A.dom || num(s.stats?.grd) > A.grd));
+    arch.set(id, { a, sty, prod, c, grdZ: z(c, "grd"), alphaOk });
   }
   wrCache = { key, arch, ms }; return wrCache;
 }
-const wrArch = p => p?.pos === "WR" ? wrData().arch.get(p.id) || null : null;
+// Alpha also needs the board's current model grade, so it is applied here rather than cached
+const wrArch = p => { if (p?.pos !== "WR") return null; const x = wrData().arch.get(p.id) || null;
+  return x?.alphaOk && (lastResults?.WR?.res.get(p.id)?.grade ?? 0) >= WR_ALPHA.grade ? { ...x, a: "Alpha" } : x; };
 // every WR who did each drill at the NFL combine, 2000 to 2026 (nflverse), as 101 percentile points (0th to 100th)
 const WR_DRILL_Q = {"forty":[4.21,4.28,4.31,4.32,4.33,4.34,4.35,4.35,4.36,4.37,4.37,4.38,4.39,4.39,4.39,4.4,4.4,4.41,4.41,4.42,4.42,4.42,4.42,4.43,4.43,4.43,4.43,4.44,4.44,4.45,4.45,4.45,4.46,4.46,4.46,4.46,4.47,4.47,4.47,4.48,4.48,4.48,4.48,4.49,4.49,4.49,4.5,4.5,4.5,4.5,4.5,4.51,4.51,4.51,4.51,4.52,4.52,4.52,4.52,4.53,4.53,4.53,4.54,4.54,4.54,4.54,4.55,4.55,4.55,4.56,4.56,4.56,4.56,4.57,4.57,4.57,4.58,4.58,4.58,4.59,4.59,4.59,4.6,4.6,4.6,4.61,4.61,4.62,4.62,4.63,4.63,4.64,4.65,4.66,4.66,4.68,4.69,4.7,4.73,4.76,4.85],"vert":[26.0,27.5,28.5,29.5,30.0,30.5,30.5,31.0,31.0,31.5,31.5,32.0,32.0,32.0,32.0,32.5,32.5,32.5,32.5,33.0,33.0,33.0,33.0,33.0,33.5,33.5,33.5,33.5,33.5,33.5,34.0,34.0,34.0,34.0,34.0,34.5,34.5,34.5,34.5,34.5,34.5,34.5,35.0,35.0,35.0,35.0,35.0,35.5,35.5,35.5,35.5,35.5,35.5,36.0,36.0,36.0,36.0,36.0,36.0,36.0,36.5,36.5,36.5,36.5,36.5,36.5,36.5,37.0,37.0,37.0,37.0,37.0,37.0,37.5,37.5,37.5,37.5,38.0,38.0,38.0,38.0,38.5,38.5,38.5,38.5,39.0,39.0,39.0,39.5,39.5,39.5,39.5,40.0,40.0,40.5,41.0,41.0,41.5,42.0,42.5,46.5],"broad":[103.0,109.0,110.0,111.0,112.0,112.0,113.0,113.0,114.0,114.0,114.0,115.0,115.0,115.0,115.0,115.0,116.0,116.0,116.0,116.0,117.0,117.0,117.0,117.0,117.0,117.0,118.0,118.0,118.0,118.0,118.0,119.0,119.0,119.0,119.0,119.0,119.0,119.0,120.0,120.0,120.0,120.0,120.0,120.0,120.0,121.0,121.0,121.0,121.0,121.0,121.0,122.0,122.0,122.0,122.0,122.0,122.0,122.0,123.0,123.0,123.0,123.0,123.0,123.0,123.0,124.0,124.0,124.0,124.0,124.0,124.0,124.0,125.0,125.0,125.0,125.0,125.0,126.0,126.0,126.0,126.0,126.0,127.0,127.0,127.0,128.0,128.0,128.0,129.0,129.0,129.0,130.0,130.0,131.0,131.0,132.0,133.0,133.0,134.0,136.0,141.0],"cone":[6.42,6.53,6.57,6.61,6.64,6.65,6.65,6.66,6.68,6.69,6.7,6.71,6.73,6.74,6.75,6.76,6.77,6.77,6.78,6.78,6.8,6.8,6.81,6.81,6.82,6.83,6.84,6.84,6.85,6.86,6.87,6.88,6.88,6.89,6.89,6.9,6.9,6.9,6.91,6.91,6.92,6.93,6.93,6.94,6.94,6.95,6.95,6.96,6.96,6.97,6.97,6.98,6.98,6.99,7.0,7.0,7.0,7.01,7.01,7.02,7.03,7.03,7.03,7.04,7.05,7.06,7.07,7.07,7.07,7.08,7.08,7.09,7.09,7.09,7.1,7.11,7.12,7.12,7.13,7.14,7.15,7.15,7.16,7.17,7.19,7.19,7.2,7.22,7.24,7.25,7.28,7.29,7.31,7.33,7.35,7.37,7.38,7.42,7.45,7.54,7.81],"shuttle":[3.73,3.9,3.94,3.95,3.98,3.99,4.0,4.02,4.03,4.05,4.06,4.07,4.07,4.07,4.08,4.08,4.08,4.09,4.09,4.1,4.11,4.11,4.11,4.12,4.12,4.13,4.13,4.14,4.14,4.15,4.15,4.15,4.15,4.16,4.16,4.16,4.17,4.18,4.18,4.18,4.19,4.19,4.19,4.2,4.2,4.21,4.21,4.21,4.21,4.22,4.22,4.23,4.23,4.24,4.25,4.25,4.25,4.26,4.26,4.26,4.27,4.27,4.28,4.28,4.28,4.29,4.29,4.3,4.31,4.31,4.31,4.32,4.32,4.33,4.33,4.33,4.34,4.34,4.35,4.35,4.36,4.37,4.37,4.38,4.39,4.39,4.4,4.41,4.41,4.43,4.43,4.44,4.46,4.47,4.48,4.5,4.5,4.53,4.56,4.59,4.77]};
 // RAS-style athletic score, 0 to 10: each drill's percentile among all combine WRs since 2000 (40 time, vertical, broad
@@ -3201,7 +3211,7 @@ function renderGlossary() {
     ${pos === "WR" ? `<div class="section-title">WR archetypes</div>
     <div class="method"><p>Set from college usage and skills (career seasons with 100+ routes), against every WR with a 150-route season. Style scores are in standard deviations: <b>deep</b> = deep target share and aDOT, <b>RAC</b> = avoided tackles and YAC over expected plus share of targets behind the line, <b>contested</b> = share of targets that were contested and contested catches over expected. Checked in order:</p>
     <p>${Object.entries(WR_ARCH).map(([k, v]) => `<b>${esc(k)}.</b> ${esc(v)}.`).join(" ")}</p>
-    <p>Rules: Slot at a 60%+ slot rate; Complete with production (YPRR and route grade) 1.5+ SD and all three styles +0.3 or better; Vertical X with deep and contested both +1.0; Field stretcher with deep +0.8; then RAC weapon or Contested catch winner when that style is +0.8; otherwise Possession (aDOT under 11) or Balanced outside. Archetypes describe; they do not change the grade.</p>
+    <p>Rules: Alpha first, for a WR with a 150+ route season of YPRR over 2.5, avoided tackles over expected above 0, aDOT 8+ and a dominator of 25%+ or route grade over 88, who also weighs 180+ and has a model grade of 80+; then Slot at a 60%+ slot rate; Complete with production (YPRR and route grade) 1.5+ SD and all three styles +0.3 or better; Vertical X with deep and contested both +1.0; Field stretcher with deep +0.8; then RAC weapon or Contested catch winner when that style is +0.8; otherwise Possession (aDOT under 11) or Balanced outside. Archetypes describe; they do not change the grade.</p>
     <p><b>Adjusted stats.</b> DROP+, CC+, AVT+ and YAC+ compare each season with what an average WR would do on the same targets (league rates by target depth from PFF's depth splits, or from aDOT before 2019), then shrink toward average by volume (${WR_SHRINK.drop} catchable balls for drops, ${WR_SHRINK.cc} contested targets, ${WR_SHRINK.avt} receptions). A clean season on 150 targets now beats a clean season on 30, and deep targets are expected to be dropped more often than screens.</p>
     <p><b>Stat tags</b> (no grade boost): Elite, Plus and Poor route running from career route grade (+2, +1 and -1 SD); Elite athlete (8+) and Plus athlete (6.5+) from the athletic score.</p>
     <p><b>Athletic score (ATH)</b>, RAS-style, 0 to 10: each combine drill (40, vertical, broad jump, 3-cone, shuttle) as a percentile among every WR at the combine since 2000, averaged over 3+ drills. Unlike RAS it leaves out height and weight (they made it predict NFL production worse) and the 10 and 20 yard splits (not in the data). Weight 160, scored on a fixed scale (5 is average, each 2 points is one SD). Prospects are graded without it until their combine, and WRs who skipped testing are graded without it too (counting them as a 4 hurt the fit on the 2023-2025 classes).</p>

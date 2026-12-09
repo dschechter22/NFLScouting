@@ -100,3 +100,7 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 
 ## WR v57
 - Done: slot ceiling (cfg.slotCap). Over 75% slot and above 80: keep 50% of the grade above 80 (25% over 85% slot); the cut starts at 75 when career route grade < 85 or AVT over expected < 0; waived for career YPRR > 3.5 and route grade > 90. 2020-22 / 2023-25: 2.8928 / 2.6333 (v56 2.8707 / 2.6321). A floor of 70 hurt 2023-25 (Parker Washington).
+
+## WR Alpha type
+- Done: Alpha archetype, checked first: a 150+ route season with YPRR > 2.5, AVT over expected > 0, aDOT 8+, DOM 25%+ or route grade > 88; plus 180+ lb and model grade 80+. 23 WRs; 14 of 17 with NFL data reached 55+ yds/game (misses Bateman, Ross, Wallace, all injury-affected).
+- Rejected: +3 SD Complete exception (Alpha covers JSN), teammate-adjusted breakout, less age double-counting (both split the 2020-22 and 2023-25 halves).
