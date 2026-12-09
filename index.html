@@ -266,7 +266,6 @@
   .sc { display:inline-block; min-width:36px; padding:3px 0; border-radius:3px; font-family:var(--font-cond); font-weight:700; font-size:14.5px; }
   .empty { padding:70px 20px; text-align:center; color:var(--muted); }
   .empty h3 { color:var(--text); margin:0 0 6px; font-size:20px; font-family:var(--font-cond); text-transform:uppercase; }
-  .samplebar { display:flex; align-items:center; gap:14px; justify-content:space-between; background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:4px; padding:10px 14px; margin-bottom:12px; font-size:13px; }
 
   /* ---------- section headings (PlayerProfiler style) ---------- */
   .section-title { display:flex; align-items:center; gap:10px; font-family:var(--font-cond); font-size:20px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:28px 0 12px; }
@@ -510,7 +509,6 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       <div class="menu" id="menu">
         <button id="btnAuth">Sign in</button>
-        <button id="btnSample">Load sample QB data</button>
         <button id="btnPff">Import PFF CSV</button>
         <button id="btnCsv">Export CSV</button>
         <button id="btnExport">Back up data (JSON)</button>
@@ -558,10 +556,6 @@
 <div class="fbar selbar" id="selBar" style="display:none"></div>
 <datalist id="cmpNames"></datalist>
 <main>
-  <div class="samplebar" id="sampleBar" style="display:none">
-    <span><b>Sample data.</b> These are fictional QBs with made-up stats, loaded so you can see how the board works. They are not real players.</span>
-    <button class="btn" id="btnRemoveSample">Remove sample data</button>
-  </div>
   <div class="pager" id="pagerTop"></div>
   <div class="card" id="boardCard"><div class="scroll" id="board"></div></div>
   <div class="pager" id="pagerBot"></div>
@@ -1888,7 +1882,7 @@ function renderBoard(results) {
   const el = document.getElementById("board");
   if (rows.length && isMobile()) return renderBoardMobile(el, rows, all, film, cfg);
   if (!rows.length) {
-    el.innerHTML = `<div class="empty"><h3>No players yet</h3>Add a player to start building your ${all ? "" : ui.pos + " "}board.${ui.pos === "QB" || all ? `<div style="margin-top:14px"><button class="btn" onclick="loadSample()">Load sample QBs</button></div>` : ""}</div>`;
+    el.innerHTML = `<div class="empty"><h3>No players yet</h3>Add a player to start building your ${all ? "" : ui.pos + " "}board.</div>`;
     return;
   }
   const th = (k, label, cls = "", title = "") => `<th data-k="${esc(k)}" title="${esc(title)}" class="${cls} ${key===k ? "sorted" + (dir===1 ? " asc" : "") : ""}">${esc(label)}</th>`;
@@ -2068,7 +2062,6 @@ function renderAll() {
   document.getElementById("glossary").style.display = gloss ? "" : "none";
   document.getElementById("mine").style.display = mineP ? "" : "none";
   document.getElementById("home").style.display = home ? "" : "none";
-  document.getElementById("sampleBar").style.display = !other && state.players.some(p => p.sample) ? "" : "none";
   if (other) { ui.selMode = false; sel.clear(); }
   renderSelBar();
   if (home) { renderHome(); return; }
@@ -3240,53 +3233,6 @@ function renderGlossary() {
   };
 }
 
-// ---------- sample data (fictional players) ----------
-function sampleQBs() {
-  let seed = 20261207;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
-  const mix = (q, rho) => rho * q + Math.sqrt(1 - rho * rho) * gauss();   // correlated noise
-  const r = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
-  const FIRST = ["Ashton","Brody","Cade","Dallas","Easton","Finn","Grady","Hayes","Jace","Kellen","Landon","Mason","Nolan","Owen","Parker","Reid","Sawyer","Tanner","Wade","Weston","Beau","Colt","Gage","Holt","Knox","Rhett","Tate","Emmett"];
-  const LAST = ["Ashford","Bramlett","Calder","Dunmore","Everly","Fairbanks","Galloway","Harlan","Isley","Jessup","Kincaid","Lockhart","Merriweather","Northcutt","Oakes","Pruitt","Quarles","Redford","Stanwick","Thorne","Underhill","Vance","Whitlock","Yardley","Brannock","Castellan","Delacroix","Penhallow"];
-  const SCHOOLS = ["Alabama","Georgia","Ohio State","Oregon","LSU","Michigan","Clemson","Texas","USC","Washington","Oklahoma","Utah","Florida State","Wisconsin","Penn State","Boise State","Cincinnati","Iowa State","Kentucky","Wake Forest","Fresno State","Toledo","North Carolina","Miami","TCU","Kansas State","Purdue","Houston"];
-  const TIERS = ["Bust","Backup","Spot starter","Starter","Pro Bowl","Elite"];
-  const cats = qbConfig().film.categories;
-  const out = []; let n = 0;
-  for (let cls = 2015; cls <= 2026; cls++) {
-    const count = cls === 2026 ? 6 : 4;
-    for (let k = 0; k < count; k++, n++) {
-      const q = gauss(), mob = gauss(), drafted = cls < 2026;
-      const nS = 2 + Math.floor(rnd() * 2), finalYear = cls - 1, seasons = [];
-      for (let i = 0; i < nS; i++) {
-        const year = finalYear - (nS - 1 - i), qs = q - 0.55 * (nS - 1 - i) + 0.35 * gauss();
-        const ypa = r(8.2 + 1.0 * mix(qs, .8));
-        seasons.push({ id: uid(), year, school: SCHOOLS[n % SCHOOLS.length], starts: i === nS - 1 ? 12 + Math.floor(rnd() * 3) : 3 + Math.floor(rnd() * 11),
-          stats: {
-            qbr: clamp(r(60 + 13 * mix(qs, .85)), 5, 98),
-            epa: r(0.20 + 0.09 * mix(qs, .8), 3), p2s: r(19 - 4 * mix(qs, .5)), ypa, aypa: r(ypa + 0.6 + 0.5 * mix(qs, .6)),
-            adot: r(9 + 1.2 * gauss()), offt: r(15.5 - 2.5 * mix(qs, .6)),
-            rYds: Math.max(0, Math.round(280 + 220 * mix(mob, .85))), rYpa: r(3.2 + 1.3 * mix(mob, .8)),
-            rBtk: r(16 + 5 * mix(mob, .6)), rYac: r(2.6 + 0.6 * mix(mob, .6), 2), rTd: Math.max(0, Math.round(4 + 3 * mix(mob, .7))),
-            comp: r(4 + 5 * gauss())
-          } });
-      }
-      const age = 21.5 + 0.8 * gauss(), dob = new Date(new Date(finalYear, 8, 1) - age * 365.2425 * 864e5).toISOString().slice(0, 10);
-      const film = {}; for (const c of cats) film[c.id] = clamp(Math.round((6 + 1.5 * mix(q, .6)) * 2) / 2, 1, 10);
-      const tier = clamp(Math.round(1.8 + 1.4 * mix(q, .55)), 0, 5), settled = cls <= 2022;
-      out.push({ id: uid(), sample: true, name: `${FIRST[n % FIRST.length]} ${LAST[(n * 11 + Math.floor(n / FIRST.length) * 5) % LAST.length]}`, pos: "QB",
-        school: SCHOOLS[n % SCHOOLS.length], year: cls, pick: drafted ? String(clamp(Math.round(75 - 55 * mix(q, .6)), 1, 257)) : "",
-        evalDate: today(), dob, career: { ht: Math.round(75 + 1.6 * gauss()), wt: Math.round(218 + 10 * gauss()) }, seasons, film,
-        outcomeScore: drafted && settled ? tier : "", outcome: drafted && settled ? TIERS[tier] : "", notes: "" });
-    }
-  }
-  return out;
-}
-function loadSample() {
-  state.players = state.players.filter(p => !p.sample).concat(sampleQBs());
-  state.sampleVersion = SAMPLE_VERSION; save(); ui.pos = "QB"; renderAll();
-}
-
 // ---------- import / export ----------
 function download(name, text, type) {
   const a = document.createElement("a");
@@ -3497,7 +3443,6 @@ async function openPffImport(fileList) {
       <p class="note">A QB is added only if they have a season with at least ${minDb} pass attempts. Every season is kept, but seasons under that minimum are not graded. Change the minimum in Settings.</p>
       <div class="f" id="pNamesWrap" style="display:none;margin-top:12px"><label>Names to add (one per line or comma separated)</label><textarea id="pNames" rows="4"></textarea></div>
       <label class="check" style="margin-top:12px"><input type="checkbox" id="pOver" checked>Replace values already entered for the same season</label>
-      ${opts.dropSample ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="pDrop" checked>Remove the sample QBs (they would otherwise stay in the curve)</label>` : ""}
       <div class="section-title">Preview</div>
       <div id="pPrev"></div>
     </div>
@@ -3507,7 +3452,6 @@ async function openPffImport(fileList) {
   $("#pMode").onchange = e => { opts.mode = e.target.value; $("#pNamesWrap").style.display = opts.mode === "list" ? "" : "none"; draw(); };
   $("#pNames").oninput = e => { opts.names = e.target.value; draw(); };
   $("#pOver").onchange = e => { opts.overwrite = e.target.checked; };
-  if ($("#pDrop")) $("#pDrop").onchange = e => { opts.dropSample = e.target.checked; draw(); };
   $("#pClose").onclick = $("#pCancel").onclick = () => closeDrawer(true);
 
   function plan() {
@@ -3815,26 +3759,13 @@ document.getElementById("fStatus").onchange = e => { ui.status = e.target.value;
 document.getElementById("fArch").onchange = e => { ui.arch = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fSearch").oninput = e => { ui.search = e.target.value; renderBoard(computeAll()); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
-document.getElementById("btnSample").onclick = () => {
-  if (cloud) { alert("Sample data is only for the browser-only mode, so fake players never reach your database."); return; }
-  if (state.players.some(p => p.sample) && !confirm("Reload the sample QBs? Your own players are not affected.")) return;
-  loadSample();
-};
-document.getElementById("btnRemoveSample").onclick = () => {
-  if (!confirm("Remove all sample players? Your own players are not affected.")) return;
-  state.players = state.players.filter(p => !p.sample); state.sampleDismissed = true; save(); renderAll();
-};
 
 // ---------- startup ----------
-const SAMPLE_VERSION = 2;
 const LOCAL_ONLY = "nflScoutingLocalOnly";
 function startLocal() {
   cloud = false; booting = false; state = load(); loadMineLocal();
-  // empty board and sample never removed: show sample QBs so the board is not empty
-  if (!state.players.length && !state.sampleDismissed) { state.players = sampleQBs(); state.sampleVersion = SAMPLE_VERSION; save(); }
-  else if (state.players.some(p => p.sample) && state.sampleVersion !== SAMPLE_VERSION) {
-    state.players = state.players.filter(p => !p.sample).concat(sampleQBs()); state.sampleVersion = SAMPLE_VERSION; save();
-  }
+  // sample QBs (removed from the app) left in this browser are dropped
+  if (state.players.some(p => p.sample)) { state.players = state.players.filter(p => !p.sample); save(); }
   setSync(sb ? "This browser only" : "Offline, this browser only");
   document.getElementById("btnAuth").textContent = "Sign in";
   document.getElementById("auth").style.display = "none";
