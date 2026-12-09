@@ -9,6 +9,9 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] Player card notes and scouting report (saved per user)
 - [x] Not draft eligible players listed in their first eligible class (HS year + 3)
 - [x] Start screen with My Board, All, position boards and the guide; Glossary has a How to use tab
+- [x] My Boards: position view, scrolling, Tier and remove beside the player, Delete tier, Tiers from grades, grade tier editor, position-specific imports
+- [x] Columns menu (hide or show stat columns per position); nav counts follow filters and the board shown
+- [x] Tags under the position line, denser board, font and text size in Settings
 - [x] Draft boards: create as many as you want, each with a name (for example "Draft board 2026")
 - [x] Draft boards: drag players up and down, not just sort
 - [x] Draft boards: tier breaks (defaults: Generational 102, Elite 98, Top 10 pick 90, Round 1 85, Round 2 80, Day 2 70, Day 3 55, UDFA; tag boosts can push grades above 100)
