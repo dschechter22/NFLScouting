@@ -5,6 +5,10 @@ Requests recorded 2026-12-08. Status is updated as items ship.
 ## Accounts and saved views (per login)
 Stored per user in the user_data table (supabase/user_data.sql), including each login's own model settings and tier cutoffs; the shared app_state settings are only the starting point for a new login.
 - [x] Separate "My Board" tab, apart from the overall stats board
+- [x] My Board uses the main board stat layout (Stats for picker, Scores or Raw), notes column, Tier button per row, tier breaks added at top
+- [x] Player card notes and scouting report (saved per user)
+- [x] Not draft eligible players listed in their first eligible class (HS year + 3)
+- [x] Start screen with My Board, All, position boards and the guide; Glossary has a How to use tab
 - [x] Draft boards: create as many as you want, each with a name (for example "Draft board 2026")
 - [x] Draft boards: drag players up and down, not just sort
 - [x] Draft boards: tier breaks (defaults: Generational 102, Elite 98, Top 10 pick 90, Round 1 85, Round 2 80, Day 2 70, Day 3 55, UDFA; tag boosts can push grades above 100)

@@ -146,6 +146,9 @@
   .utag { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:3px; border:1px solid var(--line2); font-family:var(--font-cond); font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; color:var(--muted); vertical-align:middle; background:var(--surface); }
   .utag.up { border-color:var(--accent); color:var(--label); } .utag.auto { border-style:dashed; } .utag.dn { border-color:var(--f0); color:var(--f0); }
   .htags { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
+  .hnotes { margin-top:12px; } .hnotes label { display:block; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .hnotes textarea { width:100%; min-height:84px; resize:vertical; font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); box-sizing:border-box; }
+    .mtable td.right { white-space:nowrap; } .mtable .mnote { max-width:160px; text-align:left; font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
   .htags .utag { margin:0; cursor:pointer; font-size:12px; padding:3px 8px; } .htags .utag.on { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
   .htags .newtag { height:26px; width:110px; font-size:12px; }
   .htags .addb { height:26px; font-size:12px; background:var(--surface); color:var(--text); border:1px solid var(--line2); border-radius:4px; }
@@ -162,10 +165,19 @@
   #board .mcard.cur { outline:2px solid var(--accent); outline-offset:-2px; }
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); background:var(--text); color:var(--surface); padding:9px 16px; border-radius:4px; font-weight:600; opacity:0; transition:.2s; pointer-events:none; z-index:99; }
   #toast.on { opacity:1; transform:translateX(-50%); }
-  .minegrid { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+  .home { max-width:1000px; margin:8px auto 0; } .home h2 { font-family:var(--font-cond); font-size:30px; font-weight:800; margin:6px 0 4px; } .home > p { color:var(--muted); margin:0 0 18px; }
+  .htiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:14px; }
+  .htile { background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--accent); border-radius:4px; padding:18px; cursor:pointer; text-align:left; font:inherit; color:var(--text); box-shadow:var(--shadow); }
+  .htile:hover { border-color:var(--accent); } .htile h3 { font-family:var(--font-cond); font-size:20px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; margin:0 0 6px; }
+  .htile p { margin:0; color:var(--muted); font-size:14px; line-height:1.4; } .htile .big { font-family:var(--font-cond); font-size:26px; font-weight:800; color:var(--accent); float:right; }
+  .htile.dim { opacity:.55; cursor:default; } .hsub { font-family:var(--font-cond); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-size:13px; margin:18px 0 8px; }
+  .guide { max-width:900px; } .guide h3 { font-family:var(--font-cond); font-size:19px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; margin:22px 0 6px; }
+  .guide p, .guide li { line-height:1.5; } .guide ol, .guide ul { padding-left:22px; margin:6px 0; } .guide li { margin:3px 0; }
+  .guide .toc { display:flex; flex-wrap:wrap; gap:6px 14px; margin:4px 0 8px; } .guide .toc a { color:var(--accent); cursor:pointer; text-decoration:none; font-weight:600; }
+  .minegrid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; } .minegrid > div:last-child { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; align-items:start; } .minegrid > div:last-child .card { margin:0; }
   @media (max-width:900px) { .minegrid { grid-template-columns:1fr; } }
   .mbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:10px 12px; margin-bottom:12px; overflow:visible; }
-  .mtable td { cursor:default; } .mtable td:nth-child(3), .mtable th.left { text-align:left; } .mtable .pcell { justify-content:flex-start; }
+  .mtable td { cursor:default; } .mtable td:nth-child(3), .mtable th.left { text-align:left; } .mscroll { overflow-x:auto; padding:0; } .mtable .pcell { justify-content:flex-start; }
   .side { text-align:left; } .frow .dimt { white-space:nowrap; } .mtable .pname { cursor:pointer; }
   .mtable .grip { width:22px; cursor:grab; } .mtable .grip i { display:block; width:12px; height:10px; margin:auto; border-top:2px solid var(--dim); border-bottom:2px solid var(--dim); position:relative; }
   .mtable .grip i:after { content:""; position:absolute; left:0; right:0; top:2px; border-top:2px solid var(--dim); }
@@ -471,7 +483,7 @@
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <div class="brand">My<b>Scout</b></div>
+    <div class="brand" id="brand" title="Home" style="cursor:pointer">My<b>Scout</b></div>
     <span class="spacer"></span>
     <span class="sync" id="sync"></span>
     <button class="btn" id="btnLayout" title="Switch between the mobile and desktop layouts"></button>
@@ -536,6 +548,7 @@
   <div class="pager" id="pagerTop"></div>
   <div class="card" id="boardCard"><div class="scroll" id="board"></div></div>
   <div class="pager" id="pagerBot"></div>
+  <div id="home" style="display:none"></div>
   <div id="glossary" style="display:none"></div>
   <div id="mine" style="display:none"></div>
 </main>
@@ -1188,7 +1201,7 @@ function load() {
 let state = load();
 function save() { if (cloud) { saveMineCfg(); queueSync(); } else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
-let ui = { pos:"QB", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", tier:"", cmp:[], cmpOn:false };
+let ui = { pos:"HOME", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", tier:"", cmp:[], cmpOn:false };
 try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.arch = f.arch ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.tags = Array.isArray(f.tags) ? f.tags : []; ui.tagMode = ["all", "any", "only", "none"].includes(f.tagMode) ? f.tagMode : "all"; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; ui.raw = !!f.raw; ui.pageSize = [20, 50, 100, 200].includes(f.pageSize) ? f.pageSize : 50; } catch (e) {}
 const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ raw: !!ui.raw, pageSize: ui.pageSize, minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, tier: ui.tier, arch: ui.arch, tags: ui.tags, tagMode: ui.tagMode, cmp: ui.cmp, cmpOn: ui.cmpOn }));
 
@@ -1210,7 +1223,13 @@ function qualifies(p) { const cfg = state.config[p.pos]; return !(p.seasons || [
 function sumStarts(list) { const xs = list.map(s => num(s.starts)).filter(x => x !== null); return xs.length ? xs.reduce((a,b) => a+b, 0) : null; }
 function isDrafted(p) { return num(p.pick) !== null; }
 // Draft class: the real draft year when known, otherwise the year after his last college season (undrafted or not yet drafted).
-function classOf(p) { const y = num(p.year); if (y !== null) return y; const ys = (p.seasons || []).map(s => num(s.year)).filter(x => x !== null); return ys.length ? Math.max(...ys) + 1 : null; }
+// draft class: the draft year, else the draft after his last season; a player not yet draft eligible moves to his first
+// eligible draft (3 years after high school, or after 3 college seasons when the high school class is unknown)
+function classOf(p) { const y = num(p.year); if (y !== null) return y; const ys = (p.seasons || []).map(s => num(s.year)).filter(x => x !== null);
+  if (!ys.length) return null; const next = Math.max(...ys) + 1;
+  if (!autoTags(p).includes(AUTO_NE)) return next;
+  const dob = p.dob ? new Date(p.dob + "T00:00:00") : null, h = num(p.hsClass) ?? (dob && !isNaN(dob) ? dob.getFullYear() + (dob.getMonth() >= 8 ? 19 : 18) : null);
+  return Math.max(next, h !== null ? h + 3 : next + 3 - new Set(ys).size); }
 const inPopFn = cfg => p => (cfg.population === "all" || isDrafted(p)) && qualifies(p);
 
 function filmOf(p, cfg) {
@@ -1561,7 +1580,7 @@ function subline(p) {
 // ---------- board ----------
 function renderNav() {
   const counts = {}; for (const p of state.players) counts[p.pos] = (counts[p.pos]||0) + 1;
-  document.getElementById("posnav").innerHTML = ["ALL", ...POSITIONS].map(p =>
+  document.getElementById("posnav").innerHTML = `<button data-pos="HOME" class="${ui.pos==="HOME"?"active":""}">Home</button>` + ["ALL", ...POSITIONS].map(p =>
     `<button data-pos="${p}" class="${ui.pos===p?"active":""}">${p}<span class="n">${p==="ALL"?state.players.length:(counts[p]||0)}</span></button>`).join("") +
     `<button data-pos="MINE" class="${ui.pos==="MINE"?"active":""}" style="margin-left:auto">My Board</button>` +
     `<button data-pos="GLOSSARY" class="${ui.pos==="GLOSSARY"?"active":""}">Glossary</button>`;
@@ -1774,40 +1793,10 @@ function renderBoard(results) {
   col("", c => `<th class="rank left ${c}">Rk</th>`, (p, r, c, i) => `<td class="rank ${c}">${i + 1 + boardOff}</td>`);
   col("", c => th("name", "Player", "sticky left " + c), (p, r, c) =>
     `<td class="sticky ${c}"><div class="pcell"><span class="selbox${sel.has(p.id) ? " on" : ""}" data-sel="${esc(p.id)}" title="Select to add to a board, favorite or tag"></span>${starBtn(p.id)}<div><div class="pname">${esc(p.name)}${tagChips(p.id)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
-  col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Grey = estimated from the high school recruiting class; enter a date of birth for the exact age."), (p, r, c) => { const a = ageOf(p, r);
-    return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.est ? `<span class="dimt" title="${p.hsSrc === "first_season" ? "Estimated from his first college season (often off by about a year)" : `Estimated from high school class of ${esc(Math.round(num(p.hsClass)))}`}">${a.age.toFixed(1)}</span>` : a.age.toFixed(1)}</td>`; });
-  if (film) {
-    col("Film", c => th("film", "Grade", c), (p, r, c) => `<td class="${c}"><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`);
-    for (const fc of cfg.film.categories) col("Film", c => th("f:" + fc.id, fc.name, c, `${fc.pts} pts`), (p, r, c) => {
-      const v = num(p.film?.[fc.id]); return sc(c, v === null ? null : v * 10, v ?? "-");
-    });
-  } else {
-    col("Overall", c => th("grade", "Grade", c), (p, r, c) => {
-      const partial = r.grade !== null && r.used < r.total;
-      return `<td class="${c}" title="${[r.mult && r.mult !== 1 ? `Competition x${r.mult.toFixed(3)}` : "", r.amult && r.amult !== 1 ? `Age x${r.amult.toFixed(3)}` : ""].filter(Boolean).join(", ")}"><span class="gnum">${r.grade === null ? "-" : r.grade.toFixed(1)}</span>${r.boost ? `<span class="bst" title="Includes your tag boost">${r.boost > 0 ? "+" : ""}${r.boost}</span>` : ""}${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
-    });
-    col("Overall", c => `<th class="${c}">Tier</th>`, (p, r, c) => `<td class="${c}">${chipHtml(r.grade)}</td>`);
-    if (ui.pos === "WR") col("Overall", c => th("arch", "Type", c, "WR archetype from college usage and skills (see the glossary)"), (p, r, c) => { const a = wrArch(p);
-      return `<td class="${c}">${a ? `<span class="arch" title="${esc(WR_ARCH[a.a])}">${esc(a.a)}</span>` : `<span class="dimt">-</span>`}</td>`; });
-    if (!all) {
-      for (const m of cfg.metrics) col(groupOf(m), c => th("m:" + m.id, m.short || m.name, (m.weight > 0 ? "" : "off ") + c, `${m.name}: ${m.dir > 0 ? "higher" : "lower"} is better, weight ${m.weight}`), (p, r, c) => {
-        const z = r.mz[m.id], s = z === null || z === undefined ? null : curve(z);
-        return sc((m.weight > 0 ? "" : "off ") + c, s, ui.raw ? (s === null && rawText(m, r) === "-" ? "-" : rawText(m, r)) : s === null ? "-" : Math.round(s), r.force?.[m.id] !== undefined ? "Never broke out (scores 0)" : m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", "));
-      });
-      col("Film", c => th("film", "Film", (cfg.film.include ? "" : "off ") + c, cfg.film.include ? "Raw film grade; colored by its place on the curve" : "Excluded from overall grade"),
-        (p, r, c) => sc((cfg.film.include ? "" : "off ") + c, r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), `Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}`));
-    } else col("Film", c => th("film", "Film", c), (p, r, c) => `<td class="${c}">${r.film === null ? "-" : r.film.toFixed(1)}</td>`);
-  }
+  statCols(col, th, sc, ui.pos, film);
   cols.forEach((c, i) => c.cls = c.g && (i === 0 || cols[i - 1].g !== c.g) ? "gs" : "");
 
-  // group header row (ESPN / NGS style bands)
-  let gRow = "", i0 = 0;
-  while (i0 < cols.length) {
-    let j = i0; while (j + 1 < cols.length && cols[j + 1].g === cols[i0].g) j++;
-    const g = cols[i0].g, span = j - i0 + 1;
-    gRow += g ? `<th colspan="${span}" class="gs">${esc(g)}</th>` : `<th colspan="${span}" class="blank ${i0 === 0 ? "" : ""}"></th>`;
-    i0 = j + 1;
-  }
+  const gRow = groupRow(cols);
   let h = `<table class="board"><thead><tr class="groups">${gRow}</tr><tr>${cols.map(c => c.head(c.cls)).join("")}</tr></thead><tbody>`;
   rows.forEach(({p, r}, i) => { h += `<tr data-id="${p.id}"${sel.has(p.id) ? ` class="picked"` : ""}>${cols.map(c => c.cell(p, r, c.cls, i)).join("")}</tr>`; });
   el.innerHTML = h + `</tbody></table>`;
@@ -1818,6 +1807,47 @@ function renderBoard(results) {
   });
   el.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => ui.selMode ? pickRow(tr) : openPlayer(tr.dataset.id, film ? "film" : "overview"));
   wireStars(el); wireSel(el); setCursor(ui.cursor, false);
+}
+// stat columns shared by the position board and My Board (age, grade, tier, archetype, every graded stat, film).
+// pos = the position whose stat columns show; players of another position get blanks there.
+function statCols(col, th, sc, pos, film) {
+  const all = pos === "ALL", cfg = all ? null : state.config[pos], none = c => `<td class="${c}"><span class="dimt">-</span></td>`;
+  col("", c => th("age", "Age", c, "Age on Sept 1 of the graded season. Grey = estimated from the high school recruiting class; enter a date of birth for the exact age."), (p, r, c) => { const a = ageOf(p, r);
+    return `<td class="${c}">${a === null ? `<span class="dimt">-</span>` : a.est ? `<span class="dimt" title="${p.hsSrc === "first_season" ? "Estimated from his first college season (often off by about a year)" : `Estimated from high school class of ${esc(Math.round(num(p.hsClass)))}`}">${a.age.toFixed(1)}</span>` : a.age.toFixed(1)}</td>`; });
+  if (film) {
+    col("Film", c => th("film", "Grade", c), (p, r, c) => `<td class="${c}"><span class="gnum">${r.film === null ? "-" : r.film.toFixed(1)}</span></td>`);
+    for (const fc of cfg.film.categories) col("Film", c => th("f:" + fc.id, fc.name, c, `${fc.pts} pts`), (p, r, c) => {
+      const v = num(p.film?.[fc.id]); return sc(c, v === null ? null : v * 10, v ?? "-");
+    });
+  } else {
+    col("Overall", c => th("grade", "Grade", c), (p, r, c) => {
+      const partial = r.grade != null && r.used < r.total;
+      return `<td class="${c}" title="${[r.mult && r.mult !== 1 ? `Competition x${r.mult.toFixed(3)}` : "", r.amult && r.amult !== 1 ? `Age x${r.amult.toFixed(3)}` : ""].filter(Boolean).join(", ")}"><span class="gnum">${r.grade == null ? "-" : r.grade.toFixed(1)}</span>${r.boost ? `<span class="bst" title="Includes your tag boost">${r.boost > 0 ? "+" : ""}${r.boost}</span>` : ""}${partial ? `<span class="partial" title="Graded on ${r.used} of ${r.total} components">*</span>` : ""}</td>`;
+    });
+    col("Overall", c => `<th class="${c}">Tier</th>`, (p, r, c) => `<td class="${c}">${chipHtml(r.grade)}</td>`);
+    if (pos === "WR") col("Overall", c => th("arch", "Type", c, "WR archetype from college usage and skills (see the glossary)"), (p, r, c) => { const a = p.pos === "WR" && wrArch(p);
+      return `<td class="${c}">${a ? `<span class="arch" title="${esc(WR_ARCH[a.a])}">${esc(a.a)}</span>` : `<span class="dimt">-</span>`}</td>`; });
+    if (!all) {
+      for (const m of cfg.metrics) col(groupOf(m), c => th("m:" + m.id, m.short || m.name, (m.weight > 0 ? "" : "off ") + c, `${m.name}: ${m.dir > 0 ? "higher" : "lower"} is better, weight ${m.weight}`), (p, r, c) => {
+        if (p.pos !== pos) return none(c);
+        const z = r.mz?.[m.id], s = z === null || z === undefined ? null : curve(z);
+        return sc((m.weight > 0 ? "" : "off ") + c, s, ui.raw ? (s === null && rawText(m, r) === "-" ? "-" : rawText(m, r)) : s === null ? "-" : Math.round(s), r.force?.[m.id] !== undefined ? "Never broke out (scores 0)" : m.inputs.map(i => `${i.name}: ${fmt(r.v[i.id])}`).join(", "));
+      });
+      col("Film", c => th("film", "Film", (cfg.film.include ? "" : "off ") + c, cfg.film.include ? "Raw film grade; colored by its place on the curve" : "Excluded from overall grade"),
+        (p, r, c) => p.pos !== pos ? none(c) : sc((cfg.film.include ? "" : "off ") + c, r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), `Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}`));
+    } else col("Film", c => th("film", "Film", c), (p, r, c) => `<td class="${c}">${r.film === null ? "-" : r.film.toFixed(1)}</td>`);
+  }
+}
+// two-row header: group bands over the column names
+function groupRow(cols) {
+  let gRow = "", i0 = 0;
+  while (i0 < cols.length) {
+    let j = i0; while (j + 1 < cols.length && cols[j + 1].g === cols[i0].g) j++;
+    const g = cols[i0].g, span = j - i0 + 1;
+    gRow += g ? `<th colspan="${span}" class="gs">${esc(g)}</th>` : `<th colspan="${span}" class="blank"></th>`;
+    i0 = j + 1;
+  }
+  return gRow;
 }
 let lastResults = null, boardRows = [], boardOff = 0, pageCount = 1, pageSig = "";
 function renderPager(n) {
@@ -1898,16 +1928,18 @@ function renderBoardMobile(el, rows, all, film, cfg) {
 function renderAll() {
   renderNav();
   if (wrNeed()) ensureWr();
-  const gloss = ui.pos === "GLOSSARY", mineP = ui.pos === "MINE", other = gloss || mineP;
+  const gloss = ui.pos === "GLOSSARY", mineP = ui.pos === "MINE", home = ui.pos === "HOME", other = gloss || mineP || home;
   document.querySelector(".toolbar").style.display = other ? "none" : "";
   document.getElementById("fBar").style.display = other ? "none" : "";
   document.getElementById("boardCard").style.display = other ? "none" : "";
   for (const id of ["pagerTop", "pagerBot"]) document.getElementById(id).style.display = other ? "none" : "";
   document.getElementById("glossary").style.display = gloss ? "" : "none";
   document.getElementById("mine").style.display = mineP ? "" : "none";
+  document.getElementById("home").style.display = home ? "" : "none";
   document.getElementById("sampleBar").style.display = !other && state.players.some(p => p.sample) ? "" : "none";
   if (other) { ui.selMode = false; sel.clear(); }
   renderSelBar();
+  if (home) { renderHome(); return; }
   if (gloss) { renderGlossary(); return; }
   if (mineP) { renderMine(); return; }
   const r = computeAll(); renderToolbar(r); renderBoard(r);
@@ -1925,7 +1957,7 @@ const tagPos = t => WR_TAGS.includes(t) ? ["WR"] : t === "Plus leadership" ? ["Q
 const TAG_GROUPS = [["Elite athlete", "Plus athlete"], ["Elite speed", "Plus speed", "Poor speed"], ["Elite route running", "Plus route running", "Poor route running"], ["Plus hands", "Poor hands"], ["Plus contested catch", "Poor contested catch"], ["Plus release", "Poor release"], ["Elite arm", "Plus arm", "Weak arm"], ["Elite athleticism", "Plus athleticism", "Poor athleticism"], ["Plus creation OOS", "Poor creation OOS"], ["Elite pocket awareness", "Plus pocket awareness", "Poor pocket awareness", "Oblivious in pocket"], ["Plus processing", "Slow processing"]];
 const STAR_SVG = `<svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const DEFAULT_BOOST = { "Elite arm":4, "Elite athleticism":3, "Plus arm":2, "Weak arm":-3, "Plus athleticism":1, "Poor athleticism":-3, "Plus creation OOS":3, "Poor creation OOS":-3, "Elite pocket awareness":0, "Plus pocket awareness":0, "Poor pocket awareness":0, "Oblivious in pocket":0, "Plus processing":2, "Slow processing":-3, "Plus leadership":2 };
-const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], boost:{ ...DEFAULT_BOOST } });
+const mineBlank = () => ({ v:1, boards:[], cur:null, favs:[], tags:{}, custom:[], slots:[], notes:{}, boost:{ ...DEFAULT_BOOST } });
 // boostV 2: arm and athleticism +/-5, creation out of structure +/-3 (replaces the +1.5 placeholders); other tags kept
 // boostV 4: elite arm and athleticism +5, plus +3; boostV 5: weak arm and poor athleticism -3; boostV 6: plus leadership +2;
 // boostV 7: elite arm +4, plus arm +2, elite athleticism +3, plus athleticism +1; boostV 8: processing +2 / -3; pocket awareness 0 (pressure-to-sack is already in the model, so these are for display and filters)
@@ -2057,16 +2089,25 @@ function renderMine() {
   const b = curBoard();
   const classes = [...new Set(state.players.map(classOf).filter(c => c !== null))].sort((a, c) => c - a);
   const favYears = [...new Set(mine.favs.map(id => byId.get(id)).filter(Boolean).map(classOf).filter(c => c !== null))].sort((a, c) => c - a);
+  // stat columns: the same layout as the position board. Auto = the board's position when every player shares one.
+  const bPos = b ? [...new Set(b.items.map(it => byId.get(it.p)?.pos).filter(Boolean))] : [];
+  const mPos = ui.mPos && ui.mPos !== "auto" ? ui.mPos : bPos.length === 1 ? bPos[0] : "ALL";
+  const cols = [], col = (g, head, cell) => cols.push({g, head, cell});
+  const th = (k, label, cls = "", title = "") => `<th class="${cls}" title="${esc(title)}">${esc(label)}</th>`;
+  const sc = (cls, sv, text, title = "") => `<td class="${cls}" title="${esc(title)}"><span class="sc ${scoreCls(sv)}">${text}</span></td>`;
+  col("", c => `<th class="${c}"></th>`, (p, r, c, i) => `<td class="grip ${c}"><i></i></td>`);
+  col("", c => `<th class="rank ${c}">Rk</th>`, (p, r, c, i, k) => `<td class="rank ${c}">${k}</td>`);
+  col("", c => `<th class="left ${c}">Player</th>`, (p, r, c) => `<td class="${c}"><div class="pcell">${starBtn(p.id)}<div><div class="pname">${esc(p.name)}${tagChips(p.id)}</div><div class="psub">${subline(p)}</div></div></div></td>`);
+  statCols(col, th, sc, mPos, false);
+  col("Yours", c => `<th class="left ${c}">Notes</th>`, (p, r, c) => `<td class="mnote ${c}" data-note="${esc(p.id)}" title="${esc(mine.notes?.[p.id] || "Click to add notes")}">${mine.notes?.[p.id] ? esc(mine.notes[p.id].split("\n")[0]) : `<span class="dimt">Add notes</span>`}</td>`);
+  col("Yours", c => `<th class="${c}"></th>`, (p, r, c, i) => `<td class="right ${c}"><button class="btn ghost sm" data-tb="${i}" title="Add a tier break below this player">Tier</button><button class="btn ghost sm" data-rm="${i}" title="Remove from this board">&times;</button></td>`);
+  cols.forEach((c, i) => c.cls = c.g && (i === 0 || cols[i - 1].g !== c.g) ? "gs" : "");
   let rank = 0;
   const rows = !b ? "" : b.items.map((it, i) => {
-    if (it.t !== undefined) return `<tr class="tbreak" draggable="true" data-i="${i}"><td class="grip"><i></i></td><td colspan="5"><input class="tlabel" data-i="${i}" value="${esc(it.t)}" placeholder="Tier name"></td><td class="right"><button class="btn ghost sm" data-rm="${i}">Remove</button></td></tr>`;
+    if (it.t !== undefined) return `<tr class="tbreak" draggable="true" data-i="${i}"><td class="grip"><i></i></td><td colspan="${cols.length - 2}"><input class="tlabel" data-i="${i}" value="${esc(it.t)}" placeholder="Tier name"></td><td class="right"><button class="btn ghost sm" data-rm="${i}" title="Remove this tier break">&times;</button></td></tr>`;
     const p = byId.get(it.p); if (!p) return "";
     const r = rOf(p); rank++;
-    return `<tr draggable="true" data-i="${i}" data-pid="${esc(p.id)}"><td class="grip"><i></i></td><td class="rank">${rank}</td>
-      <td><div class="pcell">${starBtn(p.id)}<div><div class="pname">${esc(p.name)}</div><div class="psub">${subline(p)}</div></div></div></td>
-      <td><span class="gnum">${r.grade === null || r.grade === undefined ? "-" : r.grade.toFixed(1)}</span>${r.boost ? `<span class="bst" title="Includes your tag boost">${r.boost > 0 ? "+" : ""}${r.boost}</span>` : ""}</td>
-      <td>${chipHtml(r.grade)}</td><td class="tagcell">${tagChips(p.id)}</td>
-      <td class="right"><button class="btn ghost sm" data-rm="${i}">Remove</button></td></tr>`;
+    return `<tr draggable="true" data-i="${i}" data-pid="${esc(p.id)}">${cols.map(c => c.cell(p, r, c.cls, i, rank)).join("")}</tr>`;
   }).join("");
   const names = state.players.map(p => `<option value="${esc(p.name)}">${esc([p.pos, p.school, classOf(p)].filter(Boolean).join(" "))}</option>`).join("");
   el.innerHTML = `${mineNote ? `<p class="note warnline">${esc(mineNote)}</p>` : ""}
@@ -2077,13 +2118,16 @@ function renderMine() {
     </div>
     ${b ? `<div class="card mbar">
       <div class="search"><input id="mAddName" list="mNames" placeholder="Add a player by name"></div><datalist id="mNames">${names}</datalist><button class="btn" id="mAddGo">Add</button>
-      <div class="ctrl"><span>Draft class</span><select id="mClass">${classes.map(c => `<option>${c}</option>`).join("")}</select></div><div class="ctrl"><span>Top</span><input id="mTop" type="number" min="1" value="32" style="width:52px"></div><button class="btn" id="mClassGo">Import class</button>
+      <div class="ctrl"><span>Draft class</span><select id="mClass">${classes.map(c => `<option${c === nextDraft() ? " selected" : ""}>${c}</option>`).join("")}</select></div><div class="ctrl"><span>Top</span><input id="mTop" type="number" min="1" value="32" style="width:52px"></div><button class="btn" id="mClassGo">Import class</button>
       <div class="ctrl"><span>Favorites</span><select id="mFav"><option value="">All</option>${favYears.map(c => `<option>${c}</option>`).join("")}</select></div><button class="btn" id="mFavGo">Import favorites</button>
       <button class="btn" id="mTier">Add tier break</button>
       <span class="note">To add several at once, tick the boxes next to their names on the main board.</span>
     </div>
-    <div class="card"><table class="board mtable"><thead><tr><th></th><th class="rank">Rk</th><th class="left">Player</th><th>Grade</th><th>Tier</th><th>Your tags</th><th></th></tr></thead>
-      <tbody id="mBody">${rows || `<tr><td colspan="7" class="empty">This board is empty. Add players by name, import a draft class or your favorites, or tick the boxes next to names on the main board.</td></tr>`}</tbody></table></div>`
+    <div class="card mbar"><div class="ctrl"><span>Stats for</span><select id="mPos">${[["auto", `Auto (${mPos === "ALL" ? "all" : mPos})`], ["ALL", "All positions"], ...POSITIONS.map(x => [x, x])].map(([v, l]) => `<option value="${v}"${(ui.mPos || "auto") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="seg" id="mNum"><button data-n="score" class="${ui.raw ? "" : "on"}">Scores</button><button data-n="raw" class="${ui.raw ? "on" : ""}">Raw stats</button></div>
+      <span class="note">Drag rows to reorder. Tier adds a tier break below that player.</span></div>
+    <div class="card mscroll"><table class="board mtable"><thead><tr class="groups">${groupRow(cols)}</tr><tr>${cols.map(c => c.head(c.cls)).join("")}</tr></thead>
+      <tbody id="mBody">${rows || `<tr><td colspan="${cols.length}" class="empty">This board is empty. Add players by name, import a draft class or your favorites, or tick the boxes next to names on the main board.</td></tr>`}</tbody></table></div>`
     : `<div class="card empty"><h3>No draft boards yet</h3>Make a board, then drag players into your own order and add tier breaks.<div style="margin-top:14px"><button class="btn primary" id="mNew2">New board</button></div></div>`}
   </div><div>
     <div class="card side"><h4>Favorites <span class="n">${mine.favs.length}</span></h4>
@@ -2123,6 +2167,8 @@ function renderMine() {
       if (!ss.length) throw new Error("no weight sets in this file"); mine.slots.push(...ss); redo(); toast(`Imported ${ss.length} weight set${ss.length > 1 ? "s" : ""}`); }
     catch (err) { alert("Could not import: " + err.message); } };
   if (!b) return;
+  $("#mPos").onchange = e => { ui.mPos = e.target.value; renderMine(); };
+  el.querySelectorAll("#mNum button").forEach(x => x.onclick = () => { ui.raw = x.dataset.n === "raw"; saveFilters(); renderMine(); });
   $("#mRen").onclick = () => { const n = prompt("Rename board", b.name); if (n && n.trim()) { b.name = n.trim(); redo(); } };
   $("#mDel").onclick = () => { if (!confirm(`Delete the board "${b.name}"?`)) return; mine.boards = mine.boards.filter(x => x !== b); mine.cur = mine.boards[0]?.id ?? null; redo(); };
   $("#mAddGo").onclick = () => { const n = $("#mAddName").value.trim().toLowerCase(), ps = state.players.filter(p => p.name.toLowerCase() === n);
@@ -2132,7 +2178,11 @@ function renderMine() {
   $("#mClassGo").onclick = () => { const c = num($("#mClass").value); const k = addToBoard(b, byGrade(state.players.filter(p => classOf(p) === c)).slice(0, num($("#mTop").value) ?? 32)); toast(`${k} added from the ${c} class`); renderMine(); };
   $("#mFavGo").onclick = () => { const c = num($("#mFav").value); const k = addToBoard(b, byGrade(mine.favs.map(id => byId.get(id)).filter(p => p && (c === null || classOf(p) === c))));
     toast(`${k} favorites added`); renderMine(); };
-  $("#mTier").onclick = () => { b.items.push({ t: `Tier ${b.items.filter(x => x.t !== undefined).length + 1}` }); redo(); };
+  // a new tier break goes to the top, where it can be seen; drag it into place, or use "Tier below" on a player row
+  const tName = () => `Tier ${b.items.filter(x => x.t !== undefined).length + 1}`;
+  $("#mTier").onclick = () => { b.items.unshift({ t: tName() }); redo(); toast("Tier break added at the top. Drag it into place, or use Tier below on a player."); };
+  el.querySelectorAll("[data-tb]").forEach(x => x.onclick = () => { b.items.splice(+x.dataset.tb + 1, 0, { t: tName() }); redo(); });
+  el.querySelectorAll("[data-note]").forEach(x => x.onclick = () => openPlayer(x.dataset.note));
   el.querySelectorAll(".tlabel").forEach(i => i.onchange = () => { b.items[+i.dataset.i].t = i.value; saveMine(); });
   el.querySelectorAll("[data-rm]").forEach(x => x.onclick = () => { b.items.splice(+x.dataset.rm, 1); redo(); });
   // drag to reorder (players and tier breaks alike)
@@ -2199,7 +2249,8 @@ function openPlayer(id, tab = "overview") {
           <div class="hname"><span class="dtitle" id="hName"></span><span class="hpos" id="hPos"></span></div>
           <div class="dmeta" id="hMeta"></div>
           <div class="facts" id="hFacts"></div>
-          ${existing ? `<div class="htags" id="hTags"></div>` : ""}
+          ${existing ? `<div class="htags" id="hTags"></div>
+          <div class="hnotes"><label for="hNotes">Notes and scouting report</label><textarea id="hNotes" placeholder="Your notes on ${esc(existing.name)} (only you see these; saved as you type)">${esc(mine.notes?.[existing.id] || "")}</textarea></div>` : ""}
         </div>
         <div class="hpanel" id="hChart"></div>
         <div style="display:flex;gap:10px;align-items:flex-start"><div id="hGrade" class="hgrade"></div><button class="close" id="dClose" title="Close">${CLOSE_SVG}</button></div>
@@ -2226,6 +2277,9 @@ function openPlayer(id, tab = "overview") {
     for (const [k, idv] of [["overview","tOverview"],["stats","tStats"],["film","tFilm"],["info","tInfo"]]) $("#"+idv).style.display = k === t ? "" : "none";
   }
   root.querySelectorAll(".dtabs button").forEach(b => b.onclick = () => { if (b.dataset.t === "overview") drawOverview(); showTab(b.dataset.t); });
+  const nt = root.querySelector("#hNotes"); let ntT = null;
+  if (nt) nt.oninput = () => { clearTimeout(ntT); ntT = setTimeout(() => { mine.notes ||= {}; const v = nt.value.trim();
+    if (v) mine.notes[existing.id] = nt.value; else delete mine.notes[existing.id]; saveMine(); if (ui.pos === "MINE") renderMine(); }, 500); };
 
   function header() {
     const cfg = state.config[draft.pos], o = computePos(draft.pos, others(), ui.basis), r = o.res.get(draft.id);
@@ -2482,7 +2536,7 @@ function openPlayer(id, tab = "overview") {
     const i = state.players.findIndex(p => p.id === draft.id);
     if (i >= 0) state.players[i] = draft; else state.players.push(draft);
     save(); closeDrawer(true);
-    if (ui.pos !== "ALL") ui.pos = draft.pos;
+    if (POSITIONS.includes(ui.pos)) ui.pos = draft.pos;
     renderAll();
   };
 }
@@ -2490,7 +2544,7 @@ function openPlayer(id, tab = "overview") {
 // ---------- settings ----------
 function openSettings() {
   const work = { config: structuredClone(state.config), tiers: structuredClone(state.tiers) };
-  let pos = ui.pos === "ALL" ? "QB" : ui.pos;
+  let pos = POSITIONS.includes(ui.pos) ? ui.pos : "QB";
   const root = openDrawer(`
     <div class="dhead" style="padding-bottom:16px">
       <div class="dtop"><div style="flex:1"><div class="dtitle">Settings</div><div class="dmeta">How each position is graded</div></div>
@@ -2859,6 +2913,75 @@ function glossEntry(pos, key) {
   return { ...def, ...(saved || {}) };
 }
 let glossPos = "QB", glossEdit = false;
+// ---------- start screen ----------
+function renderHome() {
+  const counts = {}; for (const p of state.players) counts[p.pos] = (counts[p.pos] || 0) + 1;
+  const b = curBoard(), nb = mine.boards.length, np = b ? b.items.filter(it => it.p !== undefined).length : 0;
+  const tile = (pos, title, big, text, dim) => `<button class="htile${dim ? " dim" : ""}" data-go="${pos}"${dim ? " disabled" : ""}>${big !== "" ? `<span class="big">${big}</span>` : ""}<h3>${title}</h3><p>${text}</p></button>`;
+  const desc = { QB: "Quarterbacks graded on PFF passing and rushing data, adjusted for competition and age.", WR: "Wide receivers graded on YPRR, route grade, dominator rating, breakout age and more." };
+  const live = POSITIONS.filter(p => counts[p]), empty = POSITIONS.filter(p => !counts[p]);
+  document.getElementById("home").innerHTML = `<div class="home"><h2>Where to?</h2><p>Pick a board to open. You can come back here any time from Home in the menu or by clicking MyScout.</p>
+    <div class="htiles">
+      ${tile("MINE", "My draft board", nb ? np : "", nb ? `${esc(b?.name || "")}: ${np} player${np === 1 ? "" : "s"}${nb > 1 ? `, ${nb} boards in all` : ""}. Your order, tier breaks and notes.` : "Build your own ranked board with tier breaks and scouting notes.")}
+      ${tile("ALL", "All players", state.players.length, "Every position on one board, sorted by grade.")}
+      ${tile("GUIDE", "How to use MyScout", "", "A walk-through of every screen and button, and what the grades and stats mean.")}
+    </div>
+    <div class="hsub">Position boards</div>
+    <div class="htiles">${live.map(p => tile(p, `${p} board`, counts[p], desc[p] || `${p} prospects and drafted players.`)).join("")}</div>
+    ${empty.length ? `<p class="note">No players yet at ${empty.join(", ")}.</p>` : ""}</div>`;
+  document.querySelectorAll("#home [data-go]").forEach(x => x.onclick = () => {
+    const g = x.dataset.go; if (g === "GUIDE") { glossTab = "guide"; ui.pos = "GLOSSARY"; } else { ui.pos = g; ui.sort = { key: "grade", dir: -1 }; if (g === "ALL") ui.view = "stats"; }
+    renderAll(); window.scrollTo(0, 0); });
+}
+let glossTab = "guide";
+// the walk-through shown on the Glossary's "How to use" tab
+function guideHtml() {
+  const sec = [
+  ["start", "Getting around", `<p>The menu under the title has a board for every position (with the number of players), <b>All</b> for every position together, <b>My Board</b> for your own rankings and <b>Glossary</b> for this guide and the stat definitions. <b>Home</b> or the MyScout title brings back the start screen.</p>
+   <p>In the top right: <b>Mobile view</b> switches between the phone and desktop layouts, <b>Dark mode</b> switches the colors, <b>Settings</b> changes how each position is graded, the <b>...</b> menu holds sign in, file import and export and backups, and <b>Add player</b> adds a player by hand.</p>`],
+  ["board", "Reading a position board", `<ul>
+   <li><b>Rk</b> is the rank in the current sort. <b>Player</b> shows the name, any tags, then position, school and draft class (and the pick for drafted players). The star marks a favorite.</li>
+   <li><b>Age</b> is the age on September 1 of the graded season. Grey means it is estimated from the high school class because there is no date of birth.</li>
+   <li><b>Grade</b> is the overall grade. 50 is an average player in the comparison group; 100 is about four standard deviations above. A small number next to it is your tag boost. An asterisk means some stats were missing, so the grade uses fewer parts (hover it to see how many).</li>
+   <li><b>Tier</b> turns the grade into a draft range (Elite, Top 10 pick, Round 1 and so on). <b>Type</b> (WR only) is the receiver archetype.</li>
+   <li>The colored stat columns are each stat scored 0 to 100 on the same curve: green is good, red is poor, whatever the direction of the stat. Faded columns have weight 0, so they are shown but do not count. Hover a cell for the raw numbers behind it.</li>
+   <li>Click a column heading to sort by it; click again to flip the order.</li></ul>`],
+  ["views", "Board controls", `<ul>
+   <li><b>Grades / Film</b>: the stat grade view or your film grades by category.</li>
+   <li><b>Scores / Raw stats</b>: show each stat as its 0 to 100 score or as the real number (for example YPRR 3.12).</li>
+   <li><b>Season</b>: which seasons build the grade. <b>Peak or sustained</b> (QB default) takes the better of a peak path and a career path; <b>Final + best season</b> averages the final and best seasons; <b>Final season</b> uses only the last one.</li>
+   <li><b>Film in grade</b>: include your film grade in the overall grade.</li>
+   <li><b>Per page</b>, <b>Previous</b> and <b>Next</b> page through long boards. Arrow keys move a highlight, space selects that row and Enter opens it.</li></ul>`],
+  ["filters", "Filters and search", `<ul>
+   <li><b>Draft class</b> from and to, <b>Tier</b> (a tier or better, or exactly one tier), <b>Conference</b> (or FBS / FCS), <b>School</b>, <b>Status</b> (drafted or prospects), <b>Min att</b> (attempts for QBs, routes for WRs) and <b>Min grade</b>.</li>
+   <li><b>Tags</b> opens a list of tags. Pick one or more, then choose <b>Has all</b>, <b>Has any</b>, <b>Only these</b> or <b>Has none</b>.</li>
+   <li><b>Type</b> (WR) shows one archetype.</li>
+   <li><b>+ Filter</b> adds a rule on any stat or tag, for example "YPRR greater than 2.5" or "Tag: Weak arm does not have". Add as many as you like; the x removes one.</li>
+   <li><b>Clear filters</b> resets all of them. Search matches player names and schools. Filters are remembered on this browser.</li></ul>`],
+  ["player", "The player card", `<p>Click any row to open the player. The top shows the grade, tier and tags; click a tag to add or remove it, or <b>Restore default tags</b> to undo your changes. The <b>Add to board</b> menu puts him on one of your draft boards.</p>
+   <p><b>Notes and scouting report</b> is a free text box; it saves as you type and shows in the Notes column on My Board.</p>
+   <p>Tabs: <b>Overview</b> (grade over time and how each stat scored), <b>Stats</b> (every season), <b>Film</b> (your film grades by category) and <b>Profile</b> (bio, draft details, date of birth). Edit the fields on Profile to correct or add data.</p>`],
+  ["select", "Selecting several players", `<ol><li>Click <b>Select players</b>, or tick the box next to any name.</li>
+   <li>Click rows to pick them, or use <b>Select all</b> or <b>Select draft eligible</b> for everyone who passes the filters, on every page.</li>
+   <li>In the bar that appears: <b>Add to board</b> (or make a new one), <b>Favorite</b>, add a <b>Tag</b>, or <b>Restore default tags</b>.</li></ol>`],
+  ["compare", "Compare", `<p><b>Compare</b> shows only the players you pick side by side on the board. Type a name to add each one; the x removes one, <b>Back to full board</b> leaves the comparison.</p>`],
+  ["mine", "My Board (your draft board)", `<ol>
+   <li><b>New board</b> makes a board; you can have several (for example one per draft class) and switch with the Board menu. <b>Rename</b> and <b>Delete</b> act on the one shown.</li>
+   <li>Add players by typing a name and clicking <b>Add</b>, with <b>Import class</b> (the top players of a draft class by grade, as many as Top says), with <b>Import favorites</b>, or by selecting players on a position board.</li>
+   <li>Drag a row by its handle on the left to reorder. Rank numbers follow your order, not the grade.</li>
+   <li><b>Add tier break</b> puts a break at the top; drag it into place. <b>Tier</b> on a player's row adds a break right below him. Click a break's name to rename it. The x removes a player or a break.</li>
+   <li>The stat columns are the same as the position board. <b>Stats for</b> chooses whose stat columns show (Auto uses the board's position when everyone shares one); <b>Scores / Raw stats</b> works as on the board.</li>
+   <li><b>Notes</b> shows the first line of your scouting report; click it to open the player and write more.</li></ol>
+   <p>Below the board: <b>Favorites</b>, <b>Tag grade boosts</b> (points added to a player's grade for each of your tags; add your own tags here) and <b>Saved weights</b> (snapshots of model settings you can load, export and import).</p>`],
+  ["tags", "Tags", `<p>Every player starts with the shared default tags. Your changes are yours only and never change the defaults; <b>Restore default tags</b> puts them back. Some tags are set from data: <b>Not draft eligible</b> (too few years since high school), route running tags from career route grade and athlete tags from combine testing. Tags change a grade only if you give them a boost in My Board.</p>`],
+  ["class", "Draft class", `<p>The draft class is the first draft a player can enter. Players three years out of high school, or with enough college seasons, belong to the next draft. Players who are not yet eligible are listed in the first draft they can enter (for example a 2025 high school graduate belongs to the 2028 class).</p>`],
+  ["model", "Settings and Weight Lab", `<p><b>Settings</b> (top right) holds each position's model: the weight of every stat, which stats count, the comparison group (drafted players or all), the curve, and the competition and age adjustments. Changes apply right away.</p>
+   <p><b>Weight Lab</b> (on a position board) lets you try weights and tag boosts and see how well the grade would have ranked past players by their NFL outcome or draft pick (the fit). Nothing changes until you click <b>Apply weights</b>.</p>`],
+  ["data", "Your data", `<p>Signed in, your boards, favorites, tags, notes and saved weights sync to your account. Signed out, they stay in this browser only (shown as "This browser only" at the top). The <b>...</b> menu has Import PFF CSV, Export CSV, and Back up / Restore from backup.</p>`]];
+  return `<div class="guide method"><div class="toc">${sec.map(([id, t]) => `<a data-sec="${id}">${t}</a>`).join("")}</div>`
+    + sec.map(([id, t, h]) => `<h3 id="g-${id}">${t}</h3>${h}`).join("")
+    + `<h3>Stats and how grades are worked out</h3><p>See the <a data-tab="stats" style="color:var(--accent);cursor:pointer;font-weight:600">Stats and methods</a> tab for every stat, its data source and the grading method.</p></div>`;
+}
 function renderGlossary() {
   if (!POSITIONS.includes(glossPos)) glossPos = "QB";
   const pos = glossPos, cfg = state.config[pos];
@@ -2875,8 +2998,15 @@ function renderGlossary() {
   const ts = [...state.tiers].sort((a,b) => b.min - a.min).map(t => `${esc(t.label)} ${t.min}+`).join(", ");
   const totalPts = cfg.film.categories.reduce((a,c) => a + c.pts, 0);
   const el = document.getElementById("glossary");
+  const tabs = `<div class="seg" id="gTab"><button data-g="guide" class="${glossTab === "guide" ? "on" : ""}">How to use</button><button data-g="stats" class="${glossTab === "stats" ? "on" : ""}">Stats and methods</button></div>`;
+  if (glossTab === "guide") {
+    el.innerHTML = `<div class="gl-head"><h2>Glossary</h2>${tabs}</div>` + guideHtml();
+    el.querySelectorAll("#gTab button, [data-tab]").forEach(x => x.onclick = () => { glossTab = x.dataset.g || x.dataset.tab; renderGlossary(); window.scrollTo(0, 0); });
+    el.querySelectorAll("[data-sec]").forEach(a => a.onclick = () => document.getElementById("g-" + a.dataset.sec)?.scrollIntoView({ behavior: "smooth" }));
+    return;
+  }
   el.innerHTML = `
-    <div class="gl-head"><h2>Glossary</h2>
+    <div class="gl-head"><h2>Glossary</h2>${tabs}
       <div class="ctrl"><span>Position</span><select id="gPos">${POSITIONS.map(p => `<option ${p === pos ? "selected" : ""}>${p}</option>`).join("")}</select></div>
       <span class="spacer"></span>
       ${glossEdit ? `<button class="btn ghost" id="gCancel">Cancel</button><button class="btn primary" id="gSave">Save glossary</button>` : `<button class="btn" id="gEdit">Edit definitions and sources</button>`}
@@ -2908,6 +3038,7 @@ function renderGlossary() {
     </div>`;
   const $ = s => el.querySelector(s);
   $("#gPos").onchange = e => { glossPos = e.target.value; renderGlossary(); };
+  el.querySelectorAll("#gTab button").forEach(x => x.onclick = () => { glossTab = x.dataset.g; renderGlossary(); });
   if ($("#gEdit")) $("#gEdit").onclick = () => { glossEdit = true; renderGlossary(); };
   if ($("#gCancel")) $("#gCancel").onclick = () => { glossEdit = false; renderGlossary(); };
   if ($("#gSave")) $("#gSave").onclick = () => {
@@ -3452,6 +3583,7 @@ document.querySelectorAll("#numSeg button").forEach(b => b.onclick = () => { ui.
 document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => { ui.view = b.dataset.v; ui.sort = {key: ui.view === "film" ? "film" : "grade", dir:-1}; renderAll(); });
 document.getElementById("fBasis").onchange = e => { ui.basis = e.target.value; renderAll(); };
 document.getElementById("fFilm").onchange = e => { state.config[ui.pos].film.include = e.target.checked; save(); renderAll(); };
+document.getElementById("brand").onclick = () => { ui.pos = "HOME"; renderAll(); };
 document.getElementById("fTier").onchange = e => { ui.tier = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fConf").onchange = e => { ui.conf = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fSchool").onchange = e => { ui.school = e.target.value; saveFilters(); renderBoard(computeAll()); };
