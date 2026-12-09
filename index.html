@@ -188,6 +188,7 @@
   .minegrid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; } .minegrid > div:last-child { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; align-items:start; } .minegrid > div:last-child .card { margin:0; }
   @media (max-width:900px) { .minegrid { grid-template-columns:1fr; } }
   .mbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:10px 12px; margin-bottom:12px; overflow:visible; }
+  .kstats { white-space:nowrap; text-align:left !important; } .kstats .kst { display:inline-flex; flex-direction:column; align-items:center; margin-right:6px; } .kstats .kst i { font-style:normal; font-family:var(--font-cond); font-size:10px; font-weight:700; letter-spacing:.04em; color:var(--muted); text-transform:uppercase; } .kstats .sc { min-width:34px; font-size:13px; padding:2px 0; }
   .mtable td.acts { white-space:nowrap; } .mtable td.acts .btn { padding:0 7px; } .mtable td.acts [data-rm] { font-size:17px; line-height:1; } .tbw { display:flex; align-items:center; gap:8px; } .tbw .tlabel { flex:1; } .tbw .btn { color:var(--bar-text); border-color:currentColor; opacity:.8; } .colmenu { left:0; right:auto; top:38px; max-height:60vh; overflow:auto; padding:8px 10px; } .colmenu .check { display:flex; gap:8px; padding:3px 0; white-space:nowrap; } .cmhead { font-family:var(--font-cond); font-weight:700; letter-spacing:.06em; text-transform:uppercase; font-size:12px; color:var(--muted); margin-bottom:4px; } .cmfoot { border-top:1px solid var(--line); margin-top:6px; padding-top:6px; } #mView .n { opacity:.7; font-size:12px; margin-left:3px; } .mtable { width:auto; min-width:100%; } .mtable tr.tbreak .tbw { position:sticky; left:8px; max-width:520px; }
   .mtable td { cursor:default; } .mtable td:nth-child(3), .mtable th.left { text-align:left; } .mscroll { overflow-x:auto; padding:0; } .mtable .pcell { justify-content:flex-start; }
   .side { text-align:left; } .favrow .dimt { white-space:nowrap; } .mtable .pname { cursor:pointer; }
@@ -1892,13 +1893,20 @@ function statCols(col, th, sc, pos, film) {
       });
       if (shown("film")) col("Film", c => th("film", "Film", (cfg.film.include ? "" : "off ") + c, cfg.film.include ? "Raw film grade; colored by its place on the curve" : "Excluded from overall grade"),
         (p, r, c) => p.pos !== pos ? none(c) : sc((cfg.film.include ? "" : "off ") + c, r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), `Raw film grade ${r.film === null ? "-" : r.film.toFixed(1)}`));
-    } else if (shown("film")) col("Film", c => th("film", "Film", c), (p, r, c) => `<td class="${c}">${r.film === null ? "-" : r.film.toFixed(1)}</td>`);
+    } else {
+      // All positions: each player's five most heavily weighted stats for his own position, as small score chips
+      if (shown("key")) col("Stats", c => `<th class="left ${c}" title="Each player's five most heavily weighted stats for his position">Key stats</th>`, (p, r, c) => {
+        const pc = state.config[p.pos], ms = (pc?.metrics || []).filter(m => m.weight > 0 && shown(m.id)).sort((a, b) => b.weight - a.weight).slice(0, 5);
+        return `<td class="left kstats ${c}">${ms.map(m => { const z = r.mz?.[m.id], sv = z == null ? null : curve(z), raw = rawText(m, r);
+          return `<span class="kst" title="${esc(m.name)}${raw !== "-" ? `: ${esc(raw)}` : ""}"><i>${esc(m.short || m.name)}</i><span class="sc ${scoreCls(sv)}">${ui.raw ? esc(raw) : sv === null ? "-" : Math.round(sv)}</span></span>`; }).join("") || `<span class="dimt">-</span>`}</td>`; });
+    }
+    if (all && shown("film")) col("Film", c => th("film", "Film", c), (p, r, c) => `<td class="${c}">${r.film === null ? "-" : r.film.toFixed(1)}</td>`);
   }
 }
 // choose which stat columns show, per position (kept on this browser)
 function colChoices(pos) {
   const cfg = POSITIONS.includes(pos) ? state.config[pos] : null;
-  return [["age", "Age"], ...(pos === "WR" ? [["arch", "Type"]] : []), ...(cfg ? cfg.metrics.map(m => [m.id, `${m.short || m.name}${m.weight > 0 ? "" : " (not graded)"}`]) : []), ["film", "Film"]];
+  return [["age", "Age"], ...(pos === "ALL" ? [["key", "Key stats"]] : []), ...(pos === "WR" ? [["arch", "Type"]] : []), ...(cfg ? cfg.metrics.map(m => [m.id, `${m.short || m.name}${m.weight > 0 ? "" : " (not graded)"}`]) : []), ["film", "Film"]];
 }
 function colMenu(btn, pos, redraw) {
   document.querySelectorAll(".colmenu").forEach(x => x.remove());
@@ -1983,7 +1991,8 @@ function renderBoardMobile(el, rows, all, film, cfg) {
   const comp = (label, s, text, off) => `<div class="mcomp${off ? " off" : ""}"><span class="sc ${scoreCls(s)}">${text}</span><div class="ml">${esc(label)}</div></div>`;
   const comps = (p, r) => {
     if (film) return cfg.film.categories.map(fc => { const v = num(p.film?.[fc.id]); return comp(fc.name, v === null ? null : v * 10, v ?? "-", false); }).join("");
-    if (all) return "";
+    if (all) { const pc = state.config[p.pos]; return (pc?.metrics || []).filter(m => m.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 5)
+      .map(m => { const z = r.mz?.[m.id], sc = z == null ? null : curve(z); return comp(m.short || m.name, sc, sc === null ? "-" : Math.round(sc), false); }).join(""); }
     return cfg.metrics.map(m => { const z = r.mz[m.id], sc = z === null || z === undefined ? null : curve(z); return comp(m.short || m.name, sc, sc === null ? "-" : Math.round(sc), !(m.weight > 0)); }).join("")
       + comp("Film", r.fz === null ? null : curve(r.fz), r.film === null ? "-" : Math.round(r.film), !cfg.film.include);
   };
