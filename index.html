@@ -157,8 +157,8 @@
   .utag { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:3px; border:1px solid var(--line2); font-family:var(--font-cond); font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; color:var(--muted); vertical-align:middle; background:var(--surface); }
   .utag.up { border-color:var(--accent); color:var(--label); } .utag.auto { border-style:dashed; } .utag.dn { border-color:var(--f0); color:var(--f0); }
   .htags { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
-  .hnotes { margin-top:12px; } .hnotes label { display:block; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
-  .hnotes textarea { width:100%; min-height:84px; resize:vertical; font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); box-sizing:border-box; }
+  .hnotes { margin-top:10px; } .hnotes textarea:focus, .hnotes textarea.has { height:110px; } .hnotes label { display:block; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .hnotes textarea { width:100%; height:40px; min-height:40px; resize:vertical; transition:height .15s; font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); box-sizing:border-box; }
     .mtable td.right { white-space:nowrap; } .mtable .mnote { max-width:160px; text-align:left; font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
   .htags .utag { margin:0; cursor:pointer; font-size:12px; padding:3px 8px; } .htags .utag.on { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
   .htags .newtag { height:26px; width:110px; font-size:12px; }
@@ -308,6 +308,8 @@
   .dtabs button:hover { color:var(--bar-text); }
   .dtabs button.active { color:var(--bar-text); border-color:var(--bar-active); }
   .dbody { flex:1; overflow-y:auto; padding:6px 28px 28px; }
+  /* the whole card scrolls, so a tall header (tags, notes) never hides the tabs */
+  .drawer { overflow-y:auto; } .dbody { flex:none; overflow:visible; } .dhead { flex:none; }
   .dfoot { display:flex; gap:8px; padding:12px 28px; border-top:1px solid var(--line); background:var(--surface); }
 
   /* player hero */
@@ -2309,7 +2311,7 @@ function openPlayer(id, tab = "overview") {
           <div class="dmeta" id="hMeta"></div>
           <div class="facts" id="hFacts"></div>
           ${existing ? `<div class="htags" id="hTags"></div>
-          <div class="hnotes"><label for="hNotes">Notes and scouting report</label><textarea id="hNotes" placeholder="Your notes on ${esc(existing.name)} (only you see these; saved as you type)">${esc(mine.notes?.[existing.id] || "")}</textarea></div>` : ""}
+          <div class="hnotes"><label for="hNotes">Notes and scouting report</label><textarea id="hNotes"${mine.notes?.[existing.id] ? ` class="has"` : ""} placeholder="Your notes on ${esc(existing.name)} (only you see these; saved as you type)">${esc(mine.notes?.[existing.id] || "")}</textarea></div>` : ""}
         </div>
         <div class="hpanel" id="hChart"></div>
         <div style="display:flex;gap:10px;align-items:flex-start"><div id="hGrade" class="hgrade"></div><button class="close" id="dClose" title="Close">${CLOSE_SVG}</button></div>
