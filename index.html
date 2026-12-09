@@ -790,9 +790,10 @@ function wrFacts(p, fact) {
 function wrConfig() {
   return {
     population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 15,
-    // level of play, fit against draft slot: FCS seasons x0.6 (compMult 40), Group of 5 seasons x0.8 (g5Mult 20)
+    // level of play: FCS seasons x0.8 (compMult 20), Group of 5 seasons x0.9 (g5Mult 10), refit for late-round hits (v51)
+    // sizeAdj: small WRs lose 3 points per SD under average size at a grade of 80 or less, fading out by 90 (v51)
     // softTop 85: grades above 85 bend toward 100 instead of tying there
-    zCap: 4, compMult: 40, g5Mult: 20, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
+    zCap: 4, compMult: 20, g5Mult: 10, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, sizeAdj: { pts: 3, lo: 80, hi: 90, side: "small" }, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
     seasonFields: [],
     metrics: [
       // weights refit against NFL production and draft slot (v50); drops, contested catches and size add little measurable
@@ -804,9 +805,9 @@ function wrConfig() {
       ...WR_ADJ.map(([id, name, short, dir]) => ({...metric(id, name, short, dir, "season"), group:"Receiving", weight: WR_ADJ_W[id]})),
       {...metric("adot", "Average depth of target", "ADOT", 1, "season"), group:"Receiving", weight:20},
       {...metric("slot", "Slot rate %", "SLOT%", -1, "season"), group:"Receiving", weight:0},
-      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first 150-route season with a 15%+ dominator)"}]), weight:80},
+      {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first 150-route season with a 15%+ dominator)"}]), weight:160},
       // height showed no link to draft slot (AUC 0.49); weight did (0.78) but barely to NFL production
-      {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:20}
+      {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:0}
     ],
     film: { include:true, weight:50, categories: PLACEHOLDER_FILM.WR.map(n => cat(uid(), n, 10)) }
   };
@@ -818,7 +819,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : p === "WR" ? wrConfig() : placeholderConfig(p);
-  return { version:50, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:51, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -873,6 +874,14 @@ function v47to48(s) { const w = s.config?.WR; if (s.config && (!w || !(w.metrics
 // v49: WR defaults refit to NFL production; values still at the v48 defaults move, ones you changed stay
 // v50: drops, contested catches, avoided tackles and YAC are measured against expectation for the WR's target depths
 // (renamed), grades bend toward 100 above 85, and weights still at v49 defaults move to the refit
+// v51: breakout weight 160, small-WR size penalty in place of the size weight, softer level-of-play discounts
+function v50to51(s) { const w = s.config?.WR;
+  if (w && (w.metrics || []).length) {
+    if (w.compMult === 40) w.compMult = 20; if (w.g5Mult === 20) w.g5Mult = 10; w.sizeAdj ??= { pts: 3, lo: 80, hi: 90, side: "small" };
+    for (const [id, a, b] of [["bko", 80, 160], ["size", 20, 0]]) { const m = w.metrics.find(m => m.id === id); if (m && m.weight === a) m.weight = b; }
+  }
+  s.version = 51; return s;
+}
 function v49to50(s) { const w = s.config?.WR;
   if (w && (w.metrics || []).length) {
     for (const [id, name, short] of WR_ADJ) { const m = w.metrics.find(m => m.id === id); if (m) { m.name = name; m.short = short; if (m.inputs?.[0]?.id === id) m.inputs[0].name = name; } }
@@ -1148,6 +1157,7 @@ function migrate(s) {
   if (s.version === 47) s = v47to48(s);
   if (s.version === 48) s = v48to49(s);
   if (s.version === 49) s = v49to50(s);
+  if (s.version === 50) s = v50to51(s);
   return s;
 }
 function load() {
@@ -1292,7 +1302,9 @@ function scoreRows(cfg, popRows, rows) {
   const cSt = meanSd(fbsRows.map(compScore));
   // g5Mult: Group of 5 seasons scaled down this many percent (WR; the QB model handles conference level in the two-path grade)
   const g5M = (cfg.g5Mult ?? 0) / 100;
-  const multOf = r => g5M && r.fbs !== false && r.season && tierOfSeason(r.season, r.fbs) === "G5" ? (1 - g5M) * multOf0(r) : multOf0(r);
+  const multOf1 = r => g5M && r.fbs !== false && r.season && tierOfSeason(r.season, r.fbs) === "G5" ? (1 - g5M) * multOf0(r) : multOf0(r);
+  // confMult: extra per-conference multiplier on a season, e.g. { "Big 12": 0.95 }
+  const multOf = r => { const c = cfg.confMult && r.season?.cfbd?.conf; return c && cfg.confMult[c] ? cfg.confMult[c] * multOf1(r) : multOf1(r); };
   const multOf0 = r => {
     if (!cMax) return 1;
     if (r.fbs === false) return 1 - cMax;

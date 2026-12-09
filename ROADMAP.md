@@ -67,6 +67,9 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] WR archetypes from usage and skills (Complete, Slot, Vertical X, Field stretcher, RAC weapon, Screen and gadget, Contested catch winner, Possession, Balanced outside): board column, filter, player page, glossary
 - [x] Stat tags, no boost: Elite/Plus/Poor route running (career route grade +2/+1/-1 SD), Elite/Plus athlete (nflverse combine)
 - [x] WR rows trimmed to players with a 20-catch season (3,381 players, 8,900 seasons)
+- [x] WR v51: breakout weight 160, small-WR size penalty (3 pts per SD under average size, full at grade 80, gone by 90) in place of the size weight, level of play FCS x0.8 and Group of 5 x0.9
+- [x] Tested and not adopted: size bonus for big WRs (hurts late-round ranking: big undrafted WRs rise too), best season counting more than 50%, YAC share of yards as a negative (no signal; high-YAC 80+ WRs hit more often)
+- [ ] Big 12 discount x0.9 (built as confMult, off): best fit so far and holds in both halves of the data; waiting on approval
 - [ ] QB archetypes
 - [ ] QB rows: skip players who never threw 100 passes in a season (about half the passing rows); needs a check that QB grades do not move
 - [ ] Combine for 2027 prospects (after the February 2027 combine); pro days are not in nflverse
