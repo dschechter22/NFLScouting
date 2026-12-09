@@ -84,3 +84,12 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [ ] Combine for 2027 prospects (after the February 2027 combine); pro days are not in nflverse
 - [ ] PFF data for BYU, Liberty and New Mexico State 2018 to 2022 is missing (no receiving or passing): Puka Nacua, Zach Wilson, Malik Willis
 - [ ] Combine testing (40 time) if a source is added
+
+## WR v55 (fit on the 2020-2025 classes, checked in both halves)
+- [x] RAS-style athletic score (0-10, drill percentiles vs every combine WR since 2000, no size), weight 80; untested after the combine = 4
+- [x] Size stat uses height and weight; small-WR penalty (3 pts per SD) at every grade
+- [x] FCS seasons x0.8 (was x0.7)
+- [x] Breakout in the first season of the data at 20+ = unknown, not late (stopgap until 2014-2017 PFF data is loaded)
+- Rejected: aDOT penalty, multiplier cap, one-season penalty, lightweight penalty, harsher untested/poor-testing penalties, weight-only size, full weight refit (overfit to 2018-21)
+- [ ] Load 2014-2017 PFF WR seasons (fixes 2019-2021 class breakout ages properly)
+- [ ] Load 2027 combine results after the combine
