@@ -832,8 +832,9 @@ const wrCompMetric = () => ({...metric("comp", "Competition: the team's schedule
 // athletic score from the combine (v55): RAS-style, see wrAthRas. Prospects before their combine are graded without it;
 // players with no testing after it count as athImpute (4).
 const WR_SIZE_IN = [{id:"ht", name:"Height (in)"}, {id:"wt", name:"Weight (lb)"}];
-const WR_ATH_W = 80, WR_RAS_ELITE = 8, WR_RAS_PLUS = 6.5;
-const wrAthMetric = () => ({...metric("ath", "Athletic score (combine)", "ATH", 1, "career", [{id:"ath", name:"Athletic score (combine, SD)"}]), group:"Profile", weight:WR_ATH_W});
+const WR_ATH_W = 160, WR_RAS_ELITE = 8, WR_RAS_PLUS = 6.5;
+const WR_ATH_BASE = { ath: { mean: 5, sd: 2 } };   // fixed scale (v56): untested players no longer shrink the spread
+const wrAthMetric = () => ({...metric("ath", "Athletic score (combine)", "ATH", 1, "career", [{id:"ath", name:"Athletic score (combine, SD)"}]), group:"Profile", weight:WR_ATH_W, baseline: structuredClone(WR_ATH_BASE)});
 function wrConfig() {
   return {
     population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 15,
@@ -843,10 +844,10 @@ function wrConfig() {
     // per-conference multipliers for every conference overfit (removed in v54)
     // sizeAdj: small WRs lose 3 points per SD under average size (height and weight), at every grade (v55; v51-54 faded
     // it out between 80 and 90, which let small WRs with elite production skip it)
-    // fcsMult: FCS seasons x0.8 (v55; was 1 - compMult = x0.7). athImpute: a WR with no combine testing after his class's
-    // combine counts as a 4 on the athletic score (v55). bkoCensor: see breakoutOf
+    // fcsMult: FCS seasons x0.8 (v55; was 1 - compMult = x0.7). athImpute: null (v56; v55 counted untested WRs
+    // as a 4, which hurt the 2023-2025 fit). bkoCensor: see breakoutOf
     // softTop 85: grades above 85 bend toward 100 instead of tying there
-    zCap: 4, compMult: 30, g5Mult: 0, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, sizeAdj: { pts: 3, side: "small" }, fcsMult: 0.8, athImpute: 4, bkoCensor: { age: 20 }, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
+    zCap: 4, compMult: 30, g5Mult: 0, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, sizeAdj: { pts: 3, side: "small" }, fcsMult: 0.8, athImpute: null, bkoCensor: { age: 20 }, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
     seasonFields: [],
     metrics: [
       // weights refit against NFL production and draft slot (v50); drops, contested catches and size add little measurable
@@ -874,7 +875,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : p === "WR" ? wrConfig() : placeholderConfig(p);
-  return { version:55, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:56, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -937,6 +938,12 @@ function v54to55(s) { const w = s.config?.WR; if (w?.metrics && !w.metrics.some(
   const z = w?.metrics?.find(m => m.id === "size"); if (z && z.inputs.length === 1 && z.inputs[0].id === "wt") { z.inputs = structuredClone(WR_SIZE_IN); if (z.name === "Size (weight)") z.name = "Size (height and weight)"; }
   if (w) { const sa = w.sizeAdj; if (sa && sa.pts === 3 && sa.lo === 80 && sa.hi === 90 && sa.side === "small") w.sizeAdj = { pts: 3, side: "small" };
     w.fcsMult ??= 0.8; w.athImpute ??= 4; w.bkoCensor ??= { age: 20 }; } s.version = 55; return s; }
+// v56: the WR athletic score is scored on a fixed scale (mean 5, SD 2). In v55 the untested 4s shrank the spread so far that
+// decent testers maxed out. Weight 80 -> 160, and untested WRs are left out of it instead of counting as a 4 (both refit on
+// the 2020-2025 classes). Values you changed are kept.
+function v55to56(s) { const a = s.config?.WR?.metrics?.find(m => m.id === "ath"), w = s.config?.WR;
+  if (a) { a.baseline ??= structuredClone(WR_ATH_BASE); if (a.weight === 80) a.weight = 160; }
+  if (w && w.athImpute === 4) w.athImpute = null; s.version = 56; return s; }
 function v53to54(s) { const w = s.config?.WR, c = w?.confMult; if (c && Object.keys(c).length === 1 && c["Big 12"] === 0.9) delete w.confMult; s.version = 54; return s; }
 function v52to53(s) { const w = s.config?.WR; if (w && (w.metrics || []).length) w.confMult ??= { "Big 12": 0.9 }; s.version = 53; return s; }
 function v51to52(s) { const w = s.config?.WR;
@@ -1233,6 +1240,7 @@ function migrate(s) {
   if (s.version === 52) s = v52to53(s);
   if (s.version === 53) s = v53to54(s);
   if (s.version === 54) s = v54to55(s);
+  if (s.version === 55) s = v55to56(s);
   return s;
 }
 function load() {
@@ -1466,6 +1474,7 @@ function computeBlend(pos, players, cfgOverride) {
   for (const p of list) { const r = fin.res.get(p.id), b = best.get(p.id), l = last.get(p.id);
     res.set(p.id, r && b && l ? { ...r, ...b.o, inPop: r.inPop, filmInfo: r.filmInfo, finalGrade: l.grade, finalYear: l.year, bestGrade: b.grade, bestYear: b.year, grade: bw * b.grade + (1 - bw) * l.grade } : r); }
   applySizeAdj(cfg, list, pop, res);
+  applySlotAdj(cfg, list, res);
   return { res, popN: fin.popN, cfg };
 }
 // Size as a limit, not a driver (cfg.sizeAdj = { pts, lo, hi }): below an elite grade, size adds or takes away pts grade
@@ -1479,6 +1488,21 @@ function applySizeAdj(cfg, list, pop, res) {
     if (!zs.length) continue;
     const z0 = clamp(zs.reduce((a, b) => a + b, 0) / zs.length, -2.5, 2.5), z = sa.side === "small" ? Math.min(0, z0) : sa.side === "big" ? Math.max(0, z0) : z0, t = sa.hi == null ? 1 : clamp((sa.hi - r.grade) / (sa.hi - sa.lo), 0, 1), adj = sa.pts * z * t;
     if (adj) res.set(p.id, { ...r, grade: clamp(r.grade + adj, 0, 100), sizeAdj: adj, sizeZ: z }); }
+}
+// Slot penalty (cfg.slotAdj = { pts, from, to, y0, y1, g0, g1 }): a WR loses up to pts grade points as his route-weighted
+// slot rate (150+ route seasons) rises from "from" to "to"%. It is waived in proportion to how elite his best YPRR season
+// is: no waiver at YPRR y0 or route grade g0, a full waiver at both y1 and g1.
+function slotInfo(p, cfg) { const q = (p.seasons || []).filter(s => (num(s.pff?.attempts) ?? 0) >= minAtt(cfg) && num(s.stats?.slot) !== null);
+  if (!q.length) return null; let rt = 0, sl = 0, best = null;
+  for (const s of q) { const r = num(s.pff.attempts); rt += r; sl += r * num(s.stats.slot); if (num(s.stats?.yprr) !== null && (!best || num(s.stats.yprr) > num(best.stats.yprr))) best = s; }
+  return { slot: sl / rt, yprr: best ? num(best.stats.yprr) : null, grd: best ? num(best.stats.grd) : null }; }
+function applySlotAdj(cfg, list, res) {
+  const a = cfg.slotAdj; if (!a?.pts) return;
+  for (const p of list) { const r = res.get(p.id); if (!r || r.grade === null || r.grade === undefined) continue;
+    const i = slotInfo(p, cfg); if (!i) continue;
+    const s = clamp((i.slot - a.from) / (a.to - a.from), 0, 1); if (!s) continue;
+    const e = Math.min(clamp(((i.yprr ?? 0) - a.y0) / (a.y1 - a.y0), 0, 1), clamp(((i.grd ?? 0) - a.g0) / (a.g1 - a.g0), 0, 1)), adj = -a.pts * s * (1 - e);
+    if (adj) res.set(p.id, { ...r, grade: clamp(r.grade + adj, 0, 100), slotAdj: adj, slotRate: i.slot }); }
 }
 // Two paths to a high grade (fit against draft slot for the 2019-2026 classes; see the glossary):
 //  - Peak: an elite season. Average of the best and final seasons, minus oldW per year the QB was older than oldAt in his best season.
@@ -3165,7 +3189,7 @@ function renderGlossary() {
     <p>Rules: Slot at a 60%+ slot rate; Complete with production (YPRR and route grade) 1.5+ SD and all three styles +0.3 or better; Vertical X with deep and contested both +1.0; Field stretcher with deep +0.8; then RAC weapon or Contested catch winner when that style is +0.8; otherwise Possession (aDOT under 11) or Balanced outside. Archetypes describe; they do not change the grade.</p>
     <p><b>Adjusted stats.</b> DROP+, CC+, AVT+ and YAC+ compare each season with what an average WR would do on the same targets (league rates by target depth from PFF's depth splits, or from aDOT before 2019), then shrink toward average by volume (${WR_SHRINK.drop} catchable balls for drops, ${WR_SHRINK.cc} contested targets, ${WR_SHRINK.avt} receptions). A clean season on 150 targets now beats a clean season on 30, and deep targets are expected to be dropped more often than screens.</p>
     <p><b>Stat tags</b> (no grade boost): Elite, Plus and Poor route running from career route grade (+2, +1 and -1 SD); Elite athlete (8+) and Plus athlete (6.5+) from the athletic score.</p>
-    <p><b>Athletic score (ATH)</b>, RAS-style, 0 to 10: each combine drill (40, vertical, broad jump, 3-cone, shuttle) as a percentile among every WR at the combine since 2000, averaged over 3+ drills. Unlike RAS it leaves out height and weight (they made it predict NFL production worse) and the 10 and 20 yard splits (not in the data). Weight 80. Prospects are graded without it until their combine; after it, a WR with no testing counts as a 4.</p>
+    <p><b>Athletic score (ATH)</b>, RAS-style, 0 to 10: each combine drill (40, vertical, broad jump, 3-cone, shuttle) as a percentile among every WR at the combine since 2000, averaged over 3+ drills. Unlike RAS it leaves out height and weight (they made it predict NFL production worse) and the 10 and 20 yard splits (not in the data). Weight 160, scored on a fixed scale (5 is average, each 2 points is one SD). Prospects are graded without it until their combine, and WRs who skipped testing are graded without it too (counting them as a 4 hurt the fit on the 2023-2025 classes).</p>
     <p><b>Size and level.</b> Small WRs lose 3 grade points per SD under average size (height and weight together) at every grade. FCS seasons count x0.8. The PFF college data here starts in 2018, so a breakout in a player's first season of the data at 20 or older is treated as unknown (it may have come earlier), not late.</p></div>` : ""}
     <div class="section-title">How grades are calculated</div>
     <div class="method">

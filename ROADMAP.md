@@ -93,3 +93,7 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - Rejected: aDOT penalty, multiplier cap, one-season penalty, lightweight penalty, harsher untested/poor-testing penalties, weight-only size, full weight refit (overfit to 2018-21)
 - [ ] Load 2014-2017 PFF WR seasons (fixes 2019-2021 class breakout ages properly)
 - [ ] Load 2027 combine results after the combine
+
+## WR v56
+- Done: athletic score on a fixed scale (mean 5, SD 2), weight 160, untested WRs left out (v55's imputed 4s shrank the SD to 0.81 and maxed out decent testers). 2020-22 / 2023-25 objective: 2.8707 / 2.6321 (no athletic score: 2.8550 / 2.6110).
+- Tested, off by default: slot penalty (cfg.slotAdj, waived for elite YPRR and route grade). Helps the 2020-22 classes only with a 70%+ threshold, and hurts 2023-25 at every setting (Parker Washington, Josh Downs, Egbuka and Waddle produced from the slot). The YPRR waiver also spares Tutu Atwell and Jaelon Darden (4.3 YPRR misses).
