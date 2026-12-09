@@ -702,7 +702,9 @@ function wrSeasonStats(r) {
     cc: n("xcr") === null ? null : r1(100 * ((n("ccr") ?? 0) - n("xcr")) / ((n("cct") ?? 0) + WR_SHRINK.cc)),
     avt: n("xat") === null ? null : r1(100 * ((n("at") ?? 0) - n("xat")) / (rec + WR_SHRINK.avt)),
     yac: n("xyac") === null || n("yac") === null ? null : r2((n("yac") - n("xyac")) * rec / (rec + WR_SHRINK.yac)),
-    dsh: n("dsh"), bsh: n("bsh"), msh: n("msh"), dgr: n("dgr") };
+    dsh: n("dsh"), bsh: n("bsh"), msh: n("msh"), dgr: n("dgr"),
+    // schedule: the team's opponents in every game that season (same ratings as the QB competition inputs)
+    comp: n("opp_pdef"), tgap: n("srs_own") !== null && n("opp_srs") !== null ? Math.round((n("srs_own") - n("opp_srs")) * 100) / 100 : null };
 }
 // ---------- WR archetypes and stat-based tags ----------
 // Career usage (seasons with 100+ routes, weighted by routes or targets) against every WR with a 150-route season.
@@ -787,13 +789,16 @@ function wrFacts(p, fact) {
   if (c) h += fact("Combine", [c.forty ? `${c.forty.toFixed(2)} 40` : "", c.vert ? `${c.vert}" vert` : "", c.broad ? `${c.broad}" broad` : ""].filter(Boolean).join(", ") || "-");
   return h;
 }
+// schedule strength (graded only through compMult): opponents' adjusted pass yards per attempt allowed and the team's SRS edge
+const wrCompMetric = () => ({...metric("comp", "Competition: the team's schedule", "COMP", -1, "season", [{id:"comp", name:"Avg opp. adj. pass Y/A allowed (all games)"}, {id:"tgap", name:"Team strength edge over opponents, SRS (all games)"}]), group:"Receiving", weight:0});
 function wrConfig() {
   return {
     population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 15,
-    // level of play: FCS seasons x0.8 (compMult 20), Group of 5 seasons x0.9 (g5Mult 10), refit for late-round hits (v51)
+    // competition (v52): each FBS season is scaled by its team's schedule (opponents' adjusted pass defense), up to +/-30% at
+    // 2 SD (compMult 30); FCS seasons x0.7. The schedule replaces the flat Group of 5 discount (g5Mult 0)
     // sizeAdj: small WRs lose 3 points per SD under average size at a grade of 80 or less, fading out by 90 (v51)
     // softTop 85: grades above 85 bend toward 100 instead of tying there
-    zCap: 4, compMult: 20, g5Mult: 10, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, sizeAdj: { pts: 3, lo: 80, hi: 90, side: "small" }, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
+    zCap: 4, compMult: 30, g5Mult: 0, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, sizeAdj: { pts: 3, lo: 80, hi: 90, side: "small" }, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
     seasonFields: [],
     metrics: [
       // weights refit against NFL production and draft slot (v50); drops, contested catches and size add little measurable
@@ -805,6 +810,7 @@ function wrConfig() {
       ...WR_ADJ.map(([id, name, short, dir]) => ({...metric(id, name, short, dir, "season"), group:"Receiving", weight: WR_ADJ_W[id]})),
       {...metric("adot", "Average depth of target", "ADOT", 1, "season"), group:"Receiving", weight:20},
       {...metric("slot", "Slot rate %", "SLOT%", -1, "season"), group:"Receiving", weight:0},
+      wrCompMetric(),
       {...metric("bko",  "Breakout age", "BKO", -1, "breakout", [{id:"bko", name:"Breakout age (first 150-route season with a 15%+ dominator)"}]), weight:160},
       // height showed no link to draft slot (AUC 0.49); weight did (0.78) but barely to NFL production
       {...metric("size", "Size (weight)", "SIZE", 1, "career", [{id:"wt", name:"Weight (lb)"}]), weight:0}
@@ -819,7 +825,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : p === "WR" ? wrConfig() : placeholderConfig(p);
-  return { version:51, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:52, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -875,6 +881,14 @@ function v47to48(s) { const w = s.config?.WR; if (s.config && (!w || !(w.metrics
 // v50: drops, contested catches, avoided tackles and YAC are measured against expectation for the WR's target depths
 // (renamed), grades bend toward 100 above 85, and weights still at v49 defaults move to the refit
 // v51: breakout weight 160, small-WR size penalty in place of the size weight, softer level-of-play discounts
+// v52: WR competition from the team's schedule (opponents' adjusted pass defense) replaces the flat Group of 5 discount
+function v51to52(s) { const w = s.config?.WR;
+  if (w && (w.metrics || []).length) {
+    if (!w.metrics.some(m => m.id === "comp")) { const i = w.metrics.findIndex(m => m.id === "bko"); w.metrics.splice(i < 0 ? w.metrics.length : i, 0, wrCompMetric()); }
+    if (w.compMult === 20) w.compMult = 30; if (w.g5Mult === 10) w.g5Mult = 0;
+  }
+  s.version = 52; return s;
+}
 function v50to51(s) { const w = s.config?.WR;
   if (w && (w.metrics || []).length) {
     if (w.compMult === 40) w.compMult = 20; if (w.g5Mult === 20) w.g5Mult = 10; w.sizeAdj ??= { pts: 3, lo: 80, hi: 90, side: "small" };
@@ -1158,6 +1172,7 @@ function migrate(s) {
   if (s.version === 48) s = v48to49(s);
   if (s.version === 49) s = v49to50(s);
   if (s.version === 50) s = v50to51(s);
+  if (s.version === 51) s = v51to52(s);
   return s;
 }
 function load() {
@@ -3047,7 +3062,8 @@ const PFF_TABLES = {
     detect: () => false,
     map: wrSeasonStats,
     keep: ["routes", "targets", "receptions", "yards", "td", "games", "ogr", "tdsh", "cct", "drop", "cc", "yac", "avt", "dr", "ccr", "at", "xcr", "xat", "xyac"],
-    apply(p, se, r) { se.pff.attempts = num(r.routes); se.cfbd = { ...(se.cfbd || {}), fbs: r.fbs === null || r.fbs === undefined ? null : !!r.fbs, conf: r.conf || null }; }
+    apply(p, se, r) { se.pff.attempts = num(r.routes); se.cfbd = { ...(se.cfbd || {}), fbs: r.fbs === null || r.fbs === undefined ? null : !!r.fbs, conf: r.conf || null,
+      def_n: num(r.def_n), opp_pdef: num(r.opp_pdef), opp_srs: num(r.opp_srs), srs_own: num(r.srs_own) }; }
   },
   // WR bio (one row per WR): date of birth and draft slot (nflverse, then CFBD), recruiting class, roster height and weight
   wr_bio: {

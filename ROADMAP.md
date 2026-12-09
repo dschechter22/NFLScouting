@@ -69,7 +69,8 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 - [x] WR rows trimmed to players with a 20-catch season (3,381 players, 8,900 seasons)
 - [x] WR v51: breakout weight 160, small-WR size penalty (3 pts per SD under average size, full at grade 80, gone by 90) in place of the size weight, level of play FCS x0.8 and Group of 5 x0.9
 - [x] Tested and not adopted: size bonus for big WRs (hurts late-round ranking: big undrafted WRs rise too), best season counting more than 50%, YAC share of yards as a negative (no signal; high-YAC 80+ WRs hit more often)
-- [ ] Big 12 discount x0.9 (built as confMult, off): best fit so far and holds in both halves of the data; waiting on approval
+- [x] WR v52: competition from each team's full schedule (opponents' Sports-Reference adjusted pass defense, same source as the QB competition), up to +/-30% per season at 2 SD, FCS x0.7; replaces the flat Group of 5 discount. Fit 2.520 to 2.580, holds in both halves of the data
+- [ ] Big 12 discount x0.9 (confMult, off): still adds a little on top of the schedule (2.580 to 2.592); Big 12 schedules rate about average for Power 4 by pass defense, so the cause is unclear
 - [ ] QB archetypes
 - [ ] QB rows: skip players who never threw 100 passes in a season (about half the passing rows); needs a check that QB grades do not move
 - [ ] Combine for 2027 prospects (after the February 2027 combine); pro days are not in nflverse
