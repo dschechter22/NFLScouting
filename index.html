@@ -796,9 +796,11 @@ function wrConfig() {
     population: "all", minStartsForMax: 0, minAttempts: 150, breakoutStat: "dom", breakoutGrade: 15,
     // competition (v52): each FBS season is scaled by its team's schedule (opponents' adjusted pass defense), up to +/-30% at
     // 2 SD (compMult 30); FCS seasons x0.7. The schedule replaces the flat Group of 5 discount (g5Mult 0)
+    // confMult (v53): Big 12 seasons x0.9 on top of the schedule; Big 12 WRs underperformed in the NFL in both halves of the
+    // data although their schedules rate average for Power 4 (cause unknown). Other conferences overfit and are left at x1
     // sizeAdj: small WRs lose 3 points per SD under average size at a grade of 80 or less, fading out by 90 (v51)
     // softTop 85: grades above 85 bend toward 100 instead of tying there
-    zCap: 4, compMult: 30, g5Mult: 0, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, sizeAdj: { pts: 3, lo: 80, hi: 90, side: "small" }, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
+    zCap: 4, compMult: 30, g5Mult: 0, confMult: { "Big 12": 0.9 }, compTalentShare: 0, gradeShift: 0, gradeSd: 12, softTop: 85, sizeAdj: { pts: 3, lo: 80, hi: 90, side: "small" }, ageMult: 40, ageOldAt: 24, ageOldPen: 0,
     seasonFields: [],
     metrics: [
       // weights refit against NFL production and draft slot (v50); drops, contested catches and size add little measurable
@@ -825,7 +827,7 @@ function placeholderConfig(pos) {
 function defaultState() {
   const config = {};
   for (const p of POSITIONS) config[p] = p === "QB" ? qbConfig() : p === "WR" ? wrConfig() : placeholderConfig(p);
-  return { version:52, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
+  return { version:53, config, tiers: structuredClone(DEFAULT_TIERS), players: [] };
 }
 
 // ---------- migrations ----------
@@ -882,6 +884,7 @@ function v47to48(s) { const w = s.config?.WR; if (s.config && (!w || !(w.metrics
 // (renamed), grades bend toward 100 above 85, and weights still at v49 defaults move to the refit
 // v51: breakout weight 160, small-WR size penalty in place of the size weight, softer level-of-play discounts
 // v52: WR competition from the team's schedule (opponents' adjusted pass defense) replaces the flat Group of 5 discount
+function v52to53(s) { const w = s.config?.WR; if (w && (w.metrics || []).length) w.confMult ??= { "Big 12": 0.9 }; s.version = 53; return s; }
 function v51to52(s) { const w = s.config?.WR;
   if (w && (w.metrics || []).length) {
     if (!w.metrics.some(m => m.id === "comp")) { const i = w.metrics.findIndex(m => m.id === "bko"); w.metrics.splice(i < 0 ? w.metrics.length : i, 0, wrCompMetric()); }
@@ -1173,6 +1176,7 @@ function migrate(s) {
   if (s.version === 49) s = v49to50(s);
   if (s.version === 50) s = v50to51(s);
   if (s.version === 51) s = v51to52(s);
+  if (s.version === 52) s = v52to53(s);
   return s;
 }
 function load() {
