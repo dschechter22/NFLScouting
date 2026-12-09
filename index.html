@@ -2342,7 +2342,7 @@ function openPlayer(id, tab = "overview") {
 
   function header() {
     const cfg = state.config[draft.pos], o = computePos(draft.pos, others(), ui.basis), r = o.res.get(draft.id);
-    const cls = rankIn(o, others().filter(p => p.pos === draft.pos && String(p.year) === String(draft.year)), draft.id, x => x.grade);
+    const cls = rankIn(o, others().filter(p => p.pos === draft.pos && qualifies(p) && classOf(p) === classOf(draft)), draft.id, x => x.grade);
     $("#hName").textContent = draft.name || "New player";
     if (existing) { const ht0 = $("#hTags");
       ht0.innerHTML = starBtn(draft.id) + allTags(draft.pos).map(t => `<button class="utag pick${tagsOf(draft.id).includes(t) ? " on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")
@@ -2357,7 +2357,7 @@ function openPlayer(id, tab = "overview") {
       ht0.querySelectorAll("[data-tag]").forEach(x => x.onclick = () => { toggleTag(draft.id, x.dataset.tag); header(); if (ui.pos !== "MINE") renderAll(); else renderMine(); });
       ht0.querySelector(".newtag").onkeydown = e => { const t = e.target.value.trim(); if (e.key !== "Enter" || !t) return;
         if (!allTags().includes(t)) mine.custom.push(t); if (!tagsOf(draft.id).includes(t)) toggleTag(draft.id, t); else saveMine(); header(); renderAll(); }; }
-    $("#hPos").innerHTML = `${esc(draft.pos)}${cls.k ?? ""}<small>${draft.year ? esc(draft.year) + " class" : ""}</small>`;
+    $("#hPos").innerHTML = `${esc(draft.pos)}${cls.k ?? ""}<small>${classOf(draft) ? esc(classOf(draft)) + " class" : ""}</small>`;
     $("#hMeta").innerHTML = [esc(draft.school), esc(draft.outcome)].filter(Boolean).join(SEP) || "&nbsp;";
     const ht = num(draft.career?.ht), wt = num(draft.career?.wt), b = breakoutOf(draft, cfg);
     const draftAge = draft.dob && num(draft.year) ? (new Date(num(draft.year), 3, 25) - new Date(draft.dob + "T00:00:00")) / (365.2425 * 864e5) : null;
@@ -2411,12 +2411,13 @@ function openPlayer(id, tab = "overview") {
     };
     const groups = [...new Set(cfg.metrics.map(groupOf))];
     const t = tierInfo(r.grade);
-    // rank donuts (class, all-time, film) on the final/best basis
-    const ob = computePos(draft.pos, others(), view === "blend" ? "blend" : "final"), posPlayers = others().filter(p => p.pos === draft.pos);
-    const cr = rankIn(ob, posPlayers.filter(p => String(p.year) === String(draft.year)), draft.id, x => x.grade);
+    // rank donuts (class, all-time, film): your model's grade, the same one the board shows (season setting, weights,
+    // tag boosts), among the players the board grades; class = draft class as shown on the board
+    const ob = computePos(draft.pos, others(), ui.basis), posPlayers = others().filter(p => p.pos === draft.pos && qualifies(p));
+    const cr = rankIn(ob, posPlayers.filter(p => classOf(p) === classOf(draft)), draft.id, x => x.grade);
     const ar = rankIn(ob, posPlayers, draft.id, x => x.grade);
     const fr = rankIn(ob, posPlayers, draft.id, x => x.film);
-    const rings = donut(cr, `${esc(draft.pos)} position`, `${esc(draft.year || "")} class rank`) + donut(ar, `${esc(draft.pos)} position`, "All-time rank") + donut(fr, "Film grade", "All-time rank");
+    const rings = donut(cr, `${esc(draft.pos)} position`, `${esc(classOf(draft) ?? "")} class rank`) + donut(ar, `${esc(draft.pos)} position`, "All-time rank") + donut(fr, "Film grade", "All-time rank");
     // Raw stats (not graded): PFF passing summary and CFBD rushing, one row per season
     function boxScore() {
       const rows = ss.slice().reverse().filter(se => se.pff || se.cfbd);
