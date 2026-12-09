@@ -96,4 +96,7 @@ Stored per user in the user_data table (supabase/user_data.sql), including each 
 
 ## WR v56
 - Done: athletic score on a fixed scale (mean 5, SD 2), weight 160, untested WRs left out (v55's imputed 4s shrank the SD to 0.81 and maxed out decent testers). 2020-22 / 2023-25 objective: 2.8707 / 2.6321 (no athletic score: 2.8550 / 2.6110).
-- Tested, off by default: slot penalty (cfg.slotAdj, waived for elite YPRR and route grade). Helps the 2020-22 classes only with a 70%+ threshold, and hurts 2023-25 at every setting (Parker Washington, Josh Downs, Egbuka and Waddle produced from the slot). The YPRR waiver also spares Tutu Atwell and Jaelon Darden (4.3 YPRR misses).
+- Rejected: linear slot penalty (cfg.slotAdj, removed, waived for elite YPRR and route grade). Helps the 2020-22 classes only with a 70%+ threshold, and hurts 2023-25 at every setting (Parker Washington, Josh Downs, Egbuka and Waddle produced from the slot). The YPRR waiver also spares Tutu Atwell and Jaelon Darden (4.3 YPRR misses).
+
+## WR v57
+- Done: slot ceiling (cfg.slotCap). Over 75% slot and above 80: keep 50% of the grade above 80 (25% over 85% slot); the cut starts at 75 when career route grade < 85 or AVT over expected < 0; waived for career YPRR > 3.5 and route grade > 90. 2020-22 / 2023-25: 2.8928 / 2.6333 (v56 2.8707 / 2.6321). A floor of 70 hurt 2023-25 (Parker Washington).
