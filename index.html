@@ -1251,7 +1251,7 @@ let state = load();
 function save() { if (cloud) { saveMineCfg(); queueSync(); } else localStorage.setItem(STORE, JSON.stringify(state)); }
 let cloud = false;
 let ui = { pos:"HOME", view:"stats", basis:"two", yearFrom:"", yearTo:"", status:"all", search:"", sort:{key:"grade", dir:-1}, minAtt:"", minGrade:"", vf:[], school:"", conf:"", tier:"", cmp:[], cmpOn:false };
-try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; ui.school = f.school ?? ""; ui.arch = f.arch ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.tags = Array.isArray(f.tags) ? f.tags : []; ui.tagMode = ["all", "any", "only", "none"].includes(f.tagMode) ? f.tagMode : "all"; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; ui.raw = !!f.raw; ui.pageSize = [20, 50, 100, 200].includes(f.pageSize) ? f.pageSize : 50; ui.hide = f.hide && typeof f.hide === "object" ? f.hide : {}; } catch (e) {}
+try { const f = JSON.parse(localStorage.getItem("nflScoutingFilters") || "{}"); ui.minAtt = f.minAtt ?? ""; ui.minGrade = f.minGrade ?? ""; ui.vf = Array.isArray(f.vf) ? f.vf : []; for (const x of ui.vf) if (x.key?.startsWith("r:")) for (const c of Object.values(state.config)) { const m = (c.metrics || []).find(m => m.inputs.length === 1 && m.id !== "rush" && m.inputs[0].id === x.key.slice(2)); if (m) { x.key = "m:" + m.id; x.unit = "raw"; break; } } ui.school = f.school ?? ""; ui.arch = f.arch ?? ""; ui.conf = f.conf ?? ""; ui.tier = f.tier ?? ""; ui.tags = Array.isArray(f.tags) ? f.tags : []; ui.tagMode = ["all", "any", "only", "none"].includes(f.tagMode) ? f.tagMode : "all"; ui.cmp = Array.isArray(f.cmp) ? f.cmp : []; ui.cmpOn = !!f.cmpOn && ui.cmp.length > 0; ui.raw = !!f.raw; ui.pageSize = [20, 50, 100, 200].includes(f.pageSize) ? f.pageSize : 50; ui.hide = f.hide && typeof f.hide === "object" ? f.hide : {}; } catch (e) {}
 const saveFilters = () => localStorage.setItem("nflScoutingFilters", JSON.stringify({ hide: ui.hide, raw: !!ui.raw, pageSize: ui.pageSize, minAtt: ui.minAtt, minGrade: ui.minGrade, vf: ui.vf, school: ui.school, conf: ui.conf, tier: ui.tier, arch: ui.arch, tags: ui.tags, tagMode: ui.tagMode, cmp: ui.cmp, cmpOn: ui.cmpOn }));
 
 // ---------- grading engine ----------
@@ -1737,12 +1737,14 @@ function rawText(m, r) {
 }
 function filterKeys(cfg) {
   const ks = [["grade", "Grade"], ["att", "Pass attempts (graded season)"], ["age", "Age"], ["pick", "Draft pick"], ["class", "Draft class"], ["film", "Film grade"]];
-  if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, `${m.name} (score)`]);
-    for (const m of cfg.metrics) for (const i of m.inputs) ks.push(["r:" + i.id, `${i.name} (raw)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
+  if (cfg) { for (const m of cfg.metrics) ks.push(["m:" + m.id, m.name]);
+    for (const m of cfg.metrics) if (m.inputs.length > 1 || m.id === "rush") for (const i of m.inputs) ks.push(["r:" + i.id, `${i.name} (raw)`]); for (const fc of cfg.film.categories) ks.push(["f:" + fc.id, `Film: ${fc.name}`]); }
   for (const t of [AUTO_NE, ...allTags(ui.pos)]) ks.push(["t:" + t, `Tag: ${t}`]);
   return ks;
 }
-function filterVal(key, p, r) {
+// a stat's raw number (what the Raw stats view shows): rushing is rush yards; an untested athletic score has none
+function rawVal(m, r) { const v = r?.v || {}; if (m.id === "rush") return num(v.rYds); if (m.id === "ath" && v.athImp) return null; return num(v[m.inputs[0]?.id]); }
+function filterVal(key, p, r, unit) {
   switch (key) {
     case "grade": return r?.grade ?? null;
     case "film": return r?.film ?? null;
@@ -1751,6 +1753,7 @@ function filterVal(key, p, r) {
     case "class": return classOf(p);
     case "att": { const se = r?.season || gradedSeasons(p, state.config[p.pos]).slice(-1)[0]; return num(se?.pff?.attempts); }
   }
+  if (key.startsWith("m:") && unit === "raw") { const m = state.config[p.pos]?.metrics.find(x => x.id === key.slice(2)); return m ? rawVal(m, r) : null; }
   if (key.startsWith("m:")) { const z = r?.mz?.[key.slice(2)]; return z === null || z === undefined ? null : Math.round(curve(z)); }
   if (key.startsWith("f:")) return num(p.film?.[key.slice(2)]);
   if (key.startsWith("r:")) return num(r?.v?.[key.slice(2)]);
@@ -1803,11 +1806,12 @@ function renderFilterBar() {
   ui.vf = ui.vf.filter(f => ui.pos === "ALL" ? true : ks.some(k => k[0] === f.key) || !f.key.includes(":"));
   bar.innerHTML = ui.vf.map((f, i) => `<div class="ctrl"><select data-i="${i}" data-f="key">${ks.map(([k, l]) => `<option value="${esc(k)}" ${k === f.key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
     ${f.key.startsWith("t:") ? `<select data-i="${i}" data-f="op"><option value="has" ${f.op !== "not" ? "selected" : ""}>has</option><option value="not" ${f.op === "not" ? "selected" : ""}>does not have</option></select>`
-    : `<select data-i="${i}" data-f="op"><option value="ge" ${f.op !== "le" ? "selected" : ""}>greater than</option><option value="le" ${f.op === "le" ? "selected" : ""}>less than</option></select>
-    <input type="number" data-i="${i}" data-f="val" value="${esc(f.val ?? "")}" placeholder="value">`}<button class="x" data-i="${i}" title="Remove filter">&times;</button></div>`).join("");
+    : `${f.key.startsWith("m:") ? `<select data-i="${i}" data-f="unit" title="Filter on the 0-100 score or the stat's actual number"><option value="score" ${f.unit !== "raw" ? "selected" : ""}>score</option><option value="raw" ${f.unit === "raw" ? "selected" : ""}>raw stat</option></select>` : ""}<select data-i="${i}" data-f="op"><option value="ge" ${f.op !== "le" ? "selected" : ""}>greater than</option><option value="le" ${f.op === "le" ? "selected" : ""}>less than</option></select>
+    <input type="number" data-i="${i}" data-f="val" value="${esc(f.val ?? "")}" placeholder="${f.key.startsWith("m:") && f.unit === "raw" ? "e.g. 2.5" : "value"}">`}<button class="x" data-i="${i}" title="Remove filter">&times;</button></div>`).join("");
   const redraw = () => { saveFilters(); renderBoard(computeAll()); };
   bar.querySelectorAll("select, input").forEach(el => el[el.tagName === "INPUT" ? "oninput" : "onchange"] = () => { const f = ui.vf[el.dataset.i]; f[el.dataset.f] = el.value;
     // switching between a tag and a number: reset the comparison to suit, and redraw the row
+    if (el.dataset.f === "unit") { f.val = ""; renderFilterBar(); }
     if (el.dataset.f === "key") { const tag = f.key.startsWith("t:"); if (tag !== (f.op === "has" || f.op === "not")) { f.op = tag ? "has" : "ge"; f.val = ""; } renderFilterBar(); }
     redraw(); });
   bar.querySelectorAll(".x").forEach(b => b.onclick = () => { ui.vf.splice(b.dataset.i, 1); renderFilterBar(); redraw(); });
@@ -1832,7 +1836,7 @@ function renderBoard(results) {
     if (num(ui.minGrade) !== null && !((r.grade ?? -1) >= num(ui.minGrade))) return false;
     for (const f of ui.vf) { if (f.key.startsWith("t:")) { if (tagsAll(p).includes(f.key.slice(2)) === (f.op === "not")) return false; continue; }
       const t = num(f.val); if (t === null || (!all && !filterKeys(cfg).some(k => k[0] === f.key))) continue;
-      const v = filterVal(f.key, p, r); if (v === null || (f.op === "le" ? v >= t : v <= t)) return false; }
+      const v = filterVal(f.key, p, r, f.unit); if (v === null || (f.op === "le" ? v >= t : v <= t)) return false; }
     return true;
   });
   const val = ({p, r}, key) => {
@@ -3116,7 +3120,7 @@ function guideHtml() {
    <li><b>Draft class</b> from and to, <b>Tier</b> (a tier or better, or exactly one tier), <b>Conference</b> (or FBS / FCS), <b>School</b>, <b>Status</b> (drafted or prospects), <b>Min att</b> (attempts for QBs, routes for WRs) and <b>Min grade</b>.</li>
    <li><b>Tags</b> opens a list of tags. Pick one or more, then choose <b>Has all</b>, <b>Has any</b>, <b>Only these</b> or <b>Has none</b>.</li>
    <li><b>Type</b> (WR) shows one archetype.</li>
-   <li><b>+ Filter</b> adds a rule on any stat or tag, for example "YPRR greater than 2.5" or "Tag: Weak arm does not have". Add as many as you like; the x removes one.</li>
+   <li><b>+ Filter</b> adds a rule on any stat or tag, for example "YPRR raw stat greater than 2.5" or "Tag: Weak arm does not have". A stat rule works on either the 0-100 <b>score</b> or the <b>raw stat</b> (the actual number, as in the Raw stats view); new rules start on whichever view the board is showing. Add as many as you like; the x removes one.</li>
    <li><b>Clear filters</b> resets all of them. Search matches player names and schools. Filters are remembered on this browser.</li></ul>`],
   ["player", "The player card", `<p>Click any row to open the player. The top shows the grade, tier and tags; click a tag to add or remove it, or <b>Restore default tags</b> to undo your changes. The <b>Add to board</b> menu puts him on one of your draft boards.</p>
    <p><b>Notes and scouting report</b> is a free text box; it saves as you type and shows in the Notes column on My Boards.</p>
@@ -3755,7 +3759,7 @@ document.getElementById("fSchool").onchange = e => { ui.school = e.target.value;
 document.getElementById("btnCmp").onclick = () => { if (ui.cmpOn) { ui.cmpEdit = true; } else { ui.cmpEdit = !ui.cmpEdit; if (ui.cmp.length) ui.cmpOn = true; } saveFilters(); renderAll(); if (ui.cmpEdit || ui.cmpOn) document.getElementById("cmpAdd")?.focus(); };
 document.getElementById("fMinAtt").oninput = e => { ui.minAtt = e.target.value; saveFilters(); renderBoard(computeAll()); };
 document.getElementById("fMinGrade").oninput = e => { ui.minGrade = e.target.value; saveFilters(); renderBoard(computeAll()); };
-document.getElementById("btnAddF").onclick = () => { ui.vf.push({ key: "m:" + (state.config[ui.pos]?.metrics[0]?.id || "grade"), op: "ge", val: "" }); if (ui.pos === "ALL") ui.vf[ui.vf.length - 1].key = "grade"; renderFilterBar(); };
+document.getElementById("btnAddF").onclick = () => { ui.vf.push({ key: "m:" + (state.config[ui.pos]?.metrics[0]?.id || "grade"), op: "ge", val: "", unit: ui.raw ? "raw" : "score" }); if (ui.pos === "ALL") ui.vf[ui.vf.length - 1].key = "grade"; renderFilterBar(); };
 document.getElementById("fFrom").onchange = e => { ui.yearFrom = e.target.value; renderBoard(computeAll()); };
 document.getElementById("fTo").onchange = e => { ui.yearTo = e.target.value; renderBoard(computeAll()); };
 document.getElementById("btnClrF").onclick = () => {
